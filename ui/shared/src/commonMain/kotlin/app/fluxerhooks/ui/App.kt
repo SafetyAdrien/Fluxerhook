@@ -64,6 +64,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import app.fluxerhooks.ui.theme.withVars
 import app.fluxerhooks.ui.theme.withWallpaper
 import androidx.compose.ui.draw.clip
@@ -153,7 +154,19 @@ fun FluxerHooksApp(core: CoreApi) {
         ) {
             Box(Modifier.fillMaxSize().background(dc.solid(dc.bgPrimary))) {
                 if (wallpaperUri != null && wallpaper != null) Wallpaper(wallpaperUri, wallpaper, dc)
-                Box(Modifier.fillMaxSize().themeBackground(dc).systemBarsPadding().imePadding()) {
+                Box(
+                    Modifier.fillMaxSize().themeBackground(dc).systemBarsPadding().imePadding()
+                        // le premier toucher / la première touche déverrouille le focus des champs (DiscoAppHooks)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    UserInput.started = true
+                                }
+                            }
+                        }
+                        .onPreviewKeyEvent { UserInput.started = true; false },
+                ) {
                     MainScreen(core, model)
                 }
             }

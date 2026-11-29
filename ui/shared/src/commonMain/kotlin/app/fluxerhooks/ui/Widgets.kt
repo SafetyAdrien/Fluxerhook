@@ -697,6 +697,15 @@ fun DField(
                 if (changed) onValueChange(nv.text)
             },
             modifier = Modifier
+                // Toucher le champ suffit à le déverrouiller (feuilles et dialogues sont d'autres fenêtres).
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            UserInput.started = true
+                        }
+                    }
+                }
                 .focusProperties { canFocus = UserInput.started }
                 .focusRequester(focusRequester),
             singleLine = singleLine,
