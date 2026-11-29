@@ -11,6 +11,12 @@ import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import org.jetbrains.skia.EncodedImageFormat
@@ -119,5 +125,31 @@ class RenderScreensTest {
             }
         }
         I18n.setLanguage("fr")
+    }
+
+    /** Pastille des problèmes : touchée, elle liste les problèmes ; un problème amène à son champ. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun issuesPopupNavigates() = androidx.compose.ui.test.runComposeUiTest {
+        Native.text = RustText
+        Native.colors = RustColors
+        I18n.setLanguage("fr")
+        val core = newCore()
+        core.docImport("""{"messages":[{"content":"Bonjour","embeds":[{"title":"Règles","fields":[{"name":"","value":"Valeur"}]}]},{"content":""}]}""")
+        val editor = app.fluxerhooks.ui.editor.EditorModel(core, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default))
+        setContent { FluxerTheme(fluxerDark()) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(400.dp, 900.dp)) { app.fluxerhooks.ui.editor.EditorPane(editor) } } }
+        val dir = File("build/previews").apply { mkdirs() }
+        fun shot(name: String) = dir.resolve("$name.png").writeBytes(
+            org.jetbrains.skia.Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes,
+        )
+        onNodeWithText("2 erreurs à corriger").performClick()
+        waitForIdle()
+        shot("issues-open")
+        // le problème du champ sans nom : il ouvre Message 1 › Embed 1 › Champs › Champ 1 et met le curseur dans « Nom »
+        onNodeWithText("Message 1 › Embed 1 › Champ 1 › Nom").performClick()
+        mainClock.advanceTimeBy(2500)
+        waitForIdle()
+        shot("issues-after")
+        onNode(androidx.compose.ui.test.isFocused()).assertExists("le champ du problème doit avoir le focus")
     }
 }

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 // Porté de DiscoAppHooks (ui/Widgets.kt) : même disposition, apparence de Fluxer.
 
@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -93,6 +94,14 @@ private var fieldIds = 0L
  */
 object UserInput {
     var started by mutableStateOf(false)
+}
+
+/**
+ * Aller à un problème : chemin JSON Pointer visé. Le champ de ce chemin le prend (défilement jusqu'à
+ * lui et focus), sinon la boîte dont c'est l'`issuePath` (défilement jusqu'à son en-tête).
+ */
+object IssueNav {
+    var target by mutableStateOf<String?>(null)
 }
 
 /** Inside an action sheet rows are separated by 1 dp gaps instead of dividers. */
@@ -353,8 +362,22 @@ fun DBox(
         null -> dc.border
     }
     val rotation by animateFloatAsState(if (open) 0f else -90f, label = "chevron")
+    val bringBox = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    if (issuePath != null) {
+        LaunchedEffect(issuePath) {
+            androidx.compose.runtime.snapshotFlow { IssueNav.target }.collect { target ->
+                if (target != issuePath) return@collect
+                kotlinx.coroutines.delay(450) // un champ de ce chemin passe d'abord
+                if (IssueNav.target != issuePath) return@collect
+                IssueNav.target = null
+                setOpen(true)
+                bringBox.bringIntoView()
+            }
+        }
+    }
     Column(
         modifier
+            .bringIntoViewRequester(bringBox)
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = 1f + 0.02f * lift
@@ -643,6 +666,8 @@ fun DField(
     secret: Boolean = false,
     /** Fluxer refuse le message sans lui: "requis" next to the label, counter always shown. */
     required: Boolean = false,
+    /** Chemin du document : « aller au problème » amène ici et place le curseur dans le champ. */
+    navPath: String? = null,
     /** Texte que Fluxer affiche en markdown: shown live with its formatting. */
     markdown: MdLevel? = null,
 ) {
@@ -657,6 +682,20 @@ fun DField(
     val latestOnChange by rememberUpdatedState(onValueChange)
     val richActions = LocalRichActions.current
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val bringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    if (navPath != null) {
+        // Surveille la cible sans redémarrer quand on la consomme (sinon l'effet s'annulerait lui-même).
+        LaunchedEffect(navPath) {
+            androidx.compose.runtime.snapshotFlow { IssueNav.target }.collect { target ->
+                if (target != navPath) return@collect
+                IssueNav.target = null
+                kotlinx.coroutines.delay(150) // boîtes en cours d'ouverture
+                bringIntoView.bringIntoView()
+                UserInput.started = true
+                runCatching { focusRequester.requestFocus() }
+            }
+        }
+    }
     val myId = remember { ++fieldIds }
     val active = remember(rich, label) {
         ActiveField(
@@ -707,7 +746,8 @@ fun DField(
                     }
                 }
                 .focusProperties { canFocus = UserInput.started }
-                .focusRequester(focusRequester),
+                .focusRequester(focusRequester)
+                .bringIntoViewRequester(bringIntoView),
             singleLine = singleLine,
             minLines = minLines,
             maxLines = if (singleLine) 1 else 30,
@@ -829,6 +869,7 @@ fun PathField(
         keyboardType = keyboardType,
         trailing = trailing,
         leading = leading,
+        navPath = path,
     )
 }
 

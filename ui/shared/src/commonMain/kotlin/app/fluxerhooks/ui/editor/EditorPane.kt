@@ -4,6 +4,12 @@ package app.fluxerhooks.ui.editor
 
 import app.fluxerhooks.ui.tr
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -69,26 +75,193 @@ import androidx.compose.runtime.CompositionLocalProvider
 fun EditorPane(model: EditorModel, modifier: Modifier = Modifier) {
     val dc = Dc.c
     val s = model.state
-    CompositionLocalProvider(LocalIssues provides model.issues) {
-        LazyColumn(
-            modifier.fillMaxSize().background(dc.bgPrimary),
-            // place en bas pour défiler au-dessus de la barre d'onglets et de la bulle d'aperçu
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = LocalBottomInset.current + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (model.errorCount + model.warningCount > 0) item(key = "issues") { IssuesBanner(model) }
-            item(key = "connections") { ConnectionsCard(model) }
-            if (model.state.targets.any { it.url.isNotBlank() }) item(key = "profile") { WebhookProfileBox(model) }
-            item(key = "messages") {
-                ReorderBoxes(s.messages, { it.id }, onMove = { a, b -> model.move("/messages", a, b) }, spacing = 12.dp) { i, m, handle, dragging ->
-                    MessageEditor(model, i, m, s.messages.size, handle, dragging)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val hasProfile = s.targets.any { it.url.isNotBlank() }
+    val issueCount = model.errorCount + model.warningCount
+    /** Ouvre les boîtes du chemin, fait défiler jusqu'à lui et met le curseur dans le champ. */
+    fun goTo(rawPath: String) {
+        scope.launch {
+            val path = when {
+                Regex("^/messages/\\d+/username$").matches(rawPath) && hasProfile -> "/messages/0/username"
+                // message vide : on écrit dans son contenu ; embed vide : dans sa description
+                Regex("^/messages/\\d+$").matches(rawPath) -> "$rawPath/content"
+                Regex("^/messages/\\d+/embeds/\\d+$").matches(rawPath) -> "$rawPath/description"
+                else -> rawPath
+            }
+            app.fluxerhooks.ui.openBoxes(*boxKeysFor(path, model.state).toTypedArray())
+            val items = listOfNotNull("connections", if (hasProfile) "profile" else null, "messages", "add")
+            val item = when {
+                path == "/messages/0/username" && hasProfile -> "profile"
+                path.startsWith("/messages") -> "messages"
+                else -> "connections"
+            }
+            listState.animateScrollToItem(items.indexOf(item).coerceAtLeast(0))
+            // Le champ du chemin le prend, sinon la boîte la plus proche (chemin parent).
+            var candidate = path
+            while (true) {
+                app.fluxerhooks.ui.IssueNav.target = candidate
+                kotlinx.coroutines.delay(900)
+                if (app.fluxerhooks.ui.IssueNav.target == null) break
+                candidate = candidate.substringBeforeLast('/', "")
+                if (candidate.isEmpty() || candidate == "/messages") {
+                    app.fluxerhooks.ui.IssueNav.target = null
+                    break
                 }
             }
-            item(key = "add") {
-                DButton(
-                    "Ajouter un message", { model.insert("/messages", "message") }, icon = Ic.Add, modifier = Modifier.fillMaxWidth(),
-                    enabled = s.messages.size < 10,
-                )
+        }
+    }
+    CompositionLocalProvider(LocalIssues provides model.issues) {
+        Box(modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize().background(dc.bgPrimary),
+                state = listState,
+                // en haut : place pour la pastille des problèmes ; en bas : barre d'onglets et bulle d'aperçu
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = if (issueCount > 0) 60.dp else 4.dp, bottom = LocalBottomInset.current + 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "connections") { ConnectionsCard(model) }
+                if (hasProfile) item(key = "profile") { WebhookProfileBox(model) }
+                item(key = "messages") {
+                    ReorderBoxes(s.messages, { it.id }, onMove = { a, b -> model.move("/messages", a, b) }, spacing = 12.dp) { i, m, handle, dragging ->
+                        MessageEditor(model, i, m, s.messages.size, handle, dragging)
+                    }
+                }
+                item(key = "add") {
+                    DButton(
+                        "Ajouter un message", { model.insert("/messages", "message") }, icon = Ic.Add, modifier = Modifier.fillMaxWidth(),
+                        enabled = s.messages.size < 10,
+                    )
+                }
+            }
+            if (issueCount > 0) IssuesPopup(model, ::goTo)
+        }
+    }
+}
+
+/** Boîtes à ouvrir pour atteindre un chemin (clés d'état des DBox). */
+private fun boxKeysFor(path: String, s: EditorState): List<String> {
+    val parts = path.trim('/').split('/')
+    if (parts.firstOrNull() != "messages") return listOf("connections", "targets")
+    val m = parts.getOrNull(1)?.toIntOrNull()?.let { s.messages.getOrNull(it) } ?: return emptyList()
+    val rest = parts.drop(2)
+    val keys = mutableListOf(m.id)
+    when (rest.firstOrNull()) {
+        "username", "avatar_url" -> if (path == "/messages/0/username") return listOf("webhook-profile")
+        "thread_name", "thread_id", "reference", "threadMode", "applied_tags" -> keys += "${m.id}-thread"
+        "suppressEmbeds", "suppressNotifications", "mentions" -> keys += "${m.id}-options"
+        "embeds" -> {
+            val e = rest.getOrNull(1)?.toIntOrNull()?.let { m.embeds.getOrNull(it) }
+            if (e != null) {
+                keys += e.id
+                when (rest.getOrNull(2)) {
+                    "author" -> keys += "${e.id}-author"
+                    "title", "description", "url", "color" -> keys += "${e.id}-body"
+                    "image", "thumbnail" -> keys += "${e.id}-images"
+                    "footer", "timestamp" -> keys += "${e.id}-footer"
+                    "fields" -> {
+                        keys += "${e.id}-fields"
+                        rest.getOrNull(3)?.toIntOrNull()?.let { e.fields.getOrNull(it) }?.let { keys += it.id }
+                    }
+                }
+            }
+        }
+    }
+    return keys
+}
+
+/**
+ * Problèmes du document : pastille flottante en haut de l'éditeur ; touchée, elle déplie la liste,
+ * et chaque problème amène directement au champ à corriger.
+ */
+@Composable
+private fun BoxScope.IssuesPopup(model: EditorModel, goTo: (String) -> Unit) {
+    val dc = Dc.c
+    var open by remember { mutableStateOf(false) }
+    val errors = model.errorCount
+    val warnings = model.warningCount
+    val color = if (errors > 0) dc.danger else dc.warning
+    val issues = model.issues.values.flatten().sortedBy { if (it.severity == Severity.ERROR) 0 else 1 }
+    if (open) {
+        // toucher à côté referme la liste
+        Box(
+            Modifier.matchParentSize().clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+            ) { open = false },
+        )
+    }
+    Column(
+        Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            Modifier
+                .shadow(8.dp, androidx.compose.foundation.shape.CircleShape)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(dc.solid(dc.bgFloating))
+                .border(1.dp, color.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape)
+                .clickable { open = !open }
+                .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (errors > 0) Ic.Error else Ic.Warning, null, tint = color, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (errors > 0) tr(if (errors > 1) "{0} erreurs à corriger" else "{0} erreur à corriger", "0" to errors)
+                else tr(if (warnings > 1) "{0} avertissements" else "{0} avertissement", "0" to warnings),
+                color = dc.header, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 14.sp,
+            )
+            if (errors > 0 && warnings > 0) {
+                Spacer(Modifier.width(6.dp))
+                Text("· " + tr(if (warnings > 1) "{0} avertissements" else "{0} avertissement", "0" to warnings), color = dc.muted, fontSize = 13.sp)
+            }
+            Spacer(Modifier.width(4.dp))
+            val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+            Icon(Ic.Expand, null, tint = dc.interactive, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = rot })
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            open,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+        ) {
+            Column(
+                Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .shadow(12.dp, app.fluxerhooks.ui.theme.Shapes.lg)
+                    .clip(app.fluxerhooks.ui.theme.Shapes.lg)
+                    .background(dc.solid(dc.bgFloating))
+                    .border(1.dp, dc.border, app.fluxerhooks.ui.theme.Shapes.lg)
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(vertical = 6.dp),
+            ) {
+                if (errors > 0) {
+                    Text(
+                        tr("Fluxer refuserait ces messages en l'état"), color = dc.muted, fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+                issues.take(60).forEachIndexed { i, issue ->
+                    if (i > 0) androidx.compose.material3.HorizontalDivider(color = dc.divider, modifier = Modifier.padding(start = 42.dp))
+                    val err = issue.severity == Severity.ERROR
+                    Row(
+                        Modifier.fillMaxWidth().clickable { open = false; goTo(issue.path) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(if (err) Ic.Error else Ic.Warning, null, tint = if (err) dc.danger else dc.warning, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(describePath(issue.path), fontSize = 12.sp, color = dc.muted, maxLines = 1)
+                            Text(issue.message, fontSize = 14.sp, color = dc.text)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Corriger"), color = dc.link, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Icon(Ic.ChevronRight, null, tint = dc.link, modifier = Modifier.size(16.dp))
+                    }
+                }
             }
         }
     }
@@ -106,43 +279,18 @@ fun describePath(path: String): String {
             "messages" -> { out += tr("Message {0}", "0" to ((next ?: 0) + 1)); i++ }
             "embeds" -> { out += tr("Embed {0}", "0" to ((next ?: 0) + 1)); i++ }
             "fields" -> { out += tr("Champ {0}", "0" to ((next ?: 0) + 1)); i++ }
-            else -> out += when (p) {
+            else -> out += tr(when (p) {
                 "content" -> "Contenu"; "title" -> "Titre"; "description" -> "Description"; "url" -> "URL"
                 "name" -> "Nom"; "value" -> "Valeur"; "footer" -> "Pied de page"; "author" -> "Auteur"
                 "text" -> "Texte"; "username" -> "Nom"; "avatar_url" -> "Avatar"; "thread_name" -> "Titre du post"
                 "reference" -> "Lien du message"; "image" -> "Image"; "thumbnail" -> "Miniature"
+                "embeds" -> "Embeds"; "fields" -> "Champs"
                 else -> p
-            }
+            })
         }
         i++
     }
     return out.joinToString(" › ")
-}
-
-@Composable
-private fun IssuesBanner(model: EditorModel) {
-    val dc = Dc.c
-    val errors = model.errorCount
-    val warnings = model.warningCount
-    DBox(
-        "issues", if (errors > 0) tr(if (errors > 1) "{0} erreurs à corriger" else "{0} erreur à corriger", "0" to errors) else tr(if (warnings > 1) "{0} avertissements" else "{0} avertissement", "0" to warnings),
-        accent = if (errors > 0) dc.danger else dc.warning,
-        subtitle = if (errors > 0) "Fluxer refuserait ces messages en l'état" else null,
-    ) {
-        for (issue in model.issues.values.flatten().take(40)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(
-                    if (issue.severity == Severity.ERROR) Ic.Error else Ic.Warning, null,
-                    tint = if (issue.severity == Severity.ERROR) dc.danger else dc.warning, modifier = Modifier.size(16.dp).padding(top = 2.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Column {
-                    Text(describePath(issue.path), fontSize = 12.sp, color = dc.muted)
-                    Text(issue.message, fontSize = 14.sp, color = dc.text)
-                }
-            }
-        }
-    }
 }
 
 /* ── webhooks et bot ───────────────────────────────────────────────────── */
@@ -193,6 +341,7 @@ private fun WebhookProfileBox(model: EditorModel) {
             DField(
                 first.username, { model.setProfile("username", it) }, "Nom d'utilisateur",
                 maxLength = Limits.USERNAME, placeholder = "Nom du webhook", error = issueAt("/messages/0/username"),
+                navPath = "/messages/0/username",
             )
         }
         DField(first.avatarUrl, { model.setProfile("avatar_url", it) }, "URL de l'avatar", placeholder = "Avatar du webhook", keyboardType = KeyboardType.Uri)

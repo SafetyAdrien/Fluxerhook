@@ -91,6 +91,9 @@ kotlin {
             implementation(libs.kotlin.test)
             // Rendu hors écran de l'interface (vérification visuelle des écrans portés).
             implementation(compose.desktop.currentOs)
+            // Tests d'interface (clics, focus) : runComposeUiTest.
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
         }
     }
 }
