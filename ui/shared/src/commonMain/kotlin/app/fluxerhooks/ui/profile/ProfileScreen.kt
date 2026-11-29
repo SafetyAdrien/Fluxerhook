@@ -317,7 +317,7 @@ private fun LoginSheet(model: ProfileModel, reauth: SavedAccountRow?, onDismiss:
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(if (reauth != null) tr("Se reconnecter à {0}", "0" to (reauth.name)) else "Se connecter à Fluxer", style = MaterialTheme.typography.titleLarge)
+            Text(if (reauth != null) tr("Se reconnecter à {0}", "0" to (reauth.name)) else tr("Se connecter à Fluxer"), style = MaterialTheme.typography.titleLarge)
             ErrorBox(error)
             if (ticket == null) {
                 DField(login, { login = it; error = null }, "E-mail ou nom d'utilisateur", keyboardType = KeyboardType.Email)
