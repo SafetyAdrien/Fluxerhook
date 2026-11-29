@@ -1,0 +1,24 @@
+[package]
+name = "fluxerhooks-ffi"
+description = "Pont UniFFI : expose le cœur de FluxerHooks à Kotlin (Android et Linux)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+# libfluxerhooks.so, chargée par JNA côté Kotlin.
+name = "fluxerhooks"
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+fluxerhooks-core = { path = "../core" }
+uniffi = "0.33"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+# Linux : trousseau du bureau (Secret Service, via D-Bus en Rust pur).
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "6", default-features = false, features = ["rt-tokio", "crypto-rust"] }

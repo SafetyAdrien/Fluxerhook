@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["core", "bridge", "tools/uniffi-bindgen", "vendor/fluxer_markdown_parser"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+# Les tests compilent les dépendances en mode optimisé : la crypto (PBKDF2, AES-GCM) reste rapide en debug.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+# « debuginfo » et non « symbols » : UniFFI lit ses métadonnées dans la table des symboles.
+strip = "debuginfo"

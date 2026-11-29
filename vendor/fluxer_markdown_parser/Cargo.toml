@@ -1,0 +1,12 @@
+# Analyseur markdown de Fluxer, repris sans modification de github.com/fluxerapp/fluxer
+# (packages/markdown_parser/rust, AGPL-3.0-or-later) : FluxerHooks lit exactement la même syntaxe.
+[package]
+name = "fluxer_markdown_parser"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

@@ -1,0 +1,205 @@
+package app.fluxerhooks.ui
+
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Fill
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.fill.ChatCircle as ChatCircleFill
+import com.adamglin.phosphoricons.fill.CheckCircle as CheckCircleFill
+import com.adamglin.phosphoricons.fill.Star as StarFill
+import com.adamglin.phosphoricons.fill.User as UserFill
+import com.adamglin.phosphoricons.fill.Warning as WarningFill
+import com.adamglin.phosphoricons.fill.WarningCircle as WarningCircleFill
+import com.adamglin.phosphoricons.regular.ArrowClockwise
+import com.adamglin.phosphoricons.regular.ArrowCounterClockwise
+import com.adamglin.phosphoricons.regular.ArrowDown
+import com.adamglin.phosphoricons.regular.ArrowLeft
+import com.adamglin.phosphoricons.regular.ArrowUp
+import com.adamglin.phosphoricons.regular.At
+import com.adamglin.phosphoricons.regular.CalendarBlank
+import com.adamglin.phosphoricons.regular.CalendarDots
+import com.adamglin.phosphoricons.regular.BracketsCurly
+import com.adamglin.phosphoricons.regular.MagnifyingGlass
+import com.adamglin.phosphoricons.regular.SpeakerHigh
+import com.adamglin.phosphoricons.regular.Megaphone
+import com.adamglin.phosphoricons.regular.Users
+import com.adamglin.phosphoricons.regular.Shield
+import com.adamglin.phosphoricons.regular.HardDrives
+import com.adamglin.phosphoricons.regular.Leaf
+import com.adamglin.phosphoricons.regular.BowlFood
+import com.adamglin.phosphoricons.regular.GameController
+import com.adamglin.phosphoricons.regular.Bicycle
+import com.adamglin.phosphoricons.regular.Magnet
+import com.adamglin.phosphoricons.regular.Heart
+import com.adamglin.phosphoricons.regular.Flag
+import com.adamglin.phosphoricons.regular.Files
+import com.adamglin.phosphoricons.regular.Image
+import com.adamglin.phosphoricons.regular.Gif
+import com.adamglin.phosphoricons.regular.FilmStrip
+import com.adamglin.phosphoricons.regular.MusicNote
+import com.adamglin.phosphoricons.regular.EyeSlash
+import com.adamglin.phosphoricons.regular.Crown
+import com.adamglin.phosphoricons.regular.SignIn
+import com.adamglin.phosphoricons.regular.SignOut
+import com.adamglin.phosphoricons.regular.Sparkle
+import com.adamglin.phosphoricons.regular.Power
+import com.adamglin.phosphoricons.regular.Bookmarks
+import com.adamglin.phosphoricons.regular.PushPin
+import com.adamglin.phosphoricons.regular.DeviceMobile
+import com.adamglin.phosphoricons.regular.Desktop
+import com.adamglin.phosphoricons.regular.Timer
+import com.adamglin.phosphoricons.regular.Play
+import com.adamglin.phosphoricons.regular.HandWaving
+import com.adamglin.phosphoricons.regular.GitCommit
+import com.adamglin.phosphoricons.regular.ChartBar
+import com.adamglin.phosphoricons.regular.Wrench
+import com.adamglin.phosphoricons.regular.SquaresFour
+import com.adamglin.phosphoricons.regular.Translate
+import com.adamglin.phosphoricons.regular.CaretDown
+import com.adamglin.phosphoricons.regular.ClipboardText
+import com.adamglin.phosphoricons.regular.ClockCounterClockwise
+import com.adamglin.phosphoricons.regular.PencilSimpleLine
+import com.adamglin.phosphoricons.regular.UploadSimple
+import com.adamglin.phosphoricons.regular.Clock
+import com.adamglin.phosphoricons.regular.ClockClockwise
+import com.adamglin.phosphoricons.regular.Lightning
+import com.adamglin.phosphoricons.regular.Sun
+import com.adamglin.phosphoricons.regular.CaretLeft
+import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.CaretUpDown
+import com.adamglin.phosphoricons.regular.ChatCircle
+import com.adamglin.phosphoricons.regular.Check
+import com.adamglin.phosphoricons.regular.ChatsCircle
+import com.adamglin.phosphoricons.regular.Copy
+import com.adamglin.phosphoricons.regular.FileText
+import com.adamglin.phosphoricons.regular.DotsThree
+import com.adamglin.phosphoricons.regular.DownloadSimple
+import com.adamglin.phosphoricons.regular.Eye
+import com.adamglin.phosphoricons.regular.FloppyDisk
+import com.adamglin.phosphoricons.regular.GearSix
+import com.adamglin.phosphoricons.regular.Hash
+import com.adamglin.phosphoricons.regular.Images
+import com.adamglin.phosphoricons.regular.Info
+import com.adamglin.phosphoricons.regular.LightbulbFilament
+import com.adamglin.phosphoricons.regular.Link
+import com.adamglin.phosphoricons.regular.Palette
+import com.adamglin.phosphoricons.regular.PaperPlaneRight
+import com.adamglin.phosphoricons.regular.PencilSimple
+import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.regular.Robot
+import com.adamglin.phosphoricons.regular.ShareNetwork
+import com.adamglin.phosphoricons.regular.Smiley
+import com.adamglin.phosphoricons.regular.Star
+import com.adamglin.phosphoricons.regular.Trash
+import com.adamglin.phosphoricons.regular.User
+import com.adamglin.phosphoricons.regular.Warning as WarningRegular
+import com.adamglin.phosphoricons.regular.WarningCircle as WarningCircleRegular
+import com.adamglin.phosphoricons.regular.WarningOctagon
+import com.adamglin.phosphoricons.regular.X
+
+/**
+ * Icônes de l'app : celles de la vraie interface de Fluxer (Phosphor), aux rôles des icônes
+ * Material de DiscoAppHooks.
+ */
+object Ic {
+    val Expand: ImageVector get() = PhosphorIcons.Regular.CaretDown
+    val Error: ImageVector get() = PhosphorIcons.Fill.WarningCircleFill
+    val Warning: ImageVector get() = PhosphorIcons.Fill.WarningFill
+    val Edit: ImageVector get() = PhosphorIcons.Regular.PencilSimple
+    val Duplicate: ImageVector get() = PhosphorIcons.Regular.Copy
+    val Delete: ImageVector get() = PhosphorIcons.Regular.Trash
+    val More: ImageVector get() = PhosphorIcons.Regular.DotsThree
+    val Up: ImageVector get() = PhosphorIcons.Regular.ArrowUp
+    val Down: ImageVector get() = PhosphorIcons.Regular.ArrowDown
+    val Media: ImageVector get() = PhosphorIcons.Regular.Images
+    val Mention: ImageVector get() = PhosphorIcons.Regular.At
+    val Emoji: ImageVector get() = PhosphorIcons.Regular.Smiley
+    val Select: ImageVector get() = PhosphorIcons.Regular.CaretUpDown
+    val Check: ImageVector get() = PhosphorIcons.Regular.Check
+    val ChevronRight: ImageVector get() = PhosphorIcons.Regular.CaretRight
+    val ChevronLeft: ImageVector get() = PhosphorIcons.Regular.CaretLeft
+    val Back: ImageVector get() = PhosphorIcons.Regular.ArrowLeft
+    val Undo: ImageVector get() = PhosphorIcons.Regular.ArrowCounterClockwise
+    val Redo: ImageVector get() = PhosphorIcons.Regular.ArrowClockwise
+    val Send: ImageVector get() = PhosphorIcons.Regular.PaperPlaneRight
+    val Editor: ImageVector get() = PhosphorIcons.Regular.ChatCircle
+    val EditorSelected: ImageVector get() = PhosphorIcons.Fill.ChatCircleFill
+    val You: ImageVector get() = PhosphorIcons.Regular.User
+    val YouSelected: ImageVector get() = PhosphorIcons.Fill.UserFill
+    val Preview: ImageVector get() = PhosphorIcons.Regular.Eye
+    val Close: ImageVector get() = PhosphorIcons.Regular.X
+    val Channel: ImageVector get() = PhosphorIcons.Regular.Hash
+    val Import: ImageVector get() = PhosphorIcons.Regular.DownloadSimple
+    val Link: ImageVector get() = PhosphorIcons.Regular.Link
+    val Share: ImageVector get() = PhosphorIcons.Regular.ShareNetwork
+    val Save: ImageVector get() = PhosphorIcons.Regular.FloppyDisk
+    val Reset: ImageVector get() = PhosphorIcons.Regular.ArrowCounterClockwise
+    val Settings: ImageVector get() = PhosphorIcons.Regular.GearSix
+    val Add: ImageVector get() = PhosphorIcons.Regular.Plus
+    val Bot: ImageVector get() = PhosphorIcons.Regular.Robot
+    val Theme: ImageVector get() = PhosphorIcons.Regular.Palette
+    val About: ImageVector get() = PhosphorIcons.Regular.Info
+    val Forum: ImageVector get() = PhosphorIcons.Regular.ChatsCircle
+    val File: ImageVector get() = PhosphorIcons.Regular.FileText
+
+    val Calendar: ImageVector get() = PhosphorIcons.Regular.CalendarBlank
+    val Clock: ImageVector get() = PhosphorIcons.Regular.Clock
+    val Now: ImageVector get() = PhosphorIcons.Regular.Lightning
+    val Later: ImageVector get() = PhosphorIcons.Regular.ClockClockwise
+    val Morning: ImageVector get() = PhosphorIcons.Regular.Sun
+    val Week: ImageVector get() = PhosphorIcons.Regular.CalendarDots
+    val Paste: ImageVector get() = PhosphorIcons.Regular.ClipboardText
+    val CheckCircle: ImageVector get() = PhosphorIcons.Fill.CheckCircleFill
+    val Json: ImageVector get() = PhosphorIcons.Regular.BracketsCurly
+    val Rename: ImageVector get() = PhosphorIcons.Regular.PencilSimpleLine
+    val Restore: ImageVector get() = PhosphorIcons.Regular.ClockCounterClockwise
+    val Export: ImageVector get() = PhosphorIcons.Regular.UploadSimple
+    val Search: ImageVector get() = PhosphorIcons.Regular.MagnifyingGlass
+    val Voice: ImageVector get() = PhosphorIcons.Regular.SpeakerHigh
+    val Announcement: ImageVector get() = PhosphorIcons.Regular.Megaphone
+    val Users: ImageVector get() = PhosphorIcons.Regular.Users
+    val Shield: ImageVector get() = PhosphorIcons.Regular.Shield
+    val Hash: ImageVector get() = PhosphorIcons.Regular.Hash
+    val Server: ImageVector get() = PhosphorIcons.Regular.HardDrives
+    /* Catégories du sélecteur d'émojis de Fluxer. */
+    val Leaf: ImageVector get() = PhosphorIcons.Regular.Leaf
+    val Food: ImageVector get() = PhosphorIcons.Regular.BowlFood
+    val Game: ImageVector get() = PhosphorIcons.Regular.GameController
+    val Travel: ImageVector get() = PhosphorIcons.Regular.Bicycle
+    val Magnet: ImageVector get() = PhosphorIcons.Regular.Magnet
+    val Heart: ImageVector get() = PhosphorIcons.Regular.Heart
+    val Flag: ImageVector get() = PhosphorIcons.Regular.Flag
+    val Files: ImageVector get() = PhosphorIcons.Regular.Files
+    val Image: ImageVector get() = PhosphorIcons.Regular.Image
+    val Gif: ImageVector get() = PhosphorIcons.Regular.Gif
+    val Video: ImageVector get() = PhosphorIcons.Regular.FilmStrip
+    val Audio: ImageVector get() = PhosphorIcons.Regular.MusicNote
+    val Upload: ImageVector get() = PhosphorIcons.Regular.UploadSimple
+    val EyeSlash: ImageVector get() = PhosphorIcons.Regular.EyeSlash
+    val Crown: ImageVector get() = PhosphorIcons.Regular.Crown
+    val Login: ImageVector get() = PhosphorIcons.Regular.SignIn
+    val Logout: ImageVector get() = PhosphorIcons.Regular.SignOut
+    val Sparkle: ImageVector get() = PhosphorIcons.Regular.Sparkle
+    val Power: ImageVector get() = PhosphorIcons.Regular.Power
+    val Bookmarks: ImageVector get() = PhosphorIcons.Regular.Bookmarks
+    val PushPin: ImageVector get() = PhosphorIcons.Regular.PushPin
+    val Phone: ImageVector get() = PhosphorIcons.Regular.DeviceMobile
+    val Desktop: ImageVector get() = PhosphorIcons.Regular.Desktop
+    val Timer: ImageVector get() = PhosphorIcons.Regular.Timer
+    val Play: ImageVector get() = PhosphorIcons.Regular.Play
+    val Wave: ImageVector get() = PhosphorIcons.Regular.HandWaving
+    val Commit: ImageVector get() = PhosphorIcons.Regular.GitCommit
+    val Chart: ImageVector get() = PhosphorIcons.Regular.ChartBar
+    val Wrench: ImageVector get() = PhosphorIcons.Regular.Wrench
+    val Templates: ImageVector get() = PhosphorIcons.Regular.SquaresFour
+    val Language: ImageVector get() = PhosphorIcons.Regular.Translate
+    val Star: ImageVector get() = PhosphorIcons.Regular.Star
+    val StarFilled: ImageVector get() = PhosphorIcons.Fill.StarFill
+
+    /* Alertes du markdown (`> [!NOTE]`…), comme AlertRenderer de Fluxer. */
+    val AlertNote: ImageVector get() = PhosphorIcons.Regular.Info
+    val AlertTip: ImageVector get() = PhosphorIcons.Regular.LightbulbFilament
+    val AlertImportant: ImageVector get() = PhosphorIcons.Regular.WarningRegular
+    val AlertWarning: ImageVector get() = PhosphorIcons.Regular.WarningOctagon
+    val AlertCaution: ImageVector get() = PhosphorIcons.Regular.WarningCircleRegular
+}

@@ -1,0 +1,160 @@
+package app.fluxerhooks.ui
+
+/**
+ * Ce que l'interface demande au cœur Rust. Défini ici (code commun) pour que les écrans ne
+ * dépendent pas des bindings générés ; chaque plateforme fournit l'implémentation.
+ */
+interface CoreApi {
+    val version: String
+    val deviceId: String
+
+    fun get(key: String): String?
+    fun set(key: String, value: String)
+
+    /** Points d'accès de l'instance configurée. */
+    suspend fun endpoints(): Endpoints
+
+    /** Envoie (ou modifie si `reference` est rempli) un message JSON vers un webhook ou `bot:<salon>`. */
+    suspend fun send(url: String, messageJson: String, channelType: Int? = null): SendOutcome
+
+    /** Informations d'un webhook (JSON : nom, avatar, salon). */
+    suspend fun webhookInfo(url: String): String
+
+    /* Éditeur : document modifié par chemins JSON Pointer, annuler / rétablir (cœur Rust). */
+    fun doc(): DocState
+    fun docSetText(path: String, text: String): DocState
+    fun docSetJson(path: String, json: String): DocState
+    fun docRemove(path: String): DocState
+    fun docInsert(arrayPath: String, kind: String, index: Long = -1): DocState
+    fun docMove(arrayPath: String, from: Int, to: Int): DocState
+    fun docDuplicate(path: String): DocState
+    fun docReorder(arrayPath: String, ids: List<String>): DocState
+    fun docUndo(): DocState
+    fun docRedo(): DocState
+    fun docReset(): DocState
+    /** `username` ou `avatar_url`, appliqués à tous les messages. */
+    fun docSetProfile(key: String, text: String): DocState
+    fun docImport(text: String): DocState
+    fun docExport(includeTargets: Boolean): String
+    /** Serveur des destinations (JSON : id, roles, channels, emojis), lu avec le bot ou le compte. */
+    suspend fun editorGuild(): String
+    /** Historique d'édition (JSON : offset, atMs, messages, embeds, chars). */
+    fun docHistoryJson(): String
+    fun docGoTo(offset: Long): DocState
+    /** Joint un fichier local (copié par le cœur) au message `index`. */
+    fun docAttachFile(index: Int, sourcePath: String, name: String, mime: String): DocState
+    /** Ajoute à la suite les messages lus dans un texte. */
+    fun docAppend(text: String): DocState
+    /** Recharge un message envoyé (lien ou ID) dans le message `index`. */
+    suspend fun docRestoreMessage(index: Int, targetUrl: String, messageRef: String): DocState
+    /** Supprime sur Fluxer un message envoyé. */
+    suspend fun deleteRemoteMessage(index: Int, targetUrl: String, messageRef: String)
+
+    /* Paramètres : JSON complet (format de l'ancienne app), modifiés par fusion. */
+    fun settingsJson(): String
+    fun patchSettings(patchJson: String): String
+    fun pushRecentColor(argb: Long): String
+    /** Copie une image comme fond d'écran ; renvoie son chemin. */
+    fun importWallpaper(sourcePath: String): String
+    fun toggleFavoriteColor(argb: Long): String
+
+    /* Session : compte Fluxer, comptes enregistrés, profils et serveurs (JSON). */
+    fun hasUser(): Boolean
+    suspend fun profileJson(bot: Boolean): String
+    suspend fun guildsJson(bot: Boolean): String
+    fun savedAccountsJson(): String
+    /** false : il faut se reconnecter à ce compte. */
+    suspend fun switchAccount(id: String): Boolean
+    fun forgetAccount(id: String)
+    suspend fun signOut()
+    suspend fun login(login: String, password: String): LoginResult
+    suspend fun loginMfa(ticket: String, code: String): LoginResult
+    fun cancelLogin()
+
+    /* Sauvegardes de l'éditeur (JSON : id, name, messageCount, updatedMs, preview, pinned). */
+    fun backupsJson(): String
+    fun saveBackup(name: String, id: String?): String
+    fun renameBackup(id: String, name: String)
+    fun deleteBackup(id: String)
+    fun pinBackup(id: String, pinned: Boolean)
+    fun loadBackup(id: String): DocState
+    fun exportBackupJson(id: String): String
+
+    /* Systèmes du bot (JSON de l'ancienne app). */
+    fun botSystemsJson(): String
+    /** Salons textuels, rôles et émojis d'un serveur du bot (JSON). */
+    suspend fun botGuildData(guildId: String): String
+    suspend fun saveBotSystem(json: String, existingRef: String?): String
+    suspend fun toggleBotSystem(id: String, enabled: Boolean)
+    suspend fun deleteBotSystem(id: String)
+
+    /* Modèles (JSON : id, name, icon, description, builtin, messageCount). */
+    fun templatesJson(): String
+    fun saveTemplate(name: String, description: String): String
+    fun deleteTemplate(id: String)
+    fun loadTemplate(id: String, append: Boolean): DocState
+
+    /* Automatisations (JSON de l'ancienne app). */
+    fun automationsJson(): String
+    /** Renvoie l'automatisation enregistrée (prochain envoi calculé). */
+    fun saveAutomation(json: String): String
+    fun deleteAutomation(id: String)
+    fun toggleAutomation(id: String, enabled: Boolean)
+    suspend fun runAutomationNow(id: String): String
+    fun automationLogJson(): String
+
+    /* Sauvegarde complète de l'app (comptes chiffrés si un mot de passe est donné). */
+    fun exportFullBackup(password: String?): String
+    /** Renvoie (données, comptes) restaurés. */
+    fun importFullBackup(text: String, password: String?): Pair<Int, Int>
+
+    /* Appareils liés (synchronisation chiffrée de bout en bout). */
+    /** Code à saisir sur l'autre appareil, et son expiration (ms). */
+    suspend fun startPairing(): Pair<String, Long>
+    fun stopPairing()
+    /** `mode` : merge (fusionner), mine (garder les miennes), theirs (prendre les siennes). */
+    suspend fun pairWithCode(code: String, mode: String): LinkedDeviceInfo
+    fun linkedDevices(): List<LinkedDeviceInfo>
+    fun unlink(peerId: String)
+    suspend fun syncNow()
+
+    /** Dernier état connu du bot. */
+    fun botState(): BotState?
+    suspend fun setBotPresence(status: String, text: String)
+
+    fun setBotToken(token: String?)
+    fun hasBotToken(): Boolean
+    suspend fun startBot()
+    suspend fun stopBot()
+}
+
+data class Endpoints(val api: String, val media: String, val webapp: String, val gateway: String)
+
+/** État de l'éditeur renvoyé par le cœur après chaque opération. */
+data class DocState(
+    val json: String,
+    val revision: Long,
+    val canUndo: Boolean,
+    val canRedo: Boolean,
+    val issues: List<Issue>,
+)
+
+/** Appareil lié : nom, plateforme, dernière synchronisation, état. */
+data class LinkedDeviceInfo(val peerId: String, val name: String, val platform: String, val lastSyncMs: Long?, val status: String, val live: Boolean)
+
+/** Connexion : réussie, ou double authentification demandée. */
+sealed interface LoginResult {
+    data class Signed(val userId: String) : LoginResult
+    data class Mfa(val ticket: String, val methods: List<String>) : LoginResult
+}
+
+/** État du bot : offline, connecting, online, reconnecting ou error. */
+data class BotState(val status: String, val username: String, val guilds: Int, val error: String?)
+
+data class SendOutcome(val messageId: String, val channelId: String, val edited: Boolean)
+
+/**
+ * Erreur du cœur. `code` : code Fluxer (`UNKNOWN_WEBHOOK`…) ou code du cœur (`bad_webhook_url`…),
+ * à traduire par l'interface ; `kind` : api, invalid, network, timeout, instance, cancelled…
+ */
+class CoreException(val kind: String, val code: String?, message: String) : Exception(message)

@@ -1,0 +1,773 @@
+{
+  "source": "FluxerHooks-Desktop-beta-0.0.5",
+  "hashes": [
+    {
+      "value": null,
+      "hash": "4dw0pa1sn0cgw:4"
+    },
+    {
+      "value": 0,
+      "hash": "1tss4pk1rj75fs:1"
+    },
+    {
+      "value": -1.5,
+      "hash": "rjz56w1cj9ez4:4"
+    },
+    {
+      "value": "é🎮 \u001f \"guillemets\" \\ /",
+      "hash": "rz2zezl5wgq1:32"
+    },
+    {
+      "value": {
+        "a": 1,
+        "b": [
+          true,
+          null,
+          "x"
+        ],
+        "c": {
+          "nested": 2.25
+        }
+      },
+      "hash": "sajotpu0cmeu:47"
+    },
+    {
+      "value": {
+        "z": "ordre",
+        "a": "conservé"
+      },
+      "hash": "1avps9g10zg49e:28"
+    },
+    {
+      "value": [
+        {
+          "id": "k1",
+          "name": "Sauvegarde",
+          "state": {
+            "messages": [
+              {
+                "content": "**Salut** ||spoiler||"
+              }
+            ]
+          }
+        }
+      ],
+      "hash": "a21rpg1ijpyf8:92"
+    }
+  ],
+  "entries": [
+    {
+      "key": "fluxerhooks:backups:v1",
+      "raw": "[{\"id\":\"a\",\"n\":1},{\"id\":7,\"n\":2},{\"n\":3}]",
+      "entries": {
+        "backups#a": {
+          "id": "a",
+          "n": 1
+        },
+        "backups#7": {
+          "id": 7,
+          "n": 2
+        },
+        "backups#idx2": {
+          "n": 3
+        },
+        "backups#order": [
+          "a",
+          "7",
+          "idx2"
+        ]
+      }
+    },
+    {
+      "key": "fluxerhooks:folders:v1",
+      "raw": "{\"pas\":\"une liste\"}",
+      "entries": {
+        "folders#order": []
+      }
+    },
+    {
+      "key": "fluxerhooks:settings:v1",
+      "raw": "{\"theme\":\"dark\",\"instance\":\"https://moi\",\"wallpaper\":{\"uri\":\"file:///x.jpg\",\"dim\":0.5},\"radius\":12}",
+      "entries": {
+        "settings": {
+          "theme": "dark",
+          "wallpaper": {
+            "uri": null,
+            "dim": 0.5
+          },
+          "radius": 12
+        }
+      }
+    },
+    {
+      "key": "fluxerhooks:automation-log:v1",
+      "raw": "[{\"at\":\"2026-11-28T10:00:00.000Z\",\"name\":\"A\",\"result\":\"ok\"}]",
+      "entries": {
+        "automation-log": [
+          {
+            "at": "2026-11-28T10:00:00.000Z",
+            "name": "A",
+            "result": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "key": "fluxerhooks:history:v1",
+      "raw": "{\"entries\":[{\"id\":1,\"at\":20,\"state\":{\"a\":1}},{\"id\":\"b\",\"at\":10,\"state\":{\"b\":2}},{\"at\":5}],\"cursor\":1}",
+      "entries": {
+        "history#1": {
+          "id": 1,
+          "at": 20,
+          "state": {
+            "a": 1
+          }
+        },
+        "history#b": {
+          "id": "b",
+          "at": 10,
+          "state": {
+            "b": 2
+          }
+        }
+      }
+    },
+    {
+      "key": "fluxerhooks:templates:v1",
+      "raw": "pas du JSON",
+      "entries": {
+        "templates#order": []
+      }
+    }
+  ],
+  "rebuilt": [
+    {
+      "key": "fluxerhooks:backups:v1",
+      "entries": {
+        "backups#a": {
+          "id": "a"
+        },
+        "backups#new": {
+          "id": "new"
+        },
+        "backups#b": {
+          "id": "b"
+        },
+        "backups#order": [
+          "b",
+          "a",
+          "gone",
+          "a"
+        ]
+      },
+      "local": null,
+      "value": "[{\"id\":\"new\"},{\"id\":\"b\"},{\"id\":\"a\"}]"
+    },
+    {
+      "key": "fluxerhooks:settings:v1",
+      "entries": {
+        "settings": {
+          "theme": "light",
+          "wallpaper": {
+            "uri": null,
+            "dim": 0.2
+          }
+        }
+      },
+      "local": "{\"instance\":\"https://moi\",\"wallpaper\":{\"uri\":\"app://fluxerhooks/userfiles/bg.jpg\"}}",
+      "value": "{\"theme\":\"light\",\"wallpaper\":{\"uri\":\"app://fluxerhooks/userfiles/bg.jpg\",\"dim\":0.2},\"instance\":\"https://moi\"}"
+    },
+    {
+      "key": "fluxerhooks:settings:v1",
+      "entries": {
+        "settings": {
+          "theme": "light"
+        }
+      },
+      "local": "{\"wallpaper\":{\"uri\":\"content://x\"}}",
+      "value": "{\"theme\":\"light\",\"wallpaper\":{\"uri\":\"content://x\"}}"
+    },
+    {
+      "key": "fluxerhooks:history:v1",
+      "entries": {
+        "history#1": {
+          "id": 1,
+          "at": 30,
+          "state": {
+            "a": 1
+          }
+        },
+        "history#2": {
+          "id": 2,
+          "at": 10,
+          "state": {
+            "b": 1
+          }
+        },
+        "history#3": {
+          "id": 3,
+          "at": 20,
+          "state": null
+        }
+      },
+      "local": "{\"entries\":[],\"cursor\":4}",
+      "value": "{\"entries\":[{\"id\":2,\"at\":10,\"state\":{\"b\":1}},{\"id\":1,\"at\":30,\"state\":{\"a\":1}}],\"cursor\":4}"
+    },
+    {
+      "key": "fluxerhooks:automation-log:v1",
+      "entries": {},
+      "local": null,
+      "value": null
+    }
+  ],
+  "payloads": [
+    {
+      "message": {
+        "id": "mx0w14v10cviz",
+        "collapsed": true,
+        "content": "Bonjour **monde** 👋",
+        "username": "  Annonces ",
+        "avatar_url": "https://cdn.example/a.png",
+        "embeds": [
+          {
+            "id": "mx0w14v11ugu1",
+            "title": "Titre",
+            "url": " https://fluxer.app ",
+            "description": "Description\nsur deux lignes",
+            "color": 4604377,
+            "timestamp": "2026-11-28T10:00:00.000Z",
+            "author": {
+              "name": "Auteur",
+              "url": "",
+              "icon_url": " https://cdn.example/i.png "
+            },
+            "thumbnail": {
+              "url": "attachment://thumb.png"
+            },
+            "image": {
+              "url": "https://cdn.example/big.png"
+            },
+            "footer": {
+              "text": "Pied",
+              "icon_url": ""
+            },
+            "fields": [
+              {
+                "id": "f1",
+                "name": "Nom",
+                "value": "",
+                "inline": true
+              },
+              {
+                "id": "f2",
+                "name": "",
+                "value": "",
+                "inline": false
+              },
+              {
+                "id": "f3",
+                "name": "  ",
+                "value": "Valeur",
+                "inline": false
+              }
+            ]
+          },
+          {
+            "id": "mx0w14v12gxqs",
+            "title": "",
+            "url": "",
+            "description": "",
+            "color": 255,
+            "timestamp": null,
+            "author": {
+              "name": "",
+              "url": "",
+              "icon_url": ""
+            },
+            "thumbnail": {
+              "url": ""
+            },
+            "image": {
+              "url": ""
+            },
+            "footer": {
+              "text": "",
+              "icon_url": ""
+            },
+            "fields": []
+          }
+        ],
+        "attachments": [
+          {
+            "id": "x1",
+            "uri": "/tmp/thumb.png",
+            "name": "thumb.png",
+            "mimeType": "image/png",
+            "size": 10,
+            "spoiler": false,
+            "description": "Vignette",
+            "embedRef": {
+              "embedId": "mx0w14v11ugu1",
+              "slot": "thumbnail"
+            }
+          },
+          {
+            "id": "x2",
+            "uri": "/tmp/unused.png",
+            "name": "unused.png",
+            "mimeType": "image/png",
+            "size": 10,
+            "spoiler": false,
+            "description": "",
+            "embedRef": {
+              "embedId": "mx0w14v11ugu1",
+              "slot": "image"
+            }
+          },
+          {
+            "id": "x3",
+            "uri": "/tmp/doc.pdf",
+            "name": "doc.pdf",
+            "mimeType": "application/pdf",
+            "size": 99,
+            "spoiler": true,
+            "description": ""
+          },
+          {
+            "id": "x4",
+            "uri": "/tmp/SPOILER_s.png",
+            "name": "SPOILER_s.png",
+            "mimeType": "image/png",
+            "size": 1,
+            "spoiler": true,
+            "description": ""
+          }
+        ],
+        "suppressEmbeds": true,
+        "suppressNotifications": false,
+        "mentions": "users_roles",
+        "threadMode": "channel",
+        "thread_id": "",
+        "thread_name": "",
+        "applied_tags": [],
+        "reference": "",
+        "reply_to": " 123456789 "
+      },
+      "create": {
+        "content": "Bonjour **monde** 👋",
+        "embeds": [
+          {
+            "title": "Titre",
+            "url": "https://fluxer.app",
+            "description": "Description\nsur deux lignes",
+            "color": 4604377,
+            "timestamp": "2026-11-28T10:00:00.000Z",
+            "author": {
+              "name": "Auteur",
+              "icon_url": "https://cdn.example/i.png"
+            },
+            "thumbnail": {
+              "url": "attachment://thumb.png"
+            },
+            "image": {
+              "url": "https://cdn.example/big.png"
+            },
+            "footer": {
+              "text": "Pied"
+            },
+            "fields": [
+              {
+                "name": "Nom",
+                "value": "​",
+                "inline": true
+              },
+              {
+                "name": "  ",
+                "value": "Valeur",
+                "inline": false
+              }
+            ]
+          }
+        ],
+        "flags": 4,
+        "allowed_mentions": {
+          "parse": [
+            "users",
+            "roles"
+          ]
+        },
+        "username": "Annonces",
+        "avatar_url": "https://cdn.example/a.png",
+        "message_reference": {
+          "message_id": "123456789",
+          "type": 0
+        },
+        "attachments": [
+          {
+            "id": 0,
+            "filename": "thumb.png",
+            "description": "Vignette"
+          },
+          {
+            "id": 1,
+            "filename": "SPOILER_doc.pdf",
+            "flags": 8
+          },
+          {
+            "id": 2,
+            "filename": "SPOILER_s.png",
+            "flags": 8
+          }
+        ]
+      },
+      "edit": {
+        "content": "Bonjour **monde** 👋",
+        "embeds": [
+          {
+            "title": "Titre",
+            "url": "https://fluxer.app",
+            "description": "Description\nsur deux lignes",
+            "color": 4604377,
+            "timestamp": "2026-11-28T10:00:00.000Z",
+            "author": {
+              "name": "Auteur",
+              "icon_url": "https://cdn.example/i.png"
+            },
+            "thumbnail": {
+              "url": "attachment://thumb.png"
+            },
+            "image": {
+              "url": "https://cdn.example/big.png"
+            },
+            "footer": {
+              "text": "Pied"
+            },
+            "fields": [
+              {
+                "name": "Nom",
+                "value": "​",
+                "inline": true
+              },
+              {
+                "name": "  ",
+                "value": "Valeur",
+                "inline": false
+              }
+            ]
+          }
+        ],
+        "flags": 4,
+        "allowed_mentions": {
+          "parse": [
+            "users",
+            "roles"
+          ]
+        }
+      }
+    },
+    {
+      "message": {
+        "id": "mx0w14v13dwvo",
+        "collapsed": true,
+        "content": "",
+        "username": "",
+        "avatar_url": "",
+        "embeds": [],
+        "attachments": [],
+        "suppressEmbeds": false,
+        "suppressNotifications": true,
+        "mentions": "all",
+        "threadMode": "forum_post",
+        "thread_id": "",
+        "thread_name": " Nouveau post ",
+        "applied_tags": [
+          "111",
+          "222"
+        ],
+        "reference": "",
+        "reply_to": ""
+      },
+      "create": {
+        "embeds": [],
+        "flags": 4096,
+        "allowed_mentions": {
+          "parse": [
+            "users",
+            "roles",
+            "everyone"
+          ]
+        },
+        "thread_name": "Nouveau post",
+        "applied_tags": [
+          "111",
+          "222"
+        ]
+      },
+      "edit": {
+        "content": "",
+        "embeds": [],
+        "flags": 4096,
+        "allowed_mentions": {
+          "parse": [
+            "users",
+            "roles",
+            "everyone"
+          ]
+        }
+      }
+    },
+    {
+      "message": {
+        "id": "mx0w14v14n9e6",
+        "collapsed": true,
+        "content": "   ",
+        "username": "",
+        "avatar_url": "",
+        "embeds": [],
+        "attachments": [],
+        "suppressEmbeds": false,
+        "suppressNotifications": false,
+        "mentions": "none",
+        "threadMode": "thread",
+        "thread_id": "987654321",
+        "thread_name": "",
+        "applied_tags": [],
+        "reference": "https://web.fluxer.app/channels/1/2/3",
+        "reply_to": ""
+      },
+      "create": {
+        "embeds": [],
+        "flags": 0,
+        "allowed_mentions": {
+          "parse": []
+        }
+      },
+      "edit": {
+        "content": "   ",
+        "embeds": [],
+        "flags": 0,
+        "allowed_mentions": {
+          "parse": []
+        }
+      }
+    }
+  ],
+  "exports": {
+    "state": {
+      "targets": [
+        {
+          "id": "mx0w14v25u2hi",
+          "url": "https://api.fluxer.app/webhooks/123456/abcdefghijklmnop",
+          "enabled": true
+        }
+      ],
+      "messages": [
+        {
+          "id": "mx0w14v10cviz",
+          "collapsed": true,
+          "content": "Bonjour **monde** 👋",
+          "username": "  Annonces ",
+          "avatar_url": "https://cdn.example/a.png",
+          "embeds": [
+            {
+              "id": "mx0w14v11ugu1",
+              "title": "Titre",
+              "url": " https://fluxer.app ",
+              "description": "Description\nsur deux lignes",
+              "color": 4604377,
+              "timestamp": "2026-11-28T10:00:00.000Z",
+              "author": {
+                "name": "Auteur",
+                "url": "",
+                "icon_url": " https://cdn.example/i.png "
+              },
+              "thumbnail": {
+                "url": "attachment://thumb.png"
+              },
+              "image": {
+                "url": "https://cdn.example/big.png"
+              },
+              "footer": {
+                "text": "Pied",
+                "icon_url": ""
+              },
+              "fields": [
+                {
+                  "id": "f1",
+                  "name": "Nom",
+                  "value": "",
+                  "inline": true
+                },
+                {
+                  "id": "f2",
+                  "name": "",
+                  "value": "",
+                  "inline": false
+                },
+                {
+                  "id": "f3",
+                  "name": "  ",
+                  "value": "Valeur",
+                  "inline": false
+                }
+              ]
+            },
+            {
+              "id": "mx0w14v12gxqs",
+              "title": "",
+              "url": "",
+              "description": "",
+              "color": 255,
+              "timestamp": null,
+              "author": {
+                "name": "",
+                "url": "",
+                "icon_url": ""
+              },
+              "thumbnail": {
+                "url": ""
+              },
+              "image": {
+                "url": ""
+              },
+              "footer": {
+                "text": "",
+                "icon_url": ""
+              },
+              "fields": []
+            }
+          ],
+          "attachments": [
+            {
+              "id": "x1",
+              "uri": "/tmp/thumb.png",
+              "name": "thumb.png",
+              "mimeType": "image/png",
+              "size": 10,
+              "spoiler": false,
+              "description": "Vignette",
+              "embedRef": {
+                "embedId": "mx0w14v11ugu1",
+                "slot": "thumbnail"
+              }
+            },
+            {
+              "id": "x2",
+              "uri": "/tmp/unused.png",
+              "name": "unused.png",
+              "mimeType": "image/png",
+              "size": 10,
+              "spoiler": false,
+              "description": "",
+              "embedRef": {
+                "embedId": "mx0w14v11ugu1",
+                "slot": "image"
+              }
+            },
+            {
+              "id": "x3",
+              "uri": "/tmp/doc.pdf",
+              "name": "doc.pdf",
+              "mimeType": "application/pdf",
+              "size": 99,
+              "spoiler": true,
+              "description": ""
+            },
+            {
+              "id": "x4",
+              "uri": "/tmp/SPOILER_s.png",
+              "name": "SPOILER_s.png",
+              "mimeType": "image/png",
+              "size": 1,
+              "spoiler": true,
+              "description": ""
+            }
+          ],
+          "suppressEmbeds": true,
+          "suppressNotifications": false,
+          "mentions": "users_roles",
+          "threadMode": "channel",
+          "thread_id": "",
+          "thread_name": "",
+          "applied_tags": [],
+          "reference": "",
+          "reply_to": " 123456789 "
+        },
+        {
+          "id": "mx0w14v13dwvo",
+          "collapsed": true,
+          "content": "",
+          "username": "",
+          "avatar_url": "",
+          "embeds": [],
+          "attachments": [],
+          "suppressEmbeds": false,
+          "suppressNotifications": true,
+          "mentions": "all",
+          "threadMode": "forum_post",
+          "thread_id": "",
+          "thread_name": " Nouveau post ",
+          "applied_tags": [
+            "111",
+            "222"
+          ],
+          "reference": "",
+          "reply_to": ""
+        },
+        {
+          "id": "mx0w14v14n9e6",
+          "collapsed": true,
+          "content": "   ",
+          "username": "",
+          "avatar_url": "",
+          "embeds": [],
+          "attachments": [],
+          "suppressEmbeds": false,
+          "suppressNotifications": false,
+          "mentions": "none",
+          "threadMode": "thread",
+          "thread_id": "987654321",
+          "thread_name": "",
+          "applied_tags": [],
+          "reference": "https://web.fluxer.app/channels/1/2/3",
+          "reply_to": ""
+        }
+      ]
+    },
+    "withTargets": "{\n  \"version\": \"fluxerhooks-1\",\n  \"targets\": [\n    {\n      \"url\": \"https://api.fluxer.app/webhooks/123456/abcdefghijklmnop\"\n    }\n  ],\n  \"messages\": [\n    {\n      \"data\": {\n        \"content\": \"Bonjour **monde** 👋\",\n        \"embeds\": [\n          {\n            \"title\": \"Titre\",\n            \"url\": \"https://fluxer.app\",\n            \"description\": \"Description\\nsur deux lignes\",\n            \"color\": 4604377,\n            \"timestamp\": \"2026-11-28T10:00:00.000Z\",\n            \"author\": {\n              \"name\": \"Auteur\",\n              \"icon_url\": \"https://cdn.example/i.png\"\n            },\n            \"thumbnail\": {\n              \"url\": \"attachment://thumb.png\"\n            },\n            \"image\": {\n              \"url\": \"https://cdn.example/big.png\"\n            },\n            \"footer\": {\n              \"text\": \"Pied\"\n            },\n            \"fields\": [\n              {\n                \"name\": \"Nom\",\n                \"value\": \"​\",\n                \"inline\": true\n              },\n              {\n                \"name\": \"  \",\n                \"value\": \"Valeur\",\n                \"inline\": false\n              }\n            ]\n          }\n        ],\n        \"flags\": 4,\n        \"username\": \"Annonces\",\n        \"avatar_url\": \"https://cdn.example/a.png\",\n        \"message_reference\": {\n          \"message_id\": \"123456789\",\n          \"type\": 0\n        }\n      }\n    },\n    {\n      \"data\": {\n        \"embeds\": [],\n        \"flags\": 4096,\n        \"thread_name\": \"Nouveau post\",\n        \"applied_tags\": [\n          \"111\",\n          \"222\"\n        ]\n      }\n    },\n    {\n      \"data\": {\n        \"embeds\": [],\n        \"flags\": 0,\n        \"thread_id\": \"987654321\"\n      },\n      \"reference\": \"https://web.fluxer.app/channels/1/2/3\"\n    }\n  ]\n}",
+    "withoutTargets": "{\n  \"version\": \"fluxerhooks-1\",\n  \"messages\": [\n    {\n      \"data\": {\n        \"content\": \"Bonjour **monde** 👋\",\n        \"embeds\": [\n          {\n            \"title\": \"Titre\",\n            \"url\": \"https://fluxer.app\",\n            \"description\": \"Description\\nsur deux lignes\",\n            \"color\": 4604377,\n            \"timestamp\": \"2026-11-28T10:00:00.000Z\",\n            \"author\": {\n              \"name\": \"Auteur\",\n              \"icon_url\": \"https://cdn.example/i.png\"\n            },\n            \"thumbnail\": {\n              \"url\": \"attachment://thumb.png\"\n            },\n            \"image\": {\n              \"url\": \"https://cdn.example/big.png\"\n            },\n            \"footer\": {\n              \"text\": \"Pied\"\n            },\n            \"fields\": [\n              {\n                \"name\": \"Nom\",\n                \"value\": \"​\",\n                \"inline\": true\n              },\n              {\n                \"name\": \"  \",\n                \"value\": \"Valeur\",\n                \"inline\": false\n              }\n            ]\n          }\n        ],\n        \"flags\": 4,\n        \"username\": \"Annonces\",\n        \"avatar_url\": \"https://cdn.example/a.png\",\n        \"message_reference\": {\n          \"message_id\": \"123456789\",\n          \"type\": 0\n        }\n      }\n    },\n    {\n      \"data\": {\n        \"embeds\": [],\n        \"flags\": 4096,\n        \"thread_name\": \"Nouveau post\",\n        \"applied_tags\": [\n          \"111\",\n          \"222\"\n        ]\n      }\n    },\n    {\n      \"data\": {\n        \"embeds\": [],\n        \"flags\": 0,\n        \"thread_id\": \"987654321\"\n      },\n      \"reference\": \"https://web.fluxer.app/channels/1/2/3\"\n    }\n  ]\n}"
+  },
+  "link": {
+    "key": "gdKce33sX6ayjDcMZBYlG_MVKxVlfrLtRW6sxaBp7m4",
+    "aad": "/fluxerhooks/sync/index",
+    "obj": {
+      "d": "device-1",
+      "idx": {
+        "backups#a": {
+          "h": "abc:3",
+          "t": 1764324000000
+        }
+      },
+      "s": null,
+      "ts": 1764324000000,
+      "texte": "é🎮"
+    },
+    "sealed": "RDdHcCBFyJUiu6MF.oU4d1yVOO3h-KYe-rV00eGBsinkOYUpNi_rPSDu1ukH2lhIhYVKl0Zn9nGcIOyKLJEI5CS_zYn6Sx5kfUGGWmacCPTPLk64T81r2z8yCXxL110qDIDFZRO1iSG6McbQhOnkAv6MyGiWnPqjjyn3Nx86eIv-r3OcTL0eAl8e0f-E5"
+  },
+  "secrets": {
+    "password": "Mot de passe 🔑",
+    "values": {
+      "fluxerhooks_user_token": "user.token.é",
+      "fluxerhooks_acct_42": "acct-token",
+      "autre_cle": "ignorée"
+    },
+    "sealed": {
+      "v": 1,
+      "kdf": "pbkdf2-sha256",
+      "iter": 120000,
+      "salt": "Gc38eSdPaViXcMzL7/Xs3g==",
+      "iv": "A7S7eHIxfuIibivr",
+      "data": "Z+Y4TkHLFyltQavBQowqxMVoXXA2ojUmoWV/cL2w9HWLkIB5XmqZfUHACeEwsaXnugdBFiqKYddUfaU+HTyu5DmYzm60L1ENVrFCD0PbzzlgoZKk5wmzoapyNEC7Q0GLimFfPn6NeXOEcc2ZxUlI29DJqVc="
+    }
+  }
+}

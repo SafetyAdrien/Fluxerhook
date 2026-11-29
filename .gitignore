@@ -1,0 +1,20 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Gradle / Kotlin / Android
+.gradle/
+build/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+*.so
+
+# Divers
+.DS_Store
+.idea/
+*.iml
+
+# Bibliothèques natives générées (cargo-ndk)
+ui/androidApp/src/main/jniLibs/
