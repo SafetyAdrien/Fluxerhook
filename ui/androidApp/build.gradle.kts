@@ -51,7 +51,14 @@ android {
     }
 
     buildTypes {
+        // Version d'essai : identifiant à part, installée à côté de l'ancienne app sans la toucher.
+        debug {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "FluxerHooks Dev"
+        }
         release {
+            manifestPlaceholders["appLabel"] = "@string/app_name"
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
