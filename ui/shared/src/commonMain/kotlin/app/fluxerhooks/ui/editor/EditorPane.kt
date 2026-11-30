@@ -63,6 +63,8 @@ import app.fluxerhooks.ui.Segmented
 import app.fluxerhooks.ui.Severity
 import app.fluxerhooks.ui.issueAt
 import app.fluxerhooks.ui.theme.Dc
+import app.fluxerhooks.ui.profile.ProfileModel
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.CompositionLocalProvider
 
 /*
@@ -72,12 +74,18 @@ import androidx.compose.runtime.CompositionLocalProvider
  */
 
 @Composable
-fun EditorPane(model: EditorModel, modifier: Modifier = Modifier) {
+fun EditorPane(
+    model: EditorModel,
+    modifier: Modifier = Modifier,
+    profile: ProfileModel = rememberProfile(model),
+) {
     val dc = Dc.c
     val s = model.state
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val hasProfile = s.targets.any { it.url.isNotBlank() }
+    val hasProfile = model.webhookTargets.isNotEmpty()
+    // Salons du serveur des webhooks : repère les forums (titre du post, tags) et nomme les salons.
+    androidx.compose.runtime.LaunchedEffect(s.targets.map { it.url }) { if (s.targets.any { isSendableUrl(it.url) }) model.loadGuild() }
     val issueCount = model.errorCount + model.warningCount
     /** Ouvre les boîtes du chemin, fait défiler jusqu'à lui et met le curseur dans le champ. */
     fun goTo(rawPath: String) {
@@ -90,9 +98,9 @@ fun EditorPane(model: EditorModel, modifier: Modifier = Modifier) {
                 else -> rawPath
             }
             app.fluxerhooks.ui.openBoxes(*boxKeysFor(path, model.state).toTypedArray())
-            val items = listOfNotNull("connections", if (hasProfile) "profile" else null, "messages", "add")
+            val items = listOf("connections", "messages", "add")
             val item = when {
-                path == "/messages/0/username" && hasProfile -> "profile"
+                path == "/messages/0/username" && hasProfile -> "connections"
                 path.startsWith("/messages") -> "messages"
                 else -> "connections"
             }
@@ -122,11 +130,10 @@ fun EditorPane(model: EditorModel, modifier: Modifier = Modifier) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "connections") { ConnectionsCard(model) }
-                if (hasProfile) item(key = "profile") { WebhookProfileBox(model) }
+                item(key = "connections") { ConnectionsCard(model, profile) }
                 item(key = "messages") {
                     ReorderBoxes(s.messages, { it.id }, onMove = { a, b -> model.move("/messages", a, b) }, spacing = 12.dp) { i, m, handle, dragging ->
-                        MessageEditor(model, i, m, s.messages.size, handle, dragging)
+                        MessageEditor(model, profile, i, m, s.messages.size, handle, dragging)
                     }
                 }
                 item(key = "add") {
@@ -141,6 +148,13 @@ fun EditorPane(model: EditorModel, modifier: Modifier = Modifier) {
     }
 }
 
+/** Bot et compte (Intégrations) quand l'écran n'en fournit pas (tests, aperçus). */
+@Composable
+private fun rememberProfile(model: EditorModel): ProfileModel {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return remember(model) { ProfileModel(model.core, scope) }
+}
+
 /** Boîtes à ouvrir pour atteindre un chemin (clés d'état des DBox). */
 private fun boxKeysFor(path: String, s: EditorState): List<String> {
     val parts = path.trim('/').split('/')
@@ -149,8 +163,8 @@ private fun boxKeysFor(path: String, s: EditorState): List<String> {
     val rest = parts.drop(2)
     val keys = mutableListOf(m.id)
     when (rest.firstOrNull()) {
-        "username", "avatar_url" -> if (path == "/messages/0/username") return listOf("webhook-profile")
-        "thread_name", "thread_id", "reference", "threadMode", "applied_tags" -> keys += "${m.id}-thread"
+        "username", "avatar_url" -> if (path == "/messages/0/username") return listOf("connections", "targets", "webhook-profile")
+        "thread_name", "thread_id", "reference", "threadMode", "applied_tags", "_thread" -> keys += "${m.id}-thread"
         "suppressEmbeds", "suppressNotifications", "mentions" -> keys += "${m.id}-options"
         "embeds" -> {
             val e = rest.getOrNull(1)?.toIntOrNull()?.let { m.embeds.getOrNull(it) }
@@ -201,7 +215,7 @@ private fun BoxScope.IssuesPopup(model: EditorModel, goTo: (String) -> Unit) {
                 .shadow(8.dp, androidx.compose.foundation.shape.CircleShape)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(dc.solid(dc.bgFloating))
-                .border(1.dp, color.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape)
+                .border(app.fluxerhooks.ui.theme.BorderWidth, color.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape)
                 .clickable { open = !open }
                 .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -233,7 +247,7 @@ private fun BoxScope.IssuesPopup(model: EditorModel, goTo: (String) -> Unit) {
                     .shadow(12.dp, app.fluxerhooks.ui.theme.Shapes.lg)
                     .clip(app.fluxerhooks.ui.theme.Shapes.lg)
                     .background(dc.solid(dc.bgFloating))
-                    .border(1.dp, dc.border, app.fluxerhooks.ui.theme.Shapes.lg)
+                    .border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, app.fluxerhooks.ui.theme.Shapes.lg)
                     .heightIn(max = 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState())
                     .padding(vertical = 6.dp),
@@ -284,6 +298,7 @@ fun describePath(path: String): String {
                 "name" -> "Nom"; "value" -> "Valeur"; "footer" -> "Pied de page"; "author" -> "Auteur"
                 "text" -> "Texte"; "username" -> "Nom"; "avatar_url" -> "Avatar"; "thread_name" -> "Titre du post"
                 "reference" -> "Lien du message"; "image" -> "Image"; "thumbnail" -> "Miniature"
+                "_thread" -> "Nouveau fil"; "thread_id" -> "ID du fil"; "applied_tags" -> "Tags"
                 "embeds" -> "Embeds"; "fields" -> "Champs"
                 else -> p
             })
@@ -295,56 +310,335 @@ fun describePath(path: String): String {
 
 /* ── webhooks et bot ───────────────────────────────────────────────────── */
 
+/** Où partent les messages (webhooks) et le bot facultatif, dans une boîte repliable. */
 @Composable
-private fun ConnectionsCard(model: EditorModel) {
-    val n = model.state.targets.count { it.url.isNotBlank() }
-    val summary = if (n == 0) "Aucun webhook · touche pour en ajouter" else tr(if (n > 1) "{0} destinations" else "{0} destination", "0" to n)
+private fun ConnectionsCard(model: EditorModel, profile: ProfileModel) {
+    val n = model.webhookTargets.size
+    val bot = profile.bot?.name ?: if (profile.hasBot) tr("bot connecté") else null
+    val summary = when {
+        n == 0 && bot == null -> tr("Aucun webhook · touche pour en ajouter")
+        else -> listOfNotNull(
+            if (n == 0) tr("Aucun webhook") else tr(if (n > 1) "{0} webhooks" else "{0} webhook", "0" to n),
+            bot?.let { tr("Bot {0}", "0" to it) },
+        ).joinToString(" · ")
+    }
     DBox("connections", "Intégrations", subtitle = summary) {
-        DBox("targets", "Webhooks", subtitle = if (n == 0) null else "$n") {
-            model.state.targets.forEachIndexed { i, t ->
-                key(t.id) {
-                    val valid = t.url.isBlank() || isSendableUrl(t.url)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        DField(
-                            t.url, { v -> model.setText("/targets/$i/url", v) },
-                            label = if (i == 0) "URL du webhook ou bot:<salon>" else null,
-                            modifier = Modifier.weight(1f),
-                            placeholder = "https://fluxer.com/api/webhooks/…",
-                            keyboardType = KeyboardType.Uri,
-                            error = if (valid) null else app.fluxerhooks.ui.Issue("", "URL de webhook invalide.", Severity.ERROR),
+        TargetsBox(model)
+        BotsBox(model, profile)
+    }
+}
+
+@Composable
+private fun TargetsBox(model: EditorModel) {
+    val dc = Dc.c
+    val media = app.fluxerhooks.ui.LocalMediaHost.current
+    val targets = model.webhookTargets
+    var adding by remember { mutableStateOf(false) }
+    // Met un instant en valeur le webhook qui vient d'être détecté et ajouté.
+    var fresh by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(fresh) { if (fresh != null) { kotlinx.coroutines.delay(1800); fresh = null } }
+    var removing by remember { mutableStateOf<WebhookTarget?>(null) }
+    DBox(
+        "targets", "Webhooks", badge = targets.size.takeIf { it > 0 }?.toString(),
+        subtitle = targets.firstOrNull { it.value.enabled }?.value?.let { tr("Envoi avec « {0} »", "0" to targetName(it)) } ?: "Où les messages sont envoyés",
+    ) {
+        for ((_, t) in targets) {
+            key(t.id) {
+                val glow by androidx.compose.animation.animateColorAsState(
+                    if (t.id == fresh) dc.positive.copy(alpha = 0.18f) else dc.bgTertiary.copy(alpha = 0.5f), label = "fresh",
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(Shapes.md)
+                        .background(glow)
+                        .border(app.fluxerhooks.ui.theme.BorderWidth, if (t.id == fresh) dc.positive else Color.Transparent, Shapes.md)
+                        .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        t.enabled, { model.setTargetEnabled(t.id, it) },
+                        colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = dc.brand, uncheckedColor = dc.interactive, checkmarkColor = dc.brandText),
+                    )
+                    Avatar(webhookAvatarUrl(t.info, media), 36.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            targetName(t), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = dc.header,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        val channelId = model.targetChannelId(t)
+                        val channel = model.channelOf(t)?.name?.takeIf { it.isNotBlank() }?.let { "#$it" } ?: channelId?.let { tr("Salon {0}", "0" to it) }
+                        Text(
+                            channel ?: tr("Profil non détecté · touche ⋯ › Actualiser"),
+                            fontSize = 12.sp, color = dc.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                    DSwitch("Envoyer vers cette destination", t.enabled, { v -> model.setBool("/targets/$i/enabled", v) })
-                    if (model.state.targets.size > 1) {
-                        DButton("Retirer", { model.remove("/targets/$i") }, kind = BtnKind.GHOST, small = true, icon = Ic.Delete)
+                    var menu by remember { mutableStateOf(false) }
+                    IconAction(Ic.More, "Options du webhook", { menu = true })
+                    app.fluxerhooks.ui.DMenu(menu, { menu = false }, title = targetName(t)) {
+                        app.fluxerhooks.ui.DMenuItem("Actualiser", Ic.Refresh, { menu = false; model.refreshTarget(t.id) })
+                        app.fluxerhooks.ui.DMenuItem("Retirer", Ic.Delete, { menu = false; removing = t }, danger = true)
                     }
                 }
             }
-            DButton("Ajouter un webhook", { model.insert("/targets", "target") }, icon = Ic.Add, kind = BtnKind.SECONDARY, small = true)
+        }
+        // Le champ d'adresse est là où le prochain webhook apparaîtra.
+        androidx.compose.animation.AnimatedVisibility(
+            targets.isEmpty() || adding,
+            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+        ) {
+            InlineWebhookInput(
+                model, autoFocus = adding,
+                onAdded = { t -> adding = false; fresh = t.id },
+                onCancel = if (targets.isNotEmpty()) ({ adding = false }) else null,
+            )
+        }
+        // le profil de publication des messages, juste après les webhooks
+        if (targets.isNotEmpty()) WebhookProfileBox(model)
+        if (targets.isNotEmpty() && !adding) {
+            DButton(
+                "Ajouter un webhook", { adding = true }, icon = Ic.Add,
+                kind = BtnKind.SECONDARY, modifier = Modifier.fillMaxWidth(), enabled = model.state.targets.size < 10,
+            )
+        }
+    }
+    removing?.let { t ->
+        app.fluxerhooks.ui.ConfirmDialog(
+            "Retirer le webhook ?", tr("« {0} » sera retiré de l'application (il n'est pas supprimé sur Fluxer).", "0" to targetName(t)),
+            confirm = "Retirer", onConfirm = { model.removeTarget(t.id) }, onDismiss = { removing = null },
+        )
+    }
+}
+
+/**
+ * Champ qui se vérifie tout seul : dès que le texte semble complet (après une courte pause), [check]
+ * part, avec une roue, puis un état réussi ou une erreur. Le bouton Coller vérifie aussitôt.
+ */
+@Composable
+private fun AutoCheckField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    looksValid: (String) -> Boolean,
+    invalidHint: String,
+    checkingText: String,
+    check: (value: String, onOk: () -> Unit, onError: (String) -> Unit) -> Unit,
+    keyboardType: KeyboardType,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    secret: Boolean = false,
+    onCancel: (() -> Unit)? = null,
+) {
+    val dc = Dc.c
+    val text = value.trim()
+    val valid = remember(text) { looksValid(text) }
+    var checking by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var now by remember { mutableStateOf(0) } // collé : sans attente
+    // « Invalide » seulement quand on s'arrête d'écrire, pas après deux lettres.
+    var showInvalid by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(text, now) {
+        error = null
+        showInvalid = false
+        if (!valid) {
+            if (text.isNotEmpty()) { kotlinx.coroutines.delay(1200); showInvalid = true }
+            return@LaunchedEffect
+        }
+        if (now == 0) kotlinx.coroutines.delay(450)
+        checking = true
+        check(text, { checking = false }) { checking = false; error = it }
+    }
+    val border = when {
+        error != null -> dc.danger
+        checking -> dc.brand
+        else -> null
+    }
+    DField(
+        value, { onValueChange(it); now = 0 }, null,
+        modifier = modifier.then(if (border != null) Modifier.border(app.fluxerhooks.ui.theme.BorderWidth, border, Shapes.md) else Modifier),
+        placeholder = placeholder,
+        keyboardType = keyboardType,
+        secret = secret,
+        leading = { Icon(leadingIcon, null, tint = if (valid) dc.brand else dc.muted, modifier = Modifier.size(20.dp)) },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    checking -> androidx.compose.material3.CircularProgressIndicator(Modifier.padding(horizontal = 6.dp).size(20.dp), color = dc.brand, strokeWidth = 2.dp)
+                    value.isEmpty() -> {
+                        PasteButton { onValueChange(it.trim()); now++ }
+                        if (onCancel != null) IconAction(Ic.Close, "Annuler", onCancel, size = 32.dp)
+                    }
+                    else -> IconAction(Ic.Close, "Effacer", { onValueChange(""); error = null }, size = 32.dp)
+                }
+            }
+        },
+    )
+    androidx.compose.animation.AnimatedContent(
+        when { checking -> 1; error != null -> 2; showInvalid && !valid -> 3; else -> 0 }, label = "check",
+    ) { state ->
+        when (state) {
+            1 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ic.Detect, null, tint = dc.brand, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Hint(checkingText, color = dc.brand)
+            }
+            2 -> app.fluxerhooks.ui.ErrorBox(error)
+            3 -> Hint(invalidHint, color = dc.danger)
+            else -> Spacer(Modifier.size(0.dp))
         }
     }
 }
 
-/** Nom et avatar de publication, communs à tous les messages. */
+/** Adresse d'un webhook, directement dans la boîte Webhooks : coller suffit. */
+@Composable
+private fun InlineWebhookInput(model: EditorModel, autoFocus: Boolean = false, onAdded: (WebhookTarget) -> Unit = {}, onCancel: (() -> Unit)? = null) {
+    var url by remember { mutableStateOf("") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AutoCheckField(
+            url, { url = it },
+            placeholder = "Colle l'URL du webhook…",
+            looksValid = { isWebhookUrl(it) },
+            invalidHint = "Ce n'est pas une URL de webhook Fluxer (https://…/api/webhooks/…).",
+            checkingText = "Détection du profil du webhook…",
+            check = { v, ok, err -> model.addTarget(v, { t -> ok(); url = ""; onAdded(t) }, err) },
+            keyboardType = KeyboardType.Uri,
+            leadingIcon = Ic.Link,
+            modifier = Modifier.focusRequester(focus),
+            onCancel = onCancel,
+        )
+        if (model.webhookTargets.isEmpty()) {
+            Hint("Fluxer → Paramètres du salon → Intégrations → Webhooks → Copier l'URL. Le nom et l'avatar sont détectés automatiquement.")
+        }
+    }
+}
+
+/** Bot facultatif : salons, rôles et membres du serveur, publication avec son propre compte. */
+@Composable
+private fun BotsBox(model: EditorModel, profile: ProfileModel) {
+    val dc = Dc.c
+    val user = profile.bot
+    val guilds = profile.botGuilds.orEmpty().map { it.id to it.name }
+    androidx.compose.runtime.LaunchedEffect(profile.hasBot) { if (profile.hasBot && profile.bot == null) profile.loadBot() }
+    androidx.compose.runtime.LaunchedEffect(guilds) { if (profile.hasBot) model.loadBotGuild(guilds) }
+    val destination = model.channel(model.botChannelId)
+    var confirmDisconnect by remember { mutableStateOf(false) }
+    DBox(
+        "bots", "Bot Fluxer",
+        subtitle = when {
+            !profile.hasBot -> "Optionnel · salons, rôles et membres du serveur"
+            user != null -> user.name + (destination?.let { " · #${it.name}" } ?: "")
+            else -> "Connecté"
+        },
+        badge = if (profile.hasBot) "BOT" else null,
+    ) {
+        if (profile.hasBot) {
+            Row(
+                Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgTertiary.copy(alpha = 0.5f))
+                    .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(user?.avatarUrl, 40.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        user?.name ?: tr("Bot connecté"), color = dc.header, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    val bg = model.botGuild
+                    val error = model.botGuildError ?: profile.botError
+                    Text(
+                        when {
+                            model.botGuildLoading -> tr("Chargement du serveur…")
+                            bg != null -> tr(
+                                "{0} · {1} salons · {2} rôles",
+                                "0" to bg.name, "1" to bg.data.channels.count { app.fluxerhooks.ui.isSendableChannel(it.kind) }, "2" to bg.data.roles.size,
+                            )
+                            error != null -> error
+                            profile.botGuilds?.isEmpty() == true -> tr("Membre d'aucun serveur : invite-le d'abord")
+                            else -> tr("Connecté")
+                        },
+                        color = if (error != null && bg == null) dc.warning else dc.muted, fontSize = 12.sp,
+                        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                // Actualiser : bot renommé, nouvel avatar, nouveaux salons ou rôles sur le serveur…
+                if (model.botGuildLoading) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(20.dp), color = dc.brand, strokeWidth = 2.dp)
+                } else {
+                    IconAction(Ic.Refresh, "Actualiser le bot et le serveur", { profile.loadBot(); model.loadBotGuild(guilds, refresh = true) }, size = 36.dp)
+                }
+                IconAction(Ic.LinkBreak, "Déconnecter le bot", { confirmDisconnect = true }, tint = dc.danger, size = 36.dp)
+            }
+            // Où « Envoyer › Bot » publie : choisi une fois, ici.
+            if (guilds.size > 1) {
+                app.fluxerhooks.ui.DSelect("Serveur", guilds, model.botGuild?.id ?: model.botGuildId, { model.selectBotGuild(it, guilds) })
+            }
+            val bg = model.botGuild
+            if (bg != null) {
+                app.fluxerhooks.ui.ChannelPicker(
+                    "Salon d'envoi", bg, model.botChannelId, { model.selectBotChannel(it.id) },
+                    placeholder = "Choisir le salon où le bot envoie",
+                )
+                Hint("« Envoyer » propose alors d'envoyer avec le bot dans ce salon : c'est le bot lui-même qui publie (son compte), et il peut ensuite modifier ou supprimer ses messages. Permissions : Envoyer des messages, Intégrer des liens, Joindre des fichiers (Créer des posts pour un forum).")
+            }
+        } else {
+            var token by remember { mutableStateOf("") }
+            AutoCheckField(
+                token, { token = it },
+                placeholder = "Colle le token de ton bot…",
+                looksValid = { t -> t.removePrefix("Bot ").trim().let { it.length > 20 && it.none(Char::isWhitespace) } },
+                invalidHint = "Un token de bot est une longue suite de lettres et de chiffres, sans espace.",
+                checkingText = "Vérification du token et détection du bot…",
+                check = { v, ok, err -> profile.connectBot(v.removePrefix("Bot ").trim(), err) { ok(); token = "" } },
+                keyboardType = KeyboardType.Password,
+                leadingIcon = Ic.Key,
+                secret = true,
+            )
+            Hint("Les webhooks ne donnent pas la liste des salons, rôles et membres. Avec le token de ton propre bot (invité sur le serveur), l'app peut les afficher, publier avec le bot, créer des fils sous les messages et repérer les forums. Le token reste chiffré sur cet appareil.")
+            Hint("Portail développeur de Fluxer → ton application → Bot → Token.")
+        }
+    }
+    if (confirmDisconnect) {
+        app.fluxerhooks.ui.ConfirmDialog(
+            "Déconnecter le bot ?", "Le token sera effacé de cet appareil. Tu pourras le recoller plus tard.",
+            confirm = "Déconnecter", onConfirm = { profile.disconnectBot(); model.clearBot() }, onDismiss = { confirmDisconnect = false },
+        )
+    }
+}
+
+/**
+ * Nom et avatar de publication, pour tous les messages (Fluxer prend le profil du webhook quand ils
+ * sont vides). Affiché dès qu'un webhook est ajouté, juste sous lui.
+ */
 @Composable
 private fun WebhookProfileBox(model: EditorModel) {
     val first = model.state.messages.firstOrNull() ?: DraftMessage()
     val mixed = model.state.messages.map { it.username to it.avatarUrl }.distinct().size > 1
+    val hook = model.webhookTargets.firstOrNull { it.value.enabled }?.value ?: model.webhookTargets.firstOrNull()?.value
+    val hookName = hook?.let { targetName(it) } ?: "Webhook"
+    val hookAvatar = webhookAvatarUrl(hook?.info, app.fluxerhooks.ui.LocalMediaHost.current)
     DBox(
         "webhook-profile", "Profil",
-        subtitle = first.username.ifBlank { "profil du webhook" },
+        subtitle = first.username.ifBlank { tr("{0} (profil du webhook)", "0" to hookName) },
         issuePath = "/messages/0/username",
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(first.avatarUrl, 44.dp)
+            Avatar(first.avatarUrl.ifBlank { null } ?: hookAvatar, 44.dp)
             Spacer(Modifier.width(12.dp))
             DField(
                 first.username, { model.setProfile("username", it) }, "Nom d'utilisateur",
-                maxLength = Limits.USERNAME, placeholder = "Nom du webhook", error = issueAt("/messages/0/username"),
+                maxLength = Limits.USERNAME, placeholder = hookName, error = issueAt("/messages/0/username"),
                 navPath = "/messages/0/username",
             )
         }
-        DField(first.avatarUrl, { model.setProfile("avatar_url", it) }, "URL de l'avatar", placeholder = "Avatar du webhook", keyboardType = KeyboardType.Uri)
+        DField(
+            first.avatarUrl, { model.setProfile("avatar_url", it) }, "URL de l'avatar",
+            placeholder = tr("Avatar de « {0} »", "0" to hookName), keyboardType = KeyboardType.Uri, error = issueAt("/messages/0/avatar_url"),
+        )
         Hint(
             if (mixed) "Tes messages avaient des profils différents : modifier ici applique le même à tous."
             else "S'applique à tous les messages. Vide = le nom et l'avatar du webhook. (Un bot publie toujours avec son propre profil.)",
@@ -355,18 +649,18 @@ private fun WebhookProfileBox(model: EditorModel) {
 /* ── messages ──────────────────────────────────────────────────────────── */
 
 private fun messageSubtitle(m: DraftMessage): String {
-    if (m.threadMode == "forum_post" && m.threadName.isNotBlank()) return tr("Post : {0}", "0" to (m.threadName))
+    if (m.threadName.isNotBlank()) return tr("Post : {0}", "0" to (m.threadName))
     m.content.takeIf { it.isNotBlank() }?.let { return it.lineSequence().first() }
     m.embeds.firstOrNull()?.let { e -> (e.title.ifBlank { e.description }).takeIf { it.isNotBlank() }?.let { return tr("Embed : {0}", "0" to (it)) } }
     return "Vide"
 }
 
 @Composable
-private fun MessageEditor(model: EditorModel, index: Int, m: DraftMessage, count: Int, handle: Modifier?, dragging: Boolean) {
+private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int, m: DraftMessage, count: Int, handle: Modifier?, dragging: Boolean) {
     val base = "/messages/$index"
     val badge = when {
         m.reference.isNotBlank() -> "MODIF"
-        m.threadMode == "forum_post" -> "POST"
+        m.threadName.isNotBlank() -> "POST"
         else -> null
     }
     val dialogs = app.fluxerhooks.ui.LocalDialogs.current
@@ -393,7 +687,7 @@ private fun MessageEditor(model: EditorModel, index: Int, m: DraftMessage, count
             model, "$base/content", m.content, "Contenu",
             singleLine = false, minLines = 3, maxLength = Limits.CONTENT, placeholder = "Écris ton message… (markdown Fluxer)", tools = true, markdown = MdLevel.FULL,
         )
-        ThreadBox(model, m, base)
+        ThreadBox(model, profile, m, index)
         EmbedsSection(model, m, base)
         OptionsBox(model, m, base)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -410,17 +704,115 @@ private fun MessageEditor(model: EditorModel, index: Int, m: DraftMessage, count
 }
 
 @Composable
-private fun ThreadBox(model: EditorModel, m: DraftMessage, base: String) {
-    DBox("${m.id}-thread", "Fil, post de forum & modification", issuePath = "$base/thread_name") {
-        Segmented(
-            listOf("channel" to "Salon", "thread" to "Fil existant", "forum_post" to "Nouveau post"),
-            m.threadMode, { v -> model.setText("$base/threadMode", v) },
-        )
-        when (m.threadMode) {
-            "thread" -> PathField(model, "$base/thread_id", m.threadId, "ID du fil", keyboardType = KeyboardType.Number)
-            "forum_post" -> PathField(model, "$base/thread_name", m.threadName, "Titre du post", maxLength = 100, required = true)
+private fun ThreadBox(model: EditorModel, profile: ProfileModel, m: DraftMessage, index: Int) {
+    val dialogs = app.fluxerhooks.ui.LocalDialogs.current
+    val base = "/messages/$index"
+    val forum = model.forumDestination
+    val thread = m.newThread
+    // Titre du post et fil existant : le mode d'envoi (salon, fil, post) suit ces champs.
+    val threadOps = remember(model, index) {
+        object : app.fluxerhooks.ui.DocumentOps {
+            override fun setText(path: String, text: String) = model.setThreadText(index, path.substringAfterLast('/'), text)
+            override fun move(arrayPath: String, from: Int, to: Int) = model.move(arrayPath, from, to)
         }
-        PathField(model, "$base/reference", m.reference, "Lien du message à modifier", placeholder = "Vide = nouveau message", keyboardType = KeyboardType.Uri)
+    }
+    DBox(
+        "${m.id}-thread", "Fil, post de forum & modification",
+        subtitle = when {
+            m.reference.isNotBlank() -> "Modifie un message existant"
+            m.threadName.isNotBlank() -> tr("Crée un post : {0}", "0" to m.threadName)
+            thread != null -> tr("Crée le fil « {0} »", "0" to thread.name)
+            m.threadId.isNotBlank() -> tr("Dans le fil {0}", "0" to m.threadId)
+            else -> "Salon du webhook"
+        },
+        issuePath = "$base/thread_id",
+    ) {
+        // ── post de forum / média : titre et tags. Dans un salon connu qui n'est pas un forum, il
+        // ne reste que le fil plus bas (une façon de nommer un fil).
+        val showPostTitle = forum != null || !model.destinationKnown || m.threadName.isNotBlank()
+        if (forum != null) SectionTitle(tr("Post dans #{0}", "0" to forum.name))
+        if (showPostTitle) {
+            PathField(
+                threadOps, "$base/thread_name", m.threadName, "Titre du post",
+                maxLength = Limits.THREAD_NAME, required = forum != null,
+                placeholder = if (forum != null) "Titre du post" else "Seulement pour un salon forum / média",
+            )
+        }
+        when {
+            forum != null -> if (forum.tags.isNotEmpty()) ForumTagPicker(model, base, m, forum)
+            model.destinationKnown && m.threadName.isNotBlank() ->
+                Hint("Ce salon n'est pas un forum : ce titre ouvre un fil sous le message (avec ton bot).")
+            showPostTitle -> Hint("Crée un nouveau post quand le webhook appartient à un salon forum ou média.")
+        }
+
+        // ── fil public ouvert sous le message (c'est le bot qui le crée)
+        if (forum == null) {
+            DSwitch(
+                "Créer un fil à l'envoi", thread != null,
+                { on ->
+                    if (on) model.setJson("$base/_thread", """{"name":"","auto_archive_duration":1440}""")
+                    else model.remove("$base/_thread")
+                },
+                subtitle = if (profile.hasBot) "Le bot ouvre un fil public sous le message, comme « Créer un fil » dans Fluxer"
+                else "Connecte un bot (Intégrations › Bot Fluxer) pour créer un fil à l'envoi",
+                enabled = profile.hasBot || thread != null,
+            )
+            if (thread != null) {
+                PathField(
+                    model, "$base/_thread/name", thread.name, "Nom du fil",
+                    maxLength = Limits.THREAD_NAME, required = true, placeholder = "Discussion",
+                )
+                FieldLabel("Archiver après inactivité")
+                Segmented(
+                    listOf(60L to "1 h", 1440L to "24 h", 4320L to "3 jours", 10080L to "1 semaine"),
+                    thread.autoArchiveDuration,
+                    { model.setNumber("$base/_thread/auto_archive_duration", it) },
+                )
+            }
+        }
+
+        // ── fil / message existants
+        PathField(
+            threadOps, "$base/thread_id", m.threadId, "ID du fil existant", keyboardType = KeyboardType.Number,
+            placeholder = "Envoyer dans un fil / post existant",
+        )
+        PathField(
+            model, "$base/reference", m.reference, "Lien du message à modifier",
+            placeholder = "https://fluxer.app/channels/… ou ID", keyboardType = KeyboardType.Uri,
+            trailing = {
+                IconAction(Ic.CloudDownload, "Charger depuis Fluxer", { dialogs(app.fluxerhooks.ui.EditorDialog.Restore(index)) }, size = 32.dp)
+            },
+        )
+        Hint("Avec un lien ou un ID, « Envoyer » modifie ce message au lieu d'en créer un (le webhook ou le bot doit en être l'auteur).")
+    }
+}
+
+/**
+ * Tags d'un post de forum / média, comme le filtre de tags de Fluxer : pastilles avec leur émoji,
+ * les choisies aux couleurs de la marque (5 au plus).
+ */
+@Composable
+private fun ForumTagPicker(model: EditorModel, base: String, m: DraftMessage, forum: app.fluxerhooks.ui.NamedItem) {
+    val dc = Dc.c
+    val chosen = m.appliedTags
+    FieldLabel("Tags") {
+        Text("${chosen.size}/5", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = dc.muted)
+    }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (tag in forum.tags) {
+            val on = tag.id in chosen
+            val enabled = on || chosen.size < 5
+            app.fluxerhooks.ui.ForumTagPill(
+                tag, selected = on,
+                modifier = Modifier
+                    .clip(Shapes.md)
+                    .clickable(enabled = enabled) {
+                        val next = if (on) chosen - tag.id else chosen + tag.id
+                        model.setJson("$base/applied_tags", kotlinx.serialization.json.JsonArray(next.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
+                    }
+                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
+            )
+        }
     }
 }
 
@@ -505,7 +897,7 @@ fun ColorField(label: String, color: Long?, onChange: (Long?) -> Unit) {
             Box(
                 Modifier.size(36.dp).clip(Shapes.md)
                     .background(color?.let { Color(0xFF000000 or it) } ?: dc.bgTertiary)
-                    .border(1.dp, if (color == null) dc.interactive.copy(alpha = 0.5f) else dc.border, Shapes.md)
+                    .border(app.fluxerhooks.ui.theme.BorderWidth, if (color == null) dc.interactive.copy(alpha = 0.5f) else dc.divider, Shapes.md)
                     .clickable { picking = true },
                 contentAlignment = Alignment.Center,
             ) {

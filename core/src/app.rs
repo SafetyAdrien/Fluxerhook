@@ -224,10 +224,62 @@ impl App {
     }
 
     /// Envoie (ou modifie) un message vers une destination : webhook ou `bot:<salon>`.
+    ///
+    /// Comme DiscoAppHooks : un fil demandé sur le message (`_thread`) est ouvert par le bot après
+    /// l'envoi ; dans un salon connu qui n'est pas un forum, un titre de post devient le nom d'un
+    /// fil ouvert sous le message. La note du résultat dit si le fil a été créé.
     pub async fn send(&self, url: &str, m: &DraftMessage, channel_kind: Option<u32>) -> Result<SendOutcome> {
+        use crate::api::types::channel_type;
+        use crate::model::{THREAD_ARCHIVE, ThreadMode};
         let api = self.api().await?;
         let bot = self.secret(BOT_TOKEN);
-        api.send_to_target(url, m, bot.as_deref(), channel_kind, Some(&self.images)).await
+        let mut m = m.clone();
+        let mut thread: Option<(String, u32)> = None;
+        if m.reference.trim().is_empty() {
+            let regular = channel_kind.is_some_and(|k| !channel_type::is_forum(k));
+            if m.thread_mode == ThreadMode::ForumPost && regular && !m.thread_name.trim().is_empty() {
+                thread = Some((m.thread_name.trim().to_string(), 1440));
+                m.thread_mode = ThreadMode::Channel;
+                m.thread_name.clear();
+                m.applied_tags.clear();
+            } else if m.thread_mode == ThreadMode::Channel
+                && let Some(t) = m.new_thread.as_ref().filter(|t| !t.name.trim().is_empty())
+            {
+                let minutes = if THREAD_ARCHIVE.contains(&t.auto_archive_duration) { t.auto_archive_duration } else { 1440 };
+                thread = Some((t.name.trim().to_string(), minutes));
+            }
+        }
+        let mut out = api.send_to_target(url, &m, bot.as_deref(), channel_kind, Some(&self.images)).await?;
+        if let Some((name, minutes)) = thread.filter(|_| !out.edited) {
+            out.note = Some(match bot.as_deref() {
+                None => "thread_needs_bot".to_string(),
+                Some(_) if out.message.id.is_empty() || out.message.channel_id.is_empty() => "thread_no_message".to_string(),
+                Some(token) => match api.start_thread_from_message(token, &out.message.channel_id, &out.message.id, &name, minutes).await {
+                    Ok(()) => format!("thread_created:{name}"),
+                    Err(e) => format!("thread_failed:{e}"),
+                },
+            });
+        }
+        Ok(out)
+    }
+
+    /// Titre du post ou fil existant : le mode d'envoi suit les champs remplis (post, sinon fil
+    /// existant, sinon salon), en une seule étape d'annulation.
+    pub fn doc_set_thread_text(&self, index: usize, key: &str, text: &str) -> Result<DocSnapshot> {
+        if !matches!(key, "thread_name" | "thread_id") {
+            return Err(CoreError::Invalid("bad_thread_key"));
+        }
+        let (key, text) = (key.to_string(), text.to_string());
+        self.doc_edit(|d| {
+            d.transform_typing(&format!("/messages/{index}/{key}"), |doc| {
+                let m = doc.pointer_mut(&format!("/messages/{index}")).and_then(Value::as_object_mut).ok_or(CoreError::Invalid("bad_message_index"))?;
+                m.insert(key.clone(), text.clone().into());
+                let filled = |k: &str| m.get(k).and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty());
+                let mode = if filled("thread_name") { "forum_post" } else if filled("thread_id") { "thread" } else { "channel" };
+                m.insert("threadMode".into(), mode.into());
+                Ok(())
+            })
+        })
     }
 
     /// Connexion par mot de passe ; le CAPTCHA éventuel est résolu ici, sur tous les cœurs.
@@ -830,6 +882,27 @@ mod tests {
         assert!(copy.starts_with(dir.join("data")) && copy.is_file());
         std::fs::remove_file(&src).unwrap();
         assert!(copy.is_file(), "la copie survit à l'original");
+    }
+
+    #[test]
+    fn thread_fields_drive_the_send_mode() {
+        let (app, _dir) = app();
+        let mode = |a: &App| serde_json::from_str::<Value>(&a.doc_snapshot().doc_json).unwrap()["messages"][0]["threadMode"].clone();
+        app.doc_set_thread_text(0, "thread_id", "123456789012345678").unwrap();
+        assert_eq!(mode(&app), "thread");
+        app.doc_set_thread_text(0, "thread_name", "Annonce").unwrap();
+        assert_eq!(mode(&app), "forum_post", "un titre de post l'emporte");
+        app.doc_set_thread_text(0, "thread_name", "").unwrap();
+        assert_eq!(mode(&app), "thread");
+        app.doc_set_thread_text(0, "thread_id", " ").unwrap();
+        assert_eq!(mode(&app), "channel");
+        assert!(app.doc_set_thread_text(0, "content", "x").is_err());
+        // fil à créer : son nom est requis
+        app.doc_edit(|d| d.set("/messages/0/_thread", serde_json::json!({"name": "", "auto_archive_duration": 1440}))).unwrap();
+        let snap = app.doc_snapshot();
+        assert!(snap.issues.iter().any(|i| i.path == "/messages/0/_thread/name" && i.code == "required"));
+        let m: crate::model::DraftMessage = serde_json::from_value(serde_json::from_str::<Value>(&snap.doc_json).unwrap()["messages"][0].clone()).unwrap();
+        assert_eq!(m.new_thread.map(|t| t.auto_archive_duration), Some(1440));
     }
 
     #[test]

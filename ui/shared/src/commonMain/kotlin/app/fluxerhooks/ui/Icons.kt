@@ -11,6 +11,11 @@ import com.adamglin.phosphoricons.fill.User as UserFill
 import com.adamglin.phosphoricons.fill.Warning as WarningFill
 import com.adamglin.phosphoricons.fill.WarningCircle as WarningCircleFill
 import com.adamglin.phosphoricons.regular.ArrowClockwise
+import com.adamglin.phosphoricons.regular.Key
+import com.adamglin.phosphoricons.regular.LinkBreak
+import com.adamglin.phosphoricons.regular.CloudArrowDown
+import com.adamglin.phosphoricons.regular.ImageSquare
+import com.adamglin.phosphoricons.regular.ChatsTeardrop
 import com.adamglin.phosphoricons.regular.ArrowCounterClockwise
 import com.adamglin.phosphoricons.regular.ArrowDown
 import com.adamglin.phosphoricons.regular.ArrowLeft
@@ -140,6 +145,13 @@ object Ic {
     val Theme: ImageVector get() = PhosphorIcons.Regular.Palette
     val About: ImageVector get() = PhosphorIcons.Regular.Info
     val Forum: ImageVector get() = PhosphorIcons.Regular.ChatsCircle
+    val Key: ImageVector get() = PhosphorIcons.Regular.Key
+    val LinkBreak: ImageVector get() = PhosphorIcons.Regular.LinkBreak
+    val Refresh: ImageVector get() = PhosphorIcons.Regular.ArrowClockwise
+    val CloudDownload: ImageVector get() = PhosphorIcons.Regular.CloudArrowDown
+    val Detect: ImageVector get() = PhosphorIcons.Regular.MagnifyingGlass
+    val MediaChannel: ImageVector get() = PhosphorIcons.Regular.ImageSquare
+    val Thread: ImageVector get() = PhosphorIcons.Regular.ChatsTeardrop
     val File: ImageVector get() = PhosphorIcons.Regular.FileText
 
     val Calendar: ImageVector get() = PhosphorIcons.Regular.CalendarBlank

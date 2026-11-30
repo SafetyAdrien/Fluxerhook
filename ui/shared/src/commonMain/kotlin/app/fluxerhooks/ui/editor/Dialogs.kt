@@ -187,13 +187,13 @@ fun SendSheetContent(model: EditorModel, modifier: Modifier = Modifier) {
             return@Column
         }
         if (targets.isEmpty()) {
-            Hint("Aucune destination : ajoute un webhook (ou bot:<salon>) dans Intégrations.")
+            Hint("Aucune destination : ajoute un webhook, ou choisis le salon du bot, dans Intégrations.")
             return@Column
         }
         SectionTitle("Destinations")
         for (t in targets) {
             CheckRow(t.id in selectedTargets, { selectedTargets = if (it) selectedTargets + t.id else selectedTargets - t.id }) {
-                val avatar = (t.info as? kotlinx.serialization.json.JsonObject)?.str("avatar_url")
+                val avatar = webhookAvatarUrl(t.info, app.fluxerhooks.ui.LocalMediaHost.current)
                 if (t.url.startsWith("bot:")) ThingIcon(Ic.Bot, 28.dp) else Avatar(avatar, 28.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(targetName(t), color = dc.text, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -210,7 +210,9 @@ fun SendSheetContent(model: EditorModel, modifier: Modifier = Modifier) {
                         when {
                             errors > 0 -> tr("{0} erreur(s) : sera refusé", "0" to (errors))
                             editing -> "Modification du message existant"
-                            m.threadMode == "forum_post" -> "Nouveau post de forum"
+                            m.threadName.isNotBlank() && (model.forumDestination != null || !model.destinationKnown) -> "Nouveau post de forum"
+                            m.threadName.isNotBlank() || m.newThread != null -> "Nouveau message · nouveau fil"
+                            m.threadId.isNotBlank() -> "Dans un fil existant"
                             else -> "Nouveau message"
                         },
                         color = if (errors > 0) dc.danger else dc.muted, fontSize = 12.sp,
@@ -262,7 +264,17 @@ private fun SendResults(model: EditorModel) {
             Column(Modifier.weight(1f)) {
                 Text("${model.messageLabel(row.messageIndex)} → ${row.targetName}", color = dc.text, fontWeight = FontWeight.Medium)
                 when (row.status) {
-                    SendStatus.OK -> Text(if (row.edited) tr("Modifié") else tr("Envoyé"), color = dc.positive, fontSize = 12.sp)
+                    SendStatus.OK -> {
+                        Text(if (row.edited) tr("Modifié") else tr("Envoyé"), color = dc.positive, fontSize = 12.sp)
+                        // fil ouvert sous le message par le bot (ou pourquoi il ne l'a pas été)
+                        threadNote(row.result?.note)?.let { (ok, text) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Ic.Thread, null, tint = if (ok) dc.positive else dc.warning, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(text, color = if (ok) dc.positive else dc.warning, fontSize = 12.sp)
+                            }
+                        }
+                    }
                     SendStatus.ERROR -> Text(row.detail ?: tr("Erreur"), color = dc.danger, fontSize = 12.sp)
                     else -> {}
                 }

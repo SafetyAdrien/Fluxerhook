@@ -80,9 +80,18 @@ data class DraftMessage(
     @SerialName("thread_id") val threadId: String = "",
     @SerialName("thread_name") val threadName: String = "",
     @SerialName("applied_tags") val appliedTags: List<String> = emptyList(),
+    /** Fil public à ouvrir sous le message après l'envoi (avec le bot). */
+    @SerialName("_thread") val newThread: NewThread? = null,
     val reference: String = "",
     @SerialName("reply_to") val replyTo: String = "",
     val lastSent: LastSent? = null,
+)
+
+/** Fil à créer sous le message envoyé : nom, archivage après inactivité (minutes). */
+@Serializable
+data class NewThread(
+    val name: String = "",
+    @SerialName("auto_archive_duration") val autoArchiveDuration: Long = 1440,
 )
 
 @Serializable
@@ -112,10 +121,14 @@ object Limits {
     const val FIELD_VALUE = 1024
     const val FOOTER = 2048
     const val AUTHOR = 256
+    const val THREAD_NAME = 100
 }
 
 private val webhookRe = Regex("""webhooks/(\d{5,25})/([A-Za-z0-9_\-]{10,})""")
 private val botRe = Regex("""^bot:(\d{5,25})$""")
+
+/** Adresse d'un webhook de Fluxer (`…/webhooks/<id>/<token>`). */
+fun isWebhookUrl(url: String) = webhookRe.containsMatchIn(url.trim())
 
 /** Webhook valide ou salon du bot (même règle que le cœur). */
 fun isSendableUrl(url: String) = webhookRe.containsMatchIn(url.trim()) || botRe.matches(url.trim())

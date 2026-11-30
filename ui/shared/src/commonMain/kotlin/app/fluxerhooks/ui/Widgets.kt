@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fluxerhooks.ui.theme.Dc
 import app.fluxerhooks.ui.theme.Shapes
+import app.fluxerhooks.ui.theme.BorderWidth
+import app.fluxerhooks.ui.theme.accent
+import app.fluxerhooks.ui.theme.accentFocus
 
 val LocalIssues = staticCompositionLocalOf<Map<String, List<Issue>>> { emptyMap() }
 private val LocalBoxLevel = compositionLocalOf { 0 }
@@ -165,7 +168,7 @@ fun DButton(
             .heightIn(min = if (small) 36.dp else 44.dp)
             .clip(shape)
             .background(if (active) bg else bg.copy(alpha = 0.5f))
-            .then(if (kind == BtnKind.GHOST) Modifier.border(1.dp, dc.border, shape) else Modifier)
+            .then(if (kind == BtnKind.GHOST) Modifier.border(BorderWidth, dc.accent, shape) else Modifier)
             .clickable(enabled = active, onClick = onClick)
             .padding(horizontal = if (small) 14.dp else 18.dp),
         contentAlignment = Alignment.Center,
@@ -354,12 +357,13 @@ fun DBox(
     val open = boxOpenStates[stateKey] ?: initiallyOpen
     val setOpen = { v: Boolean -> boxOpenStates[stateKey] = v }
     val severity = issuePath?.let { severityUnder(it) }
-    val shape: Shape = if (level == 0) Shapes.lg else Shapes.md
+    // Cartes de Fluxer : rayon --radius-lg (8 px), 6 px une fois imbriquées.
+    val shape: Shape = if (level == 0) Shapes.md else Shapes.sm
     val bg = if (level % 2 == 0) dc.bgSecondary else dc.bgPrimary
     val borderColor = when (severity) {
         Severity.ERROR -> dc.danger
         Severity.WARNING -> dc.warning.copy(alpha = 0.7f)
-        null -> dc.border
+        null -> dc.accent
     }
     val rotation by animateFloatAsState(if (open) 0f else -90f, label = "chevron")
     val bringBox = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -386,7 +390,7 @@ fun DBox(
             .shadow((10 * lift).dp, shape, clip = false)
             .clip(shape)
             .background(bg)
-            .border(if (dragging) 2.dp else 1.dp, if (dragging) dc.brand else borderColor, shape)
+            .border(if (dragging) 1.5.dp else BorderWidth, if (dragging) dc.brand else borderColor, shape)
             .then(
                 if (accent != null) Modifier.drawBehind {
                     drawRoundRect(accent, size = Size(4.dp.toPx(), size.height), cornerRadius = CornerRadius(2.dp.toPx()))
@@ -622,7 +626,7 @@ fun ErrorBox(message: String?) {
             .fillMaxWidth()
             .clip(Shapes.md)
             .background(dc.danger.copy(alpha = 0.12f))
-            .border(1.dp, dc.danger.copy(alpha = 0.6f), Shapes.md)
+            .border(BorderWidth, dc.danger.copy(alpha = 0.6f), Shapes.md)
             .padding(12.dp),
     ) {
         Icon(Ic.Error, null, tint = dc.danger, modifier = Modifier.size(18.dp))
@@ -714,6 +718,7 @@ fun DField(
     }
     val count = remember(tfv.text) { tfv.text.fluxerLength() }
     val over = maxLength != null && count > maxLength
+    var focused by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Without a label, the counter goes inside the field (no empty line above it).
         val showCounter = maxLength != null && (count > maxLength * 0.7 || over)
@@ -747,6 +752,7 @@ fun DField(
                 }
                 .focusProperties { canFocus = UserInput.started }
                 .focusRequester(focusRequester)
+                .onFocusChanged { focused = it.isFocused }
                 .bringIntoViewRequester(bringIntoView),
             singleLine = singleLine,
             minLines = minLines,
@@ -773,7 +779,7 @@ fun DField(
                         .fillMaxWidth()
                         .clip(Shapes.md)
                         .background(dc.input)
-                        .border(1.dp, if (isErr || over) dc.danger else dc.border, Shapes.md),
+                        .border(BorderWidth, if (isErr || over) dc.danger else if (focused) dc.accentFocus else dc.accent, Shapes.md),
                 ) {
                     if (tools && rich != null && richActions != null) {
                         // Writing tools, side by side at the top of the input:
@@ -791,7 +797,7 @@ fun DField(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = if (tools) 8.dp else 12.dp)
+                            .padding(horizontal = 16.dp, vertical = if (tools) 8.dp else 11.dp)
                             .then(if (tools) Modifier.padding(bottom = 4.dp) else Modifier),
                         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                     ) {
@@ -989,9 +995,9 @@ fun <T> DSelect(
                 .fillMaxWidth()
                 .clip(Shapes.md)
                 .background(dc.input)
-                .border(1.dp, dc.border, Shapes.md)
+                .border(BorderWidth, dc.accent, Shapes.md)
                 .clickable { open = true }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val text = options.firstOrNull { it.first == selected }?.second
@@ -1100,7 +1106,7 @@ fun SettingsGroup(title: String?, content: @Composable ColumnScope.() -> Unit) {
     @Suppress("NAME_SHADOWING") val title = title?.let { tr(it) }
     Column(Modifier.fillMaxWidth()) {
         if (title != null) SectionTitle(title, Modifier.padding(bottom = 8.dp, start = 4.dp))
-        Column(Modifier.fillMaxWidth().clip(Shapes.lg).background(Dc.c.bgSecondary), content = content)
+        Column(Modifier.fillMaxWidth().clip(Shapes.md).background(Dc.c.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, Dc.c.divider, Shapes.md), content = content)
     }
 }
 

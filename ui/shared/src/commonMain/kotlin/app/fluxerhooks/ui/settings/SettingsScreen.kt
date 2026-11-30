@@ -154,7 +154,7 @@ private fun ThemeCard(id: String, label: String, selected: Boolean, modifier: Mo
     val colors = remember(id) { themeColors(if (id == "system") "dark" else id, true, null) }
     val light = remember(id) { if (id == "system") themeColors("light", false, null) else null }
     Column(
-        modifier.clip(Shapes.lg).border(if (selected) 2.dp else 1.dp, if (selected) dc.brand else dc.border, Shapes.lg)
+        modifier.clip(Shapes.lg).border(if (selected) 1.5.dp else app.fluxerhooks.ui.theme.BorderWidth, if (selected) dc.brand else dc.divider, Shapes.lg)
             .clickable(onClick = onClick).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -425,7 +425,7 @@ private fun ColorVarsGroup() {
             val shown = custom ?: dc.varColor(name)
             SettingsRow(label, subtitle = if (custom != null) vars.str(name) else "Couleur du thème", onClick = { editing = name }, trailing = {
                 if (custom != null) IconAction(Ic.Close, "Rétablir", { s.patch("themeVars" to JsonObject(vars - name)) }, size = 32.dp)
-                Box(Modifier.size(28.dp).clip(Shapes.sm).background(shown).border(1.dp, dc.border, Shapes.sm))
+                Box(Modifier.size(28.dp).clip(Shapes.sm).background(shown).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.sm))
             })
         }
         if (vars.isNotEmpty()) {
@@ -460,7 +460,7 @@ private fun LanguageRow() {
     val setting = s.str("language", "en")
     val (native, flag) = LANGUAGES.firstOrNull { it.first == I18n.lang }?.second ?: ("English" to "🇬🇧")
     Row(
-        Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary).border(1.dp, dc.border, Shapes.lg).clickable { open = true }.padding(14.dp),
+        Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).clickable { open = true }.padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(Shapes.md).background(dc.brand.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {

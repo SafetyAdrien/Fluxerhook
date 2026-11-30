@@ -41,6 +41,10 @@ interface CoreApi {
     /** Historique d'édition (JSON : offset, atMs, messages, embeds, chars). */
     fun docHistoryJson(): String
     fun docGoTo(offset: Long): DocState
+    /** Titre du post ou fil existant (`thread_name` / `thread_id`) : le mode d'envoi suit les champs. */
+    fun docSetThreadText(index: Int, key: String, text: String): DocState
+    /** Insère un élément JSON dans une liste du document (-1 : à la fin). */
+    fun docInsertJson(arrayPath: String, json: String, index: Long = -1): DocState
     /** Joint un fichier local (copié par le cœur) au message `index`. */
     fun docAttachFile(index: Int, sourcePath: String, name: String, mime: String): DocState
     /** Ajoute à la suite les messages lus dans un texte. */
@@ -151,7 +155,8 @@ sealed interface LoginResult {
 /** État du bot : offline, connecting, online, reconnecting ou error. */
 data class BotState(val status: String, val username: String, val guilds: Int, val error: String?)
 
-data class SendOutcome(val messageId: String, val channelId: String, val edited: Boolean)
+/** Envoi réussi ; `note` : fil ouvert sous le message (`thread_created:<nom>`…), à traduire. */
+data class SendOutcome(val messageId: String, val channelId: String, val edited: Boolean, val note: String? = null)
 
 /**
  * Erreur du cœur. `code` : code Fluxer (`UNKNOWN_WEBHOOK`…) ou code du cœur (`bad_webhook_url`…),

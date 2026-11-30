@@ -49,7 +49,7 @@ fun targetName(t: WebhookTarget): String {
  * (document, annuler / rétablir, problèmes), comme l'AppViewModel de DiscoAppHooks.
  * Toute la logique d'édition (chemins JSON Pointer, historique, validation) est dans le cœur.
  */
-class EditorModel(private val core: CoreApi, private val scope: CoroutineScope) : DocumentOps {
+class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : DocumentOps {
     private var doc by mutableStateOf(core.doc())
 
     /** Document décodé (relu seulement quand la révision change). */
@@ -132,6 +132,8 @@ class EditorModel(private val core: CoreApi, private val scope: CoroutineScope) 
     fun redo() = apply { core.docRedo() }
     fun reset() = apply { core.docReset() }
     fun setProfile(key: String, text: String) = apply { core.docSetProfile(key, text) }
+    /** Titre du post (`thread_name`) ou fil existant (`thread_id`) : le mode d'envoi suit les champs. */
+    fun setThreadText(index: Int, key: String, text: String) = apply { core.docSetThreadText(index, key, text) }
     fun import(text: String) = apply { core.docImport(text) }
     fun export(includeTargets: Boolean) = core.docExport(includeTargets)
 
@@ -224,6 +226,150 @@ class EditorModel(private val core: CoreApi, private val scope: CoroutineScope) 
             .distinctBy { it.id }.toList()
     }
 
+    /* ---------- Destinations : webhooks, salon du bot, forums ---------- */
+
+    private fun q(text: String) = kotlinx.serialization.json.JsonPrimitive(text).toString()
+
+    /** Serveur choisi pour le bot (Intégrations › Bot › Serveur), gardé dans les paramètres. */
+    var botGuildId by mutableStateOf(readSetting("botGuildId"))
+        private set
+    /** Serveur du bot, avec ses salons (et leurs tags de forum) et ses rôles. */
+    var botGuild by mutableStateOf<app.fluxerhooks.ui.BotGuild?>(null)
+        private set
+    var botGuildLoading by mutableStateOf(false)
+        private set
+    var botGuildError by mutableStateOf<String?>(null)
+        private set
+
+    private fun readSetting(key: String): String? = runCatching {
+        (app.fluxerhooks.ui.Lenient.parseToJsonElement(core.settingsJson()) as kotlinx.serialization.json.JsonObject).str(key)
+    }.getOrNull()
+
+    /** Charge le serveur du bot : celui choisi s'il en est toujours membre, sinon le premier. */
+    fun loadBotGuild(guilds: List<Pair<String, String>>, refresh: Boolean = false) {
+        val chosen = guilds.firstOrNull { it.first == botGuildId } ?: guilds.firstOrNull()
+        if (chosen == null) { botGuild = null; return }
+        if (botGuildLoading || (!refresh && botGuild?.id == chosen.first)) return
+        botGuildLoading = true
+        botGuildError = null
+        scope.launch {
+            try {
+                val data = app.fluxerhooks.ui.parseGuild(core.botGuildData(chosen.first))
+                botGuild = app.fluxerhooks.ui.BotGuild(chosen.first, chosen.second, data.copy(id = chosen.first))
+            } catch (e: CoreException) {
+                botGuildError = describe(e)
+            } catch (e: Exception) {
+                botGuildError = e.message
+            } finally {
+                botGuildLoading = false
+            }
+        }
+    }
+
+    fun selectBotGuild(id: String, guilds: List<Pair<String, String>>) {
+        botGuildId = id
+        runCatching { core.patchSettings(kotlinx.serialization.json.JsonObject(mapOf("botGuildId" to kotlinx.serialization.json.JsonPrimitive(id))).toString()) }
+        botGuild = null
+        loadBotGuild(guilds)
+    }
+
+    /** Bot déconnecté : oublie son serveur. */
+    fun clearBot() {
+        botGuild = null
+        botGuildError = null
+    }
+
+    /** Salon où publie le bot : la première destination `bot:<salon>` du document. */
+    val botChannelId: String?
+        get() = state.targets.firstOrNull { it.url.trim().startsWith("bot:") }?.url?.trim()?.removePrefix("bot:")
+
+    /** Choisit le salon du bot : remplace la destination du bot (ou une vide), sinon l'ajoute. */
+    fun selectBotChannel(channelId: String) {
+        val i = state.targets.indexOfFirst { it.url.trim().startsWith("bot:") }.takeIf { it >= 0 }
+            ?: state.targets.indexOfFirst { it.url.isBlank() }.takeIf { it >= 0 }
+        val json = """{"id":${q(i?.let { state.targets[it].id } ?: newId())},"url":${q("bot:$channelId")},"enabled":true}"""
+        if (i != null) setJson("/targets/$i", json) else apply { core.docInsertJson("/targets", json) }
+    }
+
+    /** Webhooks du document (sans la destination du bot ni les lignes vides). */
+    val webhookTargets: List<IndexedValue<WebhookTarget>>
+        get() = state.targets.withIndex().filter { it.value.url.isNotBlank() && !it.value.url.trim().startsWith("bot:") }
+
+    /** Ajoute un webhook après avoir lu son profil (nom, avatar, salon). */
+    fun addTarget(url: String, onOk: (WebhookTarget) -> Unit, onError: (String) -> Unit) {
+        val u = url.trim()
+        if (state.targets.any { it.url.trim() == u }) { onError(tr("Ce webhook est déjà ajouté.")); return }
+        scope.launch {
+            try {
+                val info = core.webhookInfo(u)
+                val blank = state.targets.indexOfFirst { it.url.isBlank() }
+                val id = if (blank >= 0) state.targets[blank].id else newId()
+                val json = """{"id":${q(id)},"url":${q(u)},"enabled":true,"info":$info}"""
+                val err = tryApply { if (blank >= 0) core.docSetJson("/targets/$blank", json) else core.docInsertJson("/targets", json) }
+                if (err != null) onError(err) else {
+                    state.targets.firstOrNull { it.id == id }?.let(onOk)
+                    loadGuild(refresh = true)
+                }
+            } catch (e: CoreException) {
+                onError(describe(e))
+            }
+        }
+    }
+
+    /** Relit le profil d'un webhook (renommé, nouvel avatar, déplacé). */
+    fun refreshTarget(id: String) {
+        val t = state.targets.firstOrNull { it.id == id } ?: return
+        scope.launch {
+            try {
+                val info = core.webhookInfo(t.url.trim())
+                val i = state.targets.indexOfFirst { it.id == id }
+                if (i >= 0) setJson("/targets/$i/info", info)
+                notice = Notice(true, tr("Webhook actualisé"))
+            } catch (e: CoreException) {
+                notice = Notice(false, describe(e))
+            }
+        }
+    }
+
+    fun removeTarget(id: String) {
+        val i = state.targets.indexOfFirst { it.id == id }
+        if (i >= 0) remove("/targets/$i")
+    }
+
+    fun setTargetEnabled(id: String, enabled: Boolean) {
+        val i = state.targets.indexOfFirst { it.id == id }
+        if (i >= 0) setBool("/targets/$i/enabled", enabled)
+    }
+
+    /** Salon d'une destination : celui du bot, ou celui du webhook (lu à l'ajout). */
+    fun targetChannelId(t: WebhookTarget): String? {
+        val u = t.url.trim()
+        if (u.startsWith("bot:")) return u.removePrefix("bot:")
+        return (t.info as? kotlinx.serialization.json.JsonObject)?.str("channel_id")
+    }
+
+    /** Salon connu par son ID (serveur du bot, puis serveur de l'éditeur). */
+    fun channel(id: String?): app.fluxerhooks.ui.NamedItem? = id?.let { cid ->
+        botGuild?.data?.channels?.firstOrNull { it.id == cid } ?: guild?.channels?.firstOrNull { it.id == cid }
+    }
+
+    /** Salon d'une destination, avec son type (forum…) quand il est connu. */
+    fun channelOf(t: WebhookTarget): app.fluxerhooks.ui.NamedItem? {
+        val id = targetChannelId(t) ?: return null
+        channel(id)?.let { return it }
+        val info = t.info as? kotlinx.serialization.json.JsonObject ?: return null
+        val kind = (info["channel_type"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: return null
+        return app.fluxerhooks.ui.NamedItem(id, info.str("channel_name").orEmpty(), kind = kind, tags = app.fluxerhooks.ui.parseForumTags(info))
+    }
+
+    /** Premier salon forum / média parmi les destinations actives : un message y crée un post. */
+    val forumDestination: app.fluxerhooks.ui.NamedItem?
+        get() = activeTargets().firstNotNullOfOrNull { t -> channelOf(t)?.takeIf { it.isForum } }
+
+    /** Le type du salon de chaque destination active est connu (forum ou non). */
+    val destinationKnown: Boolean
+        get() = activeTargets().let { ts -> ts.isNotEmpty() && ts.all { channelOf(it) != null } }
+
     /* ---------- Envoi détaillé (feuille d'envoi) ---------- */
 
     var sendRows by mutableStateOf<List<SendRow>>(emptyList())
@@ -246,7 +392,7 @@ class EditorModel(private val core: CoreApi, private val scope: CoroutineScope) 
                 if (m == null || t == null) { update(row.copy(status = SendStatus.ERROR, detail = "Supprimé de l'éditeur")); continue }
                 update(row.copy(status = SendStatus.RUNNING))
                 try {
-                    val r = core.send(t.url, EditorJson.encodeToString(DraftMessage.serializer(), m))
+                    val r = core.send(t.url, EditorJson.encodeToString(DraftMessage.serializer(), m), channelOf(t)?.kind)
                     sent = sent + (m.id to r)
                     update(row.copy(status = SendStatus.OK, edited = r.edited, result = r))
                 } catch (e: CoreException) {
@@ -278,12 +424,14 @@ class EditorModel(private val core: CoreApi, private val scope: CoroutineScope) 
         scope.launch {
             var ok = 0
             val errors = mutableListOf<String>()
+            var note: Pair<Boolean, String>? = null
             outer@ for (m in messages) {
                 for (t in targets) {
                     try {
-                        val r = core.send(t.url, EditorJson.encodeToString(DraftMessage.serializer(), m))
+                        val r = core.send(t.url, EditorJson.encodeToString(DraftMessage.serializer(), m), channelOf(t)?.kind)
                         ok++
                         sent = sent + (m.id to r)
+                        threadNote(r.note)?.let { n -> if (note == null || !n.first) note = n }
                     } catch (e: CoreException) {
                         errors += describe(e)
                         if (e.kind == "network" || e.kind == "timeout" || e.kind == "instance") break@outer
@@ -292,11 +440,31 @@ class EditorModel(private val core: CoreApi, private val scope: CoroutineScope) 
             }
             busy = null
             notice = when {
+                errors.isEmpty() && note != null -> Notice(note!!.first, (if (ok == 1) tr("Message envoyé") else tr("{0} messages envoyés", "0" to (ok))) + " · " + note!!.second)
                 errors.isEmpty() -> Notice(true, if (ok == 1) "Message envoyé" else tr("{0} messages envoyés", "0" to (ok)))
                 else -> Notice(false, tr("{0} échec(s) : {1}", "0" to (errors.size), "1" to (errors.first())))
             }
         }
     }
+}
+
+/** Avatar d'un webhook (`info` : profil lu à l'ajout), sur le serveur de médias de l'instance. */
+fun webhookAvatarUrl(info: kotlinx.serialization.json.JsonElement?, media: String): String? {
+    val o = info as? kotlinx.serialization.json.JsonObject ?: return null
+    val id = o.str("id") ?: return null
+    val h = o.str("avatar")?.takeIf { it.isNotBlank() } ?: return null
+    if (h.startsWith("http")) return h
+    return "$media/avatars/$id/$h.${if (h.startsWith("a_")) "gif" else "webp"}?size=80"
+}
+
+/** Note d'un envoi (fil ouvert sous le message) : réussite, et texte traduit. */
+fun threadNote(note: String?): Pair<Boolean, String>? = when {
+    note == null -> null
+    note == "thread_needs_bot" -> false to tr("Fil non créé : connecte un bot (Intégrations › Bot Fluxer).")
+    note == "thread_no_message" -> false to tr("Fil non créé : Fluxer n'a pas renvoyé le message envoyé.")
+    note.startsWith("thread_created:") -> true to tr("Fil « {0} » créé sous le message", "0" to note.removePrefix("thread_created:"))
+    note.startsWith("thread_failed:") -> false to tr("Fil non créé : {0}", "0" to note.removePrefix("thread_failed:"))
+    else -> null
 }
 
 /** Texte d'une erreur du cœur, dans la langue de l'app. */

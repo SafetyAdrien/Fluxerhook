@@ -76,7 +76,7 @@ fun BotSystemsContent(core: CoreApi, guilds: List<GuildRow>?) {
             val enabled = s.bool("enabled") == true
             val info = kindInfo(s.str("kind").orEmpty())
             Column(
-                Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary).border(1.dp, if (enabled) dc.brand else dc.border, Shapes.lg)
+                Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, if (enabled) dc.brand else dc.divider, Shapes.md)
                     .clickable { editing = s.str("kind").orEmpty() to s }.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -153,11 +153,12 @@ private fun SystemEditor(core: CoreApi, guilds: List<GuildRow>?, kind: String, i
         val g = guildId ?: return@LaunchedEffect
         data = try { Lenient.parseToJsonElement(core.botGuildData(g)) as JsonObject } catch (e: CoreException) { error = describe(e); null }
     }
-    val channels = data?.arr("channels").orEmpty()
+    // salons textuels et d'annonces seulement (le cœur renvoie aussi catégories, vocaux et forums)
+    val channels = data?.arr("channels").orEmpty().filter { (it.int("type") ?: 0) == 0 || it.int("type") == 5 }
     val roles = data?.arr("roles").orEmpty()
     val emojis = data?.arr("emojis").orEmpty().map { NamedItem(it.str("id").orEmpty(), it.str("name").orEmpty(), animated = it.bool("animated") == true) }
     Column(
-        Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary).padding(16.dp),
+        Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

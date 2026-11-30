@@ -16,6 +16,8 @@ use crate::payload::{effective_attachments, message_to_payload, upload_name};
 pub struct SendOutcome {
     pub message: SentMessage,
     pub edited: bool,
+    /// Fil ouvert sous le message (ou pourquoi il ne l'a pas été) : code lu par l'interface.
+    pub note: Option<String>,
 }
 
 fn webhook(url: &str) -> Result<WebhookRef> {
@@ -94,7 +96,7 @@ impl FluxerApi {
             let req = Req::patch(format!("/webhooks/{}/{}/messages/{}", w.id, w.token, id(&r.message_id)?))
                 .query("thread_id", thread)
                 .body(body_for(message_to_payload(m, true), m, true));
-            return Ok(SendOutcome { message: self.send_as(req).await?, edited: true });
+            return Ok(SendOutcome { message: self.send_as(req).await?, edited: true, note: None });
         }
         if m.thread_mode == ThreadMode::ForumPost && m.thread_name.trim().is_empty() {
             return Err(CoreError::Invalid("forum_title_required"));
@@ -103,7 +105,7 @@ impl FluxerApi {
             .query("wait", "true")
             .query("thread_id", thread)
             .body(body_for(message_to_payload(m, false), m, false));
-        Ok(SendOutcome { message: self.send_as(req).await?, edited: false })
+        Ok(SendOutcome { message: self.send_as(req).await?, edited: false, note: None })
     }
 
     pub async fn fetch_webhook_message(&self, url: &str, message_ref: &str, thread_id: &str) -> Result<Value> {
@@ -141,7 +143,7 @@ impl FluxerApi {
         if let Some(r) = reference(m)? {
             let ch = bot_channel(channel_id, m, r.channel_id.as_deref());
             let req = Req::patch(format!("/channels/{}/messages/{}", id(&ch)?, id(&r.message_id)?)).auth(auth).body(body_for(bot_payload(m, true), m, true));
-            return Ok(SendOutcome { message: self.send_as(req).await?, edited: true });
+            return Ok(SendOutcome { message: self.send_as(req).await?, edited: true, note: None });
         }
         let forum = m.thread_mode == ThreadMode::ForumPost || (channel_kind.is_some_and(channel_type::is_forum) && m.thread_mode != ThreadMode::Thread);
         if forum {
@@ -159,11 +161,11 @@ impl FluxerApi {
             let res: Value = self.send(Req::post(format!("/channels/{}/threads", id(channel_id)?)).auth(auth).body(body_for(wrap, m, false))).await?;
             let thread = res.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
             let msg = res.pointer("/message/id").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| thread.clone());
-            return Ok(SendOutcome { message: SentMessage { id: msg, channel_id: thread }, edited: false });
+            return Ok(SendOutcome { message: SentMessage { id: msg, channel_id: thread }, edited: false, note: None });
         }
         let ch = bot_channel(channel_id, m, None);
         let req = Req::post(format!("/channels/{}/messages", id(&ch)?)).auth(auth).body(body_for(bot_payload(m, false), m, false));
-        Ok(SendOutcome { message: self.send_as(req).await?, edited: false })
+        Ok(SendOutcome { message: self.send_as(req).await?, edited: false, note: None })
     }
 
     /// Envoie vers une destination quelconque : URL de webhook ou `bot:<salon>`.
@@ -205,6 +207,13 @@ impl FluxerApi {
         let ch = bot_channel(&channel, m, r.channel_id.as_deref());
         let token = bot_token.ok_or(CoreError::Invalid("bot_token_missing"))?;
         self.send(Req::delete(format!("/channels/{}/messages/{}", id(&ch)?, id(&r.message_id)?)).auth(Auth::Bot(token))).await?;
+        Ok(())
+    }
+
+    /// Ouvre un fil public à partir d'un message (`POST /channels/{salon}/messages/{message}/threads`).
+    pub async fn start_thread_from_message(&self, token: &str, channel_id: &str, message_id: &str, name: &str, minutes: u32) -> Result<()> {
+        let body = json!({ "name": name, "auto_archive_duration": minutes });
+        self.send(Req::post(format!("/channels/{}/messages/{}/threads", id(channel_id)?, id(message_id)?)).auth(Auth::Bot(token)).json(body)).await?;
         Ok(())
     }
 

@@ -8,6 +8,8 @@ import app.fluxerhooks.ui.theme.FluxerTheme
 import app.fluxerhooks.ui.theme.fluxerDark
 import java.io.File
 import kotlin.test.Test
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.skia.EncodedImageFormat
@@ -23,6 +25,35 @@ class RenderPreviewTest {
      {"id":"m2","content":"## Markdown de Fluxer 👋🏽 :smile: 🇫🇷\n<@123> <#456> @everyone </aide sujet:1> [Fluxer](https://fluxer.app) https://exemple.fr/caf%C3%A9\n1. un\n2. deux\n   - imbriqué\n```rs\nfn main() { println!(\"salut\"); }\n```\n> [!WARNING]\n> Attention à **ceci**\n> [!TIP]\n> Une astuce\n| Nom | Valeur |\n|:-|-:|\n| a | 1 |\n| b | 22 |\n### Petit titre\ntexte final","username":"Test","avatar_url":"","embeds":[],"attachments":[],"reference":"","threadMode":"channel","thread_name":""},
      {"id":"m3","content":"😀 🎉 :wave:","username":"Jumbo","avatar_url":"","embeds":[],"attachments":[],"reference":"","threadMode":"channel","thread_name":""}]}
     """.trimIndent()
+
+    /** Fil ouvert sous un message (pastille de Fluxer) et post de forum avec ses tags. */
+    @Test
+    fun renderThreads() {
+        Native.text = RustText
+        val msgs = (Lenient.parseToJsonElement(
+            """{"messages":[{"id":"a","content":"Nouvelle version disponible !","username":"Annonces","_thread":{"name":"Discussion de la 2.0","auto_archive_duration":1440}},
+            {"id":"b","content":"Une autre annonce","username":"Annonces","thread_name":"Questions"}]}""",
+        ) as JsonObject).arr("messages")
+        val forum = (Lenient.parseToJsonElement(
+            """{"messages":[{"id":"c","content":"Bienvenue sur le forum","username":"Annonces","thread_name":"Mise à jour 2.0","applied_tags":["t1","t3"]}]}""",
+        ) as JsonObject).arr("messages")
+        val tags = listOf(ForumTag("t1", "Annonce", emojiName = "📢"), ForumTag("t2", "Aide"), ForumTag("t3", "Résolu", emojiName = "✅"))
+        val out = File("build/previews").apply { mkdirs() }.resolve("preview-threads.png")
+        ImageComposeScene(width = 600, height = 900, density = androidx.compose.ui.unit.Density(1.5f)) {
+            FluxerTheme(fluxerDark()) {
+                androidx.compose.foundation.layout.Column {
+                    PreviewPane(msgs, androidx.compose.ui.Modifier.height(380.dp))
+                    PreviewPane(forum, androidx.compose.ui.Modifier.height(300.dp), isForum = true, forumTags = tags)
+                }
+            }
+        }.use { scene ->
+            scene.render()
+            Thread.sleep(3000)
+            scene.render(250_000_000)
+            out.writeBytes(scene.render(500_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        assertTrue(out.length() > 10_000)
+    }
 
     @Test
     fun renderPreview() {

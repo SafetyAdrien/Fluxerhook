@@ -49,7 +49,7 @@ fun HistorySheet(model: EditorModel, onDismiss: () -> Unit) {
                     Row(
                         Modifier.fillMaxWidth().clip(Shapes.md)
                             .background(if (current) dc.brand.copy(alpha = 0.15f) else dc.bgSecondary)
-                            .border(1.dp, if (current) dc.brand else dc.border, Shapes.md)
+                            .border(app.fluxerhooks.ui.theme.BorderWidth, if (current) dc.brand else dc.divider, Shapes.md)
                             .clickable(enabled = !current) { model.goTo(offset) }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,

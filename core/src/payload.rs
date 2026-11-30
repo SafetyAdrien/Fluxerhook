@@ -277,6 +277,14 @@ pub fn message_from_api(raw: &Value) -> DraftMessage {
         m.thread_mode = ThreadMode::Thread;
         m.thread_id = id;
     }
+    // fil à ouvrir sous le message à l'envoi (export FluxerHooks / DiscoAppHooks)
+    if let Some(t) = raw.get("_thread").filter(|t| t.is_object()) {
+        let minutes = t.get("auto_archive_duration").and_then(Value::as_u64).map(|v| v as u32);
+        m.new_thread = Some(crate::model::NewThread {
+            name: text(t, "name"),
+            auto_archive_duration: minutes.filter(|v| crate::model::THREAD_ARCHIVE.contains(v)).unwrap_or(1440),
+        });
+    }
     m
 }
 
@@ -297,6 +305,9 @@ pub fn export_state(state: &EditorState, include_targets: bool) -> String {
             data.shift_remove("allowed_mentions");
             if m.thread_mode == ThreadMode::Thread && !m.thread_id.is_empty() {
                 data.insert("thread_id".into(), m.thread_id.clone().into());
+            }
+            if let Some(t) = &m.new_thread {
+                data.insert("_thread".into(), json!({ "name": t.name, "auto_archive_duration": t.auto_archive_duration }));
             }
             let mut item = Map::new();
             item.insert("data".into(), data.into());
@@ -356,6 +367,20 @@ pub fn import_state(json_text: &str, current: &EditorState) -> Result<EditorStat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_thread_survives_export_and_import() {
+        let mut m = new_message();
+        m.content = "Annonce".into();
+        m.new_thread = Some(crate::model::NewThread { name: "Discussion".into(), auto_archive_duration: 4320 });
+        let state = EditorState { targets: vec![], messages: vec![m] };
+        let back = import_state(&export_state(&state, false), &EditorState::default()).unwrap();
+        let t = back.messages[0].new_thread.clone().expect("_thread gardé");
+        assert_eq!((t.name.as_str(), t.auto_archive_duration), ("Discussion", 4320));
+        // durée inconnue de Fluxer : 24 h
+        let odd = message_from_api(&json!({ "content": "x", "_thread": { "name": "Fil", "auto_archive_duration": 5 } }));
+        assert_eq!(odd.new_thread.unwrap().auto_archive_duration, 1440);
+    }
     use crate::model::{EmbedRef, EmbedSlot};
 
     fn sample() -> DraftMessage {

@@ -400,6 +400,8 @@ pub struct SendResult {
     pub message_id: String,
     pub channel_id: String,
     pub edited: bool,
+    /// Fil ouvert sous le message : `thread_created:<nom>`, `thread_needs_bot`, `thread_failed:<erreur>`…
+    pub note: Option<String>,
 }
 
 #[derive(uniffi::Enum)]
@@ -599,7 +601,7 @@ impl FluxerCore {
         let m: DraftMessage = serde_json::from_str(&message_json)?;
         let app = self.app.clone();
         let out = self.run(async move { app.send(&url, &m, channel_type).await }).await??;
-        Ok(SendResult { message_id: out.message.id, channel_id: out.message.channel_id, edited: out.edited })
+        Ok(SendResult { message_id: out.message.id, channel_id: out.message.channel_id, edited: out.edited, note: out.note })
     }
 
     /// Informations d'un webhook (nom, avatar, salon), en JSON.
@@ -801,6 +803,11 @@ impl FluxerCore {
     /// Revient à une étape de l'historique (`offset` négatif : en arrière).
     pub fn doc_go_to(&self, offset: i64) -> R<DocSnapshot> {
         Ok(self.app.doc_go_to(offset)?.into())
+    }
+
+    /// Titre du post ou fil existant (`thread_name` / `thread_id`) : le mode d'envoi suit les champs.
+    pub fn doc_set_thread_text(&self, index: u32, key: String, text: String) -> R<DocSnapshot> {
+        Ok(self.app.doc_set_thread_text(index as usize, &key, &text)?.into())
     }
 
     /// Joint un fichier (copié dans les données de l'app) au message `index`.

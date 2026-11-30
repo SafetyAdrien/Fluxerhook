@@ -161,6 +161,10 @@ pub struct DraftMessage {
     pub thread_name: String,
     #[serde(rename = "applied_tags")]
     pub applied_tags: Vec<String>,
+    /// Fil public à ouvrir sous le message après l'envoi (avec le bot), comme « Créer un fil ».
+    /// Même JSON que DiscoAppHooks (`_thread`).
+    #[serde(rename = "_thread", skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub new_thread: Option<NewThread>,
     /// Lien ou ID d'un message déjà envoyé par le webhook : on l'édite au lieu d'en créer un.
     pub reference: String,
     /// Réponse à un message existant (ID).
@@ -188,12 +192,30 @@ impl Default for DraftMessage {
             thread_id: String::new(),
             thread_name: String::new(),
             applied_tags: Vec::new(),
+            new_thread: None,
             reference: String::new(),
             reply_to: String::new(),
             last_sent: None,
         }
     }
 }
+
+/// Fil à créer sous un message envoyé : nom et archivage après inactivité (minutes).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NewThread {
+    pub name: String,
+    pub auto_archive_duration: u32,
+}
+
+impl Default for NewThread {
+    fn default() -> Self {
+        Self { name: String::new(), auto_archive_duration: 1440 }
+    }
+}
+
+/// Durées d'archivage acceptées par Fluxer (minutes) : 1 h, 24 h, 3 jours, 1 semaine.
+pub const THREAD_ARCHIVE: [u32; 4] = [60, 1440, 4320, 10080];
 
 /* ---------- Destinations ---------- */
 

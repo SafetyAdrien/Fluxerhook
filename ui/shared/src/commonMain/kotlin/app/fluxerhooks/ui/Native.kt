@@ -96,7 +96,7 @@ data class GuildInfo(
     val emojis: List<NamedItem> = emptyList(),
 )
 
-/** Rôle (couleur), salon (type, catégorie parente), membre ou émoji (animé) du serveur. */
+/** Rôle (couleur), salon (type, catégorie parente, tags de forum), membre ou émoji (animé) du serveur. */
 data class NamedItem(
     val id: String,
     val name: String,
@@ -105,7 +105,19 @@ data class NamedItem(
     val parentId: String? = null,
     val animated: Boolean = false,
     val position: Long = 0,
-)
+    val tags: List<ForumTag> = emptyList(),
+) {
+    /** Salon forum ou média : un message y crée un post. */
+    val isForum get() = kind == 15 || kind == 16
+}
+
+/** Tag d'un salon forum / média (`available_tags`) : nom et émoji. */
+data class ForumTag(val id: String, val name: String, val emojiId: String? = null, val emojiName: String? = null)
+
+/** Lit les tags d'un salon forum (JSON de l'API). */
+fun parseForumTags(o: JsonObject?): List<ForumTag> = o?.arr("available_tags").orEmpty().map {
+    ForumTag(it.str("id").orEmpty(), it.str("name").orEmpty(), it.str("emoji_id"), it.str("emoji_name"))
+}
 
 /** Lit le JSON du serveur renvoyé par le cœur (`editor_guild`). */
 fun parseGuild(json: String): GuildInfo {
@@ -115,7 +127,10 @@ fun parseGuild(json: String): GuildInfo {
         roles = o.arr("roles").map { NamedItem(it.str("id").orEmpty(), it.str("name").orEmpty(), it.long("color") ?: 0, position = it.long("position") ?: 0) }
             .filter { it.name != "@everyone" }.sortedByDescending { it.position },
         channels = o.arr("channels").map {
-            NamedItem(it.str("id").orEmpty(), it.str("name").orEmpty(), kind = it.int("type") ?: 0, parentId = it.str("parent_id"), position = it.long("position") ?: 0)
+            NamedItem(
+                it.str("id").orEmpty(), it.str("name").orEmpty(), kind = it.int("type") ?: 0, parentId = it.str("parent_id"),
+                position = it.long("position") ?: 0, tags = parseForumTags(it),
+            )
         }.sortedBy { it.position },
         emojis = o.arr("emojis").map { NamedItem(it.str("id").orEmpty(), it.str("name").orEmpty(), animated = it.bool("animated") == true) },
     )

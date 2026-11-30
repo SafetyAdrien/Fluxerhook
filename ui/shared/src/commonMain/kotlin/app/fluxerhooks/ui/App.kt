@@ -224,7 +224,7 @@ private fun MainScreen(core: CoreApi, model: EditorModel) {
                     when (section) {
                         Tab.YOU -> app.fluxerhooks.ui.profile.ProfileScreen(profile, model, onOpenSettings = { settingsOpen = true }, onBackupLoaded = { section = Tab.EDITOR })
                         Tab.EDITOR -> {
-                            EditorPane(model)
+                            EditorPane(model, profile = profile)
                             Box(Modifier.fillMaxSize().padding(bottom = bottomInset)) {
                                 PreviewBubble(onOpen = { previewOpen = true })
                             }
@@ -315,7 +315,7 @@ private fun FloatingTabBar(current: Tab, errors: Int, modifier: Modifier, onSele
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
             .background(dc.bgFloating.copy(alpha = 0.96f))
-            .border(1.dp, dc.border, shape)
+            .border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, shape)
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -463,9 +463,16 @@ private fun PreviewSheet(model: EditorModel, onDismiss: () -> Unit) {
                 IconAction(Ic.Close, "Fermer l'aperçu", onDismiss)
             }
             HorizontalDivider(color = dc.divider)
+            val hook = model.webhookTargets.firstOrNull { it.value.enabled }?.value
             PreviewPane(
                 model.messagesJson, Modifier.weight(1f),
-                profile = app.fluxerhooks.ui.preview.PreviewProfile("Webhook", null),
+                profile = app.fluxerhooks.ui.preview.PreviewProfile(
+                    hook?.let { app.fluxerhooks.ui.editor.targetName(it) } ?: "Webhook",
+                    app.fluxerhooks.ui.editor.webhookAvatarUrl(hook?.info, LocalMediaHost.current),
+                ),
+                // même règle que l'envoi : destination forum, ou inconnue (le titre crée alors un post)
+                isForum = model.forumDestination != null || !model.destinationKnown,
+                forumTags = model.forumDestination?.tags.orEmpty(),
             )
         }
     }

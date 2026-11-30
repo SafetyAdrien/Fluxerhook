@@ -400,6 +400,22 @@ object Dc {
     val c: DColors @Composable get() = LocalDc.current
 }
 
+/** Bordure des conteneurs de Fluxer (`--background-modifier-accent`), plus fine qu'un trait de 1 dp. */
+val BorderWidth = 0.75.dp
+
+/** `--background-modifier-accent` : bordure des cartes, champs et séparateurs. */
+val DColors.accent: Color get() = divider
+
+/** `--background-modifier-accent-focus` : bordure d'un champ actif ou d'une carte survolée. */
+val DColors.accentFocus: Color get() = divider.copy(alpha = (divider.alpha * 1.6f).coerceAtMost(1f))
+
+/** `--background-header-secondary` : fond de la pastille d'un fil sous un message. */
+val DColors.headerSecondaryBg: Color
+    get() = if (dark) androidx.compose.ui.graphics.lerp(bgTertiary, Color.White, 0.025f) else bgSecondaryAlt
+
+/** `--brand-primary-light` (sombre) / `--brand-primary-foreground` (clair) : nombre de messages d'un fil. */
+val DColors.brandLight: Color get() = if (dark) androidx.compose.ui.graphics.lerp(brand, Color.White, 0.62f) else brand
+
 /**
  * Formes : coins arrondis de Fluxer (--radius-sm 4 px, md 6, lg 8, xl 12, 2xl 16), aux noms
  * de DiscoAppHooks (qui utilisait des « squircles » façon Discord).

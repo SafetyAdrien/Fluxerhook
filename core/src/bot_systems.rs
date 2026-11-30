@@ -14,8 +14,6 @@ use crate::error::{CoreError, Result};
 use crate::model::{BotSystem, BotSystemKind};
 use crate::secrets::BOT_TOKEN;
 
-/// Salons où le bot peut écrire (texte, annonces) : types de Fluxer.
-const TEXT_TYPES: [u32; 2] = [0, 5];
 
 impl App {
     pub fn bot_systems(&self) -> Vec<BotSystem> {
@@ -32,12 +30,12 @@ impl App {
         self.secret(BOT_TOKEN).ok_or(CoreError::Invalid("bot_token_missing"))
     }
 
-    /// Salons textuels, rôles et émojis d'un serveur du bot (JSON).
+    /// Salons (catégories, forums et leurs tags compris), rôles et émojis d'un serveur du bot (JSON).
     pub async fn bot_guild_data(&self, guild_id: &str) -> Result<Value> {
         let cred = Credential::Bot(self.bot_token()?);
         let api = self.api().await?;
         let (channels, roles, emojis) = tokio::join!(api.channels(&cred, guild_id), api.roles(&cred, guild_id), api.emojis(&cred, guild_id));
-        let mut channels: Vec<_> = channels?.into_iter().filter(|c| TEXT_TYPES.contains(&c.kind)).collect();
+        let mut channels: Vec<_> = channels?;
         channels.sort_by_key(|c| c.position.unwrap_or(0));
         let mut roles: Vec<_> = roles.unwrap_or_default().into_iter().filter(|r| r.name != "@everyone" && r.id != guild_id).collect();
         roles.sort_by_key(|r| -r.position);

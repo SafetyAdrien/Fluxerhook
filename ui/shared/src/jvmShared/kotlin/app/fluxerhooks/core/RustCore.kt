@@ -144,7 +144,7 @@ open class RustCore(
     override suspend fun endpoints(): Endpoints = core { raw.endpoints().let { Endpoints(it.api, it.media, it.webapp, it.gateway) } }
 
     override suspend fun send(url: String, messageJson: String, channelType: Int?): SendOutcome = core {
-        raw.send(url, messageJson, channelType?.toUInt()).let { SendOutcome(it.messageId, it.channelId, it.edited) }
+        raw.send(url, messageJson, channelType?.toUInt()).let { SendOutcome(it.messageId, it.channelId, it.edited, it.note) }
     }
 
     override suspend fun webhookInfo(url: String): String = core { raw.webhookInfo(url) }
@@ -164,6 +164,8 @@ open class RustCore(
     override fun docImport(text: String) = core { raw.docImport(text).toState() }
     override fun docExport(includeTargets: Boolean) = raw.docExport(includeTargets)
     override suspend fun editorGuild(): String = core { raw.editorGuild() }
+    override fun docSetThreadText(index: Int, key: String, text: String) = core { raw.docSetThreadText(index.toUInt(), key, text).toState() }
+    override fun docInsertJson(arrayPath: String, json: String, index: Long) = core { raw.docInsertJson(arrayPath, json, index).toState() }
     override fun docHistoryJson(): String = raw.docHistoryJson()
     override fun docGoTo(offset: Long) = core { raw.docGoTo(offset).toState() }
     override fun docAttachFile(index: Int, sourcePath: String, name: String, mime: String) =

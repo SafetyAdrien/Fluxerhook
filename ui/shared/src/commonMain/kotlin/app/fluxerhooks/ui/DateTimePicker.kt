@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -80,7 +81,7 @@ fun DateTimePickerContent(initialMillis: Long, onDismiss: () -> Unit, onPick: (L
             // ── aperçu, comme Fluxer l'affiche
             val ms = moment.toMillis()
             Row(
-                Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary).padding(14.dp),
+                Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(40.dp).clip(Shapes.md).background(dc.brand.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {

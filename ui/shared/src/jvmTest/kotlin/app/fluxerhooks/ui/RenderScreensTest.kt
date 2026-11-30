@@ -127,6 +127,30 @@ class RenderScreensTest {
         I18n.setLanguage("fr")
     }
 
+    /** Intégrations (webhook détecté, bot), et boîte des fils : salon ordinaire puis forum avec tags. */
+    @Test
+    fun threadsAndIntegrations() {
+        val tags = """[{"id":"t1","name":"Annonce","emoji_name":"📢"},{"id":"t2","name":"Aide","emoji_name":null},{"id":"t3","name":"Résolu","emoji_name":"✅"}]"""
+        fun editor(kind: Int, message: String): app.fluxerhooks.ui.editor.EditorModel {
+            val core = newCore()
+            core.docImport("""{"targets":[{"url":"https://fluxer.app/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz"}],"messages":[$message]}""")
+            // profil lu à l'ajout du webhook (nom, salon, type, tags du forum)
+            core.docSetJson(
+                "/targets/0/info",
+                """{"id":"123456789012345678","token":"x","name":"Annonces","channel_id":"42","guild_id":"7","channel_name":"nouveautés","channel_type":$kind,"available_tags":$tags}""",
+            )
+            return app.fluxerhooks.ui.editor.EditorModel(core, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default))
+        }
+        val text = editor(0, """{"content":"Nouvelle version !","_thread":{"name":"Discussion","auto_archive_duration":4320}}""")
+        openBoxes("connections", "targets", "bots", "webhook-profile", "${text.state.messages[0].id}-thread")
+        render("editor-thread", 2600) { app.fluxerhooks.ui.editor.EditorPane(text) }
+        val forum = editor(15, """{"content":"Bienvenue","thread_name":"Mise à jour 2.0","threadMode":"forum_post","applied_tags":["t1","t3"]}""")
+        openBoxes("${forum.state.messages[0].id}-thread")
+        closeAllBoxes()
+        openBoxes("${forum.state.messages[0].id}-thread", forum.state.messages[0].id)
+        render("editor-forum", 1700) { app.fluxerhooks.ui.editor.EditorPane(forum) }
+    }
+
     /** Pastille des problèmes : touchée, elle liste les problèmes ; un problème amène à son champ. */
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test

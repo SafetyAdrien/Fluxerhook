@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -60,7 +61,7 @@ private fun Collapsible(title: String, count: Int?, icon: ImageVector, initially
     val dc = Dc.c
     var open by remember(title) { mutableStateOf(initiallyOpen) }
     val rot by animateFloatAsState(if (open) 0f else -90f, label = "rot")
-    Column(Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary)) {
+    Column(Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
         Row(
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -146,7 +147,7 @@ fun MentionSheet(model: EditorModel, field: ActiveField, onDismiss: () -> Unit) 
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(color = dc.brand) }
                 }
                 g == null -> item {
-                    Column(Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ThingIcon(Ic.Bot, 36.dp)
                             Spacer(Modifier.width(10.dp))
@@ -304,7 +305,7 @@ fun EmojiPickerContent(
         } else {
             if (serverCard) item(span = { GridItemSpan(maxLineSpan) }, key = "server-card") {
                 Column(
-                    Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary).padding(12.dp),
+                    Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(tr("Émojis de ton serveur"), color = dc.header, fontWeight = FontWeight.Bold)

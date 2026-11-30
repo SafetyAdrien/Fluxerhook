@@ -110,7 +110,7 @@ private fun StatusBubble(text: String?, placeholder: String, onClick: () -> Unit
         Box(Modifier.offset(x = 4.dp, y = (-14).dp).size(16.dp).clip(CircleShape).background(dc.bgSecondary))
         Row(
             Modifier.padding(top = 2.dp).shadow(4.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
-                .background(dc.bgSecondary).border(1.dp, dc.border, RoundedCornerShape(22.dp))
+                .background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, RoundedCornerShape(22.dp))
                 .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -154,7 +154,7 @@ private fun ProfileTabs(titles: List<String>, selected: Int, onSelect: (Int) -> 
 @Composable
 private fun Card(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(Shapes.lg).background(Dc.c.bgSecondary)
+        Modifier.fillMaxWidth().clip(Shapes.md).background(Dc.c.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, Dc.c.divider, Shapes.md)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(16.dp),
         content = content,
@@ -175,7 +175,7 @@ private fun GuildList(guilds: List<GuildRow>?, empty: String, badge: (GuildRow) 
     when {
         guilds == null -> Hint("Chargement des serveurs…")
         guilds.isEmpty() -> Card { Hint(empty) }
-        else -> Column(Modifier.clip(Shapes.lg).background(dc.bgSecondary)) {
+        else -> Column(Modifier.clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
             guilds.forEachIndexed { i, g ->
                 if (i > 0) HorizontalDivider(color = dc.divider, modifier = Modifier.padding(start = 64.dp))
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -468,7 +468,7 @@ private fun PresenceSheet(model: ProfileModel, current: String, currentText: Str
         ) {
             Text(tr("Statut et activité"), style = MaterialTheme.typography.titleLarge)
             FieldLabel("Statut en ligne")
-            Column(Modifier.clip(Shapes.lg).background(dc.bgSecondary)) {
+            Column(Modifier.clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
                 statuses.forEachIndexed { i, (id, label) ->
                     if (i > 0) HorizontalDivider(color = dc.divider, modifier = Modifier.padding(start = 48.dp))
                     Row(Modifier.fillMaxWidth().clickable { status = id }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -534,7 +534,7 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
         }
         for (b in model.backups) key(b.id) {
             Row(
-                Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary)
+                Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
                     .clickable {
                         confirm = "Charger « ${b.name} » ? L'éditeur actuel sera remplacé (annulable avec ↶)." to {
                             if (editor.loadBackup(b.id) == null) onLoaded()

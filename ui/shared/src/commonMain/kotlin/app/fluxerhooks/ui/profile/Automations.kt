@@ -102,8 +102,8 @@ fun AutomationsContent(core: CoreApi, editor: EditorModel) {
             val id = a.str("id").orEmpty()
             val enabled = a.bool("enabled") == true
             Column(
-                Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary)
-                    .border(1.dp, if (enabled) dc.brand else dc.border, Shapes.lg).padding(14.dp),
+                Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary)
+                    .border(app.fluxerhooks.ui.theme.BorderWidth, if (enabled) dc.brand else dc.divider, Shapes.md).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +176,7 @@ private fun AutomationEditor(core: CoreApi, editor: EditorModel, initial: JsonOb
     val options = backups.map { "backup:${it.str("id")}" to tr("Sauvegarde · {0}", "0" to (it.str("name"))) } +
         templates.map { "template:${it.str("id")}" to tr("Modèle · {0}", "0" to (it.str("name"))) }
     Column(
-        Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary).padding(16.dp),
+        Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(if (initial != null) tr("Modifier l'automatisation") else tr("Nouvelle automatisation"), style = MaterialTheme.typography.titleMedium)

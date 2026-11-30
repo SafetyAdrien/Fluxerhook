@@ -152,7 +152,7 @@ fun ColorPickerContent(
         ) {
             // ── en-tête : avant / après, valeur, favori
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.clip(Shapes.md).border(1.dp, dc.border, Shapes.md)) {
+                Row(Modifier.clip(Shapes.md).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
                     Box(Modifier.size(44.dp).drawBehind { checker(); drawRect(start.toColor()) })
                     Box(Modifier.size(44.dp).drawBehind { checker(); drawRect(argb.toColor()) })
                 }
@@ -342,7 +342,7 @@ private fun CssEditor(info: ColorInfo, copy: (AnnotatedString) -> Unit, onParsed
             "Entier (embed)" to info.intValue.toString(),
             info.cssName?.let { "Nom CSS" to it },
         )
-        Column(Modifier.fillMaxWidth().clip(Shapes.lg).background(dc.bgSecondary)) {
+        Column(Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
             outputs.forEachIndexed { i, (k, v) ->
                 if (i > 0) HorizontalDivider(color = dc.divider)
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -376,7 +376,7 @@ private fun SwatchRow(title: String, colors: List<Long>, current: Long, emptyHin
                         .size(34.dp)
                         .clip(CircleShape)
                         .drawBehind { checker(); drawRect(c.toColor()) }
-                        .border(if (sel) 3.dp else 1.dp, if (sel) dc.header else dc.border, CircleShape)
+                        .border(if (sel) 3.dp else 1.dp, if (sel) dc.header else dc.divider, CircleShape)
                         .combinedClickable(onClick = { onPick(c) }, onLongClick = onLong?.let { { it(c) } }),
                 )
             }

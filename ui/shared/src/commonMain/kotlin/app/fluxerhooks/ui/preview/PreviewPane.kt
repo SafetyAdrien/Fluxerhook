@@ -20,6 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import app.fluxerhooks.ui.theme.headerSecondaryBg
+import app.fluxerhooks.ui.theme.brandLight
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -68,6 +72,12 @@ enum class MessageDisplay { COZY, COMPACT }
 /** Nom et avatar affichés quand le message n'en précise pas (profil du webhook ou du bot). */
 data class PreviewProfile(val name: String, val avatarUrl: String?)
 
+/** Les messages partent dans un salon forum / média (en-tête de post au-dessus du message). */
+val LocalIsForum = staticCompositionLocalOf { false }
+
+/** Tags du forum de destination (ceux du post sont affichés sous son titre). */
+val LocalForumTags = staticCompositionLocalOf<List<app.fluxerhooks.ui.ForumTag>> { emptyList() }
+
 /** Full-screen image viewer state shared by the preview. */
 val LocalOpenImage = staticCompositionLocalOf<(Any?) -> Unit> { {} }
 
@@ -78,10 +88,13 @@ fun PreviewPane(
     profile: PreviewProfile = PreviewProfile("Webhook", null),
     display: MessageDisplay = MessageDisplay.COZY,
     compactAvatars: Boolean = false,
+    /** Destination forum / média : un titre crée un post (sinon, un fil sous le message). */
+    isForum: Boolean = false,
+    forumTags: List<app.fluxerhooks.ui.ForumTag> = emptyList(),
 ) {
     val dc = Dc.c
     var viewing by remember { mutableStateOf<Any?>(null) }
-    CompositionLocalProvider(LocalOpenImage provides { viewing = it }) {
+    CompositionLocalProvider(LocalOpenImage provides { viewing = it }, LocalIsForum provides isForum, LocalForumTags provides forumTags) {
         LazyColumn(
             modifier.fillMaxSize().background(dc.bgPrimary),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
@@ -124,10 +137,13 @@ fun MessagePreview(
     // Le brouillon FluxerHooks n'a pas d'objet « data » : le message porte ses champs.
     val data = m
     val prev = previous
-    val threadName = data.s("thread_name")?.takeIf { data.str("threadMode") == "forum_post" }
+    val threadName = data.s("thread_name")
+    // un titre de post n'est un post de forum que dans un salon forum / média ; ailleurs, c'est un
+    // fil, dessiné sous le message
+    val isForum = LocalIsForum.current
     val username = data.s("username") ?: fallback?.name ?: tr("FluxerHooks")
     val avatar = data.s("avatar_url") ?: fallback?.avatarUrl
-    val showHeader = prev == null || threadName != null ||
+    val showHeader = prev == null || (threadName != null && isForum) ||
         prev.str("username") != data.str("username") || prev.str("avatar_url") != data.str("avatar_url")
     val v2 = false
     val resolver = remember(data) { MediaResolver(data) }
@@ -135,7 +151,12 @@ fun MessagePreview(
     val bodyStyle = TextStyle(fontSize = (16 * scale).sp, lineHeight = (22 * scale).sp)
 
     Column(Modifier.fillMaxWidth()) {
-        if (threadName != null) ForumPostHeader(threadName, scale)
+        if (threadName != null && isForum) {
+            val known = LocalForumTags.current
+            val ids = (data["applied_tags"] as? kotlinx.serialization.json.JsonArray)
+                ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
+            ForumPostHeader(threadName, ids.mapNotNull { id -> known.firstOrNull { it.id == id } }, scale)
+        }
         val compact = display == MessageDisplay.COMPACT
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = if (showHeader && !compact) 14.dp else 2.dp),
@@ -176,6 +197,12 @@ fun MessagePreview(
                 if (edited) Text(tr("(modifié)"), color = dc.muted, fontSize = (10 * scale).sp)
                 MessageAttachments(data, resolver, v2)
                 EmbedList(data.arr("embeds"), resolver, scale)
+                // Fil public ouvert depuis ce message : sa pastille est dessous
+                val threadOf = (if (!isForum) threadName else null)
+                    ?: data.child("_thread")?.str("name")?.trim()?.takeIf { it.isNotEmpty() && threadName == null }
+                if (threadOf != null && !edited && data.s("thread_id") == null) {
+                    MessageThreadChip(threadOf, fromAvatar = !compact, avatarShown = showHeader, scale = scale)
+                }
             }
         }
     }
@@ -193,15 +220,15 @@ private fun AppBadge() {
 }
 
 @Composable
-private fun ForumPostHeader(name: String, scale: Float) {
+private fun ForumPostHeader(name: String, tags: List<app.fluxerhooks.ui.ForumTag>, scale: Float) {
     val dc = Dc.c
     Row(
         Modifier
             .padding(start = 16.dp, end = 16.dp, top = 12.dp)
             .fillMaxWidth()
-            .clip(Shapes.sm)
+            .clip(Shapes.md)
             .background(dc.bgSecondary)
-            .border(1.dp, dc.border, Shapes.sm)
+            .border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -210,7 +237,66 @@ private fun ForumPostHeader(name: String, scale: Float) {
         Column {
             Text(name, color = dc.header, fontWeight = FontWeight.Bold, fontSize = (18 * scale).sp)
             Text(tr("Nouveau post de forum"), color = dc.muted, fontSize = 12.sp)
+            // les tags du post, sous son titre comme dans Fluxer
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) { for (t in tags) app.fluxerhooks.ui.ForumTagPill(t, selected = false, small = true) }
+            }
         }
+    }
+}
+
+/**
+ * Pastille d'un fil ouvert depuis le message (MessageThreadChip de Fluxer) : nom du fil, nombre de
+ * messages en couleur de marque, aperçu du dernier message. Reliée à l'avatar de l'auteur par la
+ * courbe de DiscoAppHooks.
+ */
+@Composable
+private fun MessageThreadChip(name: String, fromAvatar: Boolean, avatarShown: Boolean, scale: Float) {
+    val dc = Dc.c
+    // position de la pastille dans la colonne du message (la courbe part sous l'avatar)
+    var top by remember { mutableStateOf(0f) }
+    val spine = dc.interactive.copy(alpha = 0.35f)
+    Column(
+        Modifier
+            .padding(top = 4.dp)
+            .onPlaced { top = it.positionInParent().y }
+            .drawBehind {
+                if (!fromAvatar) return@drawBehind
+                val x = -34.dp.toPx() // centre de l'avatar de 40 dp, 14 dp à gauche du texte
+                val startY = (if (avatarShown) 46.dp.toPx() else 0f) - top
+                val midY = size.height / 2
+                val r = 10.dp.toPx()
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x, startY)
+                    lineTo(x, midY - r)
+                    quadraticTo(x, midY, x + r, midY)
+                    lineTo(0f, midY)
+                }
+                drawPath(path, spine, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+            }
+            .widthIn(max = 480.dp)
+            .clip(Shapes.md)
+            .background(dc.headerSecondaryBg)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(Modifier.width(IntrinsicSize.Max), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name, color = dc.text, fontWeight = FontWeight.SemiBold, fontSize = (14 * scale).sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(tr("{0} messages", "0" to 0), color = dc.brandLight, fontWeight = FontWeight.SemiBold, fontSize = (14 * scale).sp, maxLines = 1)
+            Spacer(Modifier.width(2.dp))
+            Icon(Ic.ChevronRight, null, tint = dc.brandLight, modifier = Modifier.size((12 * scale).dp))
+        }
+        Text(
+            tr("Il n'y a pas de messages récents dans ce fil."), color = dc.muted, fontSize = (13 * scale).sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -238,9 +324,9 @@ fun FileCard(name: String, size: Long?, spoiler: Boolean = false) {
         Modifier
             .widthIn(max = 432.dp)
             .fillMaxWidth()
-            .clip(Shapes.sm)
+            .clip(Shapes.md)
             .background(dc.bgSecondary)
-            .border(1.dp, dc.border, Shapes.sm)
+            .border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

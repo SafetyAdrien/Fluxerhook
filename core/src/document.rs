@@ -450,6 +450,13 @@ pub fn validate(doc: &Value) -> Vec<Issue> {
         if s(m, "content").trim().is_empty() && embeds.is_empty() && !files {
             issues.push(Issue { path: p.clone(), code: "empty_message", severity: Severity::Error, len: None, max: None });
         }
+        if let Some(t) = m.get("_thread").filter(|t| t.is_object()) {
+            max(format!("{p}/_thread/name"), s(t, "name"), limits::THREAD_NAME);
+            let applies = s(m, "thread_name").trim().is_empty() && s(m, "thread_id").trim().is_empty() && s(m, "reference").trim().is_empty();
+            if applies && s(t, "name").trim().is_empty() {
+                issues.push(Issue { path: format!("{p}/_thread/name"), code: "required", severity: Severity::Error, len: None, max: None });
+            }
+        }
         if s(m, "threadMode") == "forum_post" && s(m, "thread_name").trim().is_empty() {
             issues.push(Issue { path: format!("{p}/thread_name"), code: "forum_title_required", severity: Severity::Error, len: None, max: None });
         }
