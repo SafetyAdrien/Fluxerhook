@@ -142,7 +142,6 @@ fun MessagePreview(
     val scale = LocalPreviewScale.current
     // Le brouillon FluxerHooks n'a pas d'objet « data » : le message porte ses champs.
     val data = m
-    val prev = previous
     val threadName = data.s("thread_name")
     // un titre de post n'est un post de forum que dans un salon forum / média ; ailleurs, c'est un
     // fil, dessiné sous le message
@@ -151,8 +150,9 @@ fun MessagePreview(
     val username = (if (fixed) null else data.s("username")) ?: fallback?.name ?: tr("FluxerHooks")
     val avatar = (if (fixed) null else data.s("avatar_url")) ?: fallback?.avatarUrl
     val defaultAvatar = fallback?.defaultAvatar ?: 0
-    val showHeader = prev == null || (threadName != null && isForum) ||
-        prev.str("username") != data.str("username") || prev.str("avatar_url") != data.str("avatar_url")
+    // Chaque message de l'éditeur est un nouveau message : il a toujours son avatar et son nom,
+    // même s'il suit un message au même profil (pas de regroupement).
+    val showHeader = true
     val v2 = false
     val resolver = remember(data) { MediaResolver(data) }
     val edited = m.s("reference") != null
