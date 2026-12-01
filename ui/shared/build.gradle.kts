@@ -46,6 +46,9 @@ kotlin {
         namespace = "app.fluxerhooks.shared"
         compileSdk = 37
         minSdk = 24
+        // Ressources Compose (police Radio Canada Big, avatars par défaut de Fluxer) dans l'APK :
+        // désactivées par défaut pour une bibliothèque KMP Android.
+        androidResources { enable = true }
     }
 
     sourceSets {
