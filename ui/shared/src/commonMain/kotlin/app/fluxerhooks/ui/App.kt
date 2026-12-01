@@ -82,6 +82,7 @@ import app.fluxerhooks.ui.editor.EditorModel
 import app.fluxerhooks.ui.editor.EditorPane
 import app.fluxerhooks.ui.preview.PreviewPane
 import app.fluxerhooks.ui.theme.Dc
+import app.fluxerhooks.ui.theme.chat
 import app.fluxerhooks.ui.theme.FluxerTheme
 import app.fluxerhooks.ui.theme.fluxerDark
 import app.fluxerhooks.ui.theme.themeBackground
@@ -239,7 +240,7 @@ private fun MainScreen(core: CoreApi, model: EditorModel) {
     if (settingsOpen) {
         Box(Modifier.fillMaxSize()) { app.fluxerhooks.ui.settings.SettingsScreen(core) { settingsOpen = false } }
     }
-    if (previewOpen) CompositionLocalProvider(LocalGuild provides model.guild) { PreviewSheet(model) { previewOpen = false } }
+    if (previewOpen) CompositionLocalProvider(LocalGuild provides model.guild) { PreviewSheet(model, profile) { previewOpen = false } }
     richSheet?.let { (kind, field) ->
         val close = { richSheet = null }
         when (kind) {
@@ -438,14 +439,36 @@ private fun PreviewBubble(onOpen: () -> Unit) {
     }
 }
 
+/**
+ * Profil affiché par l'aperçu quand le message n'en donne pas : celui de la première destination
+ * active (webhook : son nom, son avatar ou l'avatar par défaut de Fluxer ; bot : toujours son propre
+ * profil, Fluxer ignore alors le nom et l'avatar du message).
+ */
+@Composable
+private fun previewProfile(model: EditorModel, profile: app.fluxerhooks.ui.profile.ProfileModel): app.fluxerhooks.ui.preview.PreviewProfile {
+    val first = model.activeTargets().firstOrNull() ?: model.webhookTargets.firstOrNull()?.value
+    return when {
+        first == null -> app.fluxerhooks.ui.preview.PreviewProfile("Webhook", null)
+        first.url.trim().startsWith("bot:") -> app.fluxerhooks.ui.preview.PreviewProfile(
+            profile.bot?.name ?: tr("Bot Fluxer"), profile.bot?.avatarUrl, defaultAvatarIndex(profile.bot?.id), fixed = true,
+        )
+        else -> app.fluxerhooks.ui.preview.PreviewProfile(
+            app.fluxerhooks.ui.editor.targetName(first),
+            app.fluxerhooks.ui.editor.webhookAvatarUrl(app.fluxerhooks.ui.editor.infoOf(first), LocalMediaHost.current),
+            defaultAvatarIndex(app.fluxerhooks.ui.editor.webhookId(first)),
+        )
+    }
+}
+
 /** L'aperçu, sur toute la hauteur, ouvert depuis la bulle. */
 @Composable
-private fun PreviewSheet(model: EditorModel, onDismiss: () -> Unit) {
+private fun PreviewSheet(model: EditorModel, profile: app.fluxerhooks.ui.profile.ProfileModel, onDismiss: () -> Unit) {
     val dc = Dc.c
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = dc.solid(dc.bgPrimary),
+        // fond de la liste des messages de Fluxer (--background-secondary-lighter)
+        containerColor = dc.solid(dc.chat),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(36.dp, 4.dp).clip(CircleShape).background(dc.interactive.copy(alpha = 0.4f)))
@@ -463,13 +486,9 @@ private fun PreviewSheet(model: EditorModel, onDismiss: () -> Unit) {
                 IconAction(Ic.Close, "Fermer l'aperçu", onDismiss)
             }
             HorizontalDivider(color = dc.divider)
-            val hook = model.webhookTargets.firstOrNull { it.value.enabled }?.value
             PreviewPane(
                 model.messagesJson, Modifier.weight(1f),
-                profile = app.fluxerhooks.ui.preview.PreviewProfile(
-                    hook?.let { app.fluxerhooks.ui.editor.targetName(it) } ?: "Webhook",
-                    app.fluxerhooks.ui.editor.webhookAvatarUrl(hook?.info, LocalMediaHost.current),
-                ),
+                profile = previewProfile(model, profile),
                 // même règle que l'envoi : destination forum, ou inconnue (le titre crée alors un post)
                 isForum = model.forumDestination != null || !model.destinationKnown,
                 forumTags = model.forumDestination?.tags.orEmpty(),

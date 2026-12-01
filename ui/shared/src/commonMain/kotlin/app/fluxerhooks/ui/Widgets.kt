@@ -58,6 +58,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fluxerhooks.ui.theme.Dc
 import app.fluxerhooks.ui.theme.Shapes
+import app.fluxerhooks.ui.res.Res
+import app.fluxerhooks.ui.res.fluxer_avatar_0
+import app.fluxerhooks.ui.res.fluxer_avatar_1
+import app.fluxerhooks.ui.res.fluxer_avatar_2
+import app.fluxerhooks.ui.res.fluxer_avatar_3
+import app.fluxerhooks.ui.res.fluxer_avatar_4
+import app.fluxerhooks.ui.res.fluxer_avatar_5
 import app.fluxerhooks.ui.theme.BorderWidth
 import app.fluxerhooks.ui.theme.accent
 import app.fluxerhooks.ui.theme.accentFocus
@@ -1013,11 +1020,29 @@ fun <T> DSelect(
     }
 }
 
-/** Les personnes sont des cercles. */
+/**
+ * Les personnes sont des cercles. Sans image, [fallbackIndex] montre l'avatar par défaut de Fluxer
+ * (`media/images/avatars/{n}.png`, choisi par `id % 6`, voir [defaultAvatarIndex]).
+ */
 @Composable
-fun Avatar(url: String?, size: Dp, modifier: Modifier = Modifier) {
-    RemoteImage(url, modifier.size(size).clip(CircleShape).background(Dc.c.bgTertiary), ContentScale.Crop)
+fun Avatar(url: String?, size: Dp, modifier: Modifier = Modifier, fallbackIndex: Int? = null) {
+    if (url.isNullOrBlank() && fallbackIndex != null) {
+        androidx.compose.foundation.Image(
+            org.jetbrains.compose.resources.painterResource(defaultAvatars[fallbackIndex.mod(defaultAvatars.size)]), null,
+            modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop,
+        )
+    } else {
+        RemoteImage(url, modifier.size(size).clip(CircleShape).background(Dc.c.bgTertiary), ContentScale.Crop)
+    }
 }
+
+private val defaultAvatars = listOf(
+    Res.drawable.fluxer_avatar_0, Res.drawable.fluxer_avatar_1, Res.drawable.fluxer_avatar_2,
+    Res.drawable.fluxer_avatar_3, Res.drawable.fluxer_avatar_4, Res.drawable.fluxer_avatar_5,
+)
+
+/** Avatar par défaut de Fluxer pour un ID (utilisateur, bot, webhook) : `id % 6` (AvatarUtils.ts). */
+fun defaultAvatarIndex(id: String?): Int = id?.trim()?.toULongOrNull()?.rem(6u)?.toInt() ?: 0
 
 /** Les choses (serveurs, apps, fichiers) ont les coins arrondis de Fluxer. */
 @Composable

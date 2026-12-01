@@ -30,29 +30,29 @@ class RenderPreviewTest {
     @Test
     fun renderThreads() {
         Native.text = RustText
+        // mêmes messages que la capture de Fluxer : deux messages, chacun avec son fil
         val msgs = (Lenient.parseToJsonElement(
-            """{"messages":[{"id":"a","content":"Nouvelle version disponible !","username":"Annonces","_thread":{"name":"Discussion de la 2.0","auto_archive_duration":1440}},
-            {"id":"b","content":"Une autre annonce","username":"Annonces","thread_name":"Questions"}]}""",
+            """{"messages":[{"id":"a","content":"Premier message","username":"Adrien","_thread":{"name":"Premier Thread (Fil)","auto_archive_duration":1440}},
+            {"id":"b","content":"Second message","username":"Adrien","_thread":{"name":"Second Thread (Fil)","auto_archive_duration":1440}}]}""",
         ) as JsonObject).arr("messages")
         val forum = (Lenient.parseToJsonElement(
             """{"messages":[{"id":"c","content":"Bienvenue sur le forum","username":"Annonces","thread_name":"Mise à jour 2.0","applied_tags":["t1","t3"]}]}""",
         ) as JsonObject).arr("messages")
         val tags = listOf(ForumTag("t1", "Annonce", emojiName = "📢"), ForumTag("t2", "Aide"), ForumTag("t3", "Résolu", emojiName = "✅"))
-        val out = File("build/previews").apply { mkdirs() }.resolve("preview-threads.png")
-        ImageComposeScene(width = 600, height = 900, density = androidx.compose.ui.unit.Density(1.5f)) {
-            FluxerTheme(fluxerDark()) {
-                androidx.compose.foundation.layout.Column {
-                    PreviewPane(msgs, androidx.compose.ui.Modifier.height(380.dp))
-                    PreviewPane(forum, androidx.compose.ui.Modifier.height(300.dp), isForum = true, forumTags = tags)
-                }
+        val profile = app.fluxerhooks.ui.preview.PreviewProfile("Webhook", null, defaultAvatar = 0)
+        fun shot(name: String, w: Int, h: Int, density: Float, content: @androidx.compose.runtime.Composable () -> Unit) {
+            val out = File("build/previews").apply { mkdirs() }.resolve("$name.png")
+            ImageComposeScene(width = w, height = h, density = androidx.compose.ui.unit.Density(density)) { FluxerTheme(fluxerDark()) { content() } }.use { scene ->
+                scene.render()
+                Thread.sleep(3000)
+                scene.render(250_000_000)
+                out.writeBytes(scene.render(500_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
             }
-        }.use { scene ->
-            scene.render()
-            Thread.sleep(3000)
-            scene.render(250_000_000)
-            out.writeBytes(scene.render(500_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            assertTrue(out.length() > 5_000)
         }
-        assertTrue(out.length() > 10_000)
+        // à l'échelle de la capture (1 px CSS ≈ 1 px)
+        shot("preview-threads", 434, 271, 1f) { PreviewPane(msgs, profile = profile) }
+        shot("preview-forum", 600, 360, 1.5f) { PreviewPane(forum, profile = profile, isForum = true, forumTags = tags) }
     }
 
     @Test

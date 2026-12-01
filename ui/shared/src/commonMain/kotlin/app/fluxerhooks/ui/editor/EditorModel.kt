@@ -35,9 +35,22 @@ data class SendRow(
 
 val PrettyJson = kotlinx.serialization.json.Json { prettyPrint = true; prettyPrintIndent = "  " }
 
+/**
+ * Profils de webhooks lus en arrière-plan, par adresse : ceux des destinations ajoutées sans profil
+ * (anciennes versions, import), sans toucher au document ni à l'historique.
+ */
+val fetchedWebhookInfo = androidx.compose.runtime.mutableStateMapOf<String, kotlinx.serialization.json.JsonObject>()
+
+/** Profil d'une destination : lu à l'ajout, sinon en arrière-plan. */
+fun infoOf(t: WebhookTarget): kotlinx.serialization.json.JsonObject? =
+    (t.info as? kotlinx.serialization.json.JsonObject) ?: fetchedWebhookInfo[t.url.trim()]
+
+/** ID du webhook (profil, ou adresse), pour son avatar par défaut. */
+fun webhookId(t: WebhookTarget): String? = infoOf(t)?.str("id") ?: Regex("""webhooks/(\d+)""").find(t.url)?.groupValues?.get(1)
+
 /** Nom d'une destination : celui du webhook s'il est connu, sinon l'adresse raccourcie. */
 fun targetName(t: WebhookTarget): String {
-    (t.info as? kotlinx.serialization.json.JsonObject)?.str("name")?.takeIf { it.isNotBlank() }?.let { return it }
+    infoOf(t)?.str("name")?.takeIf { it.isNotBlank() }?.let { return it }
     val u = t.url.trim()
     if (u.startsWith("bot:")) return tr("Bot · salon {0}", "0" to (u.removePrefix("bot:")))
     val m = Regex("""webhooks/(\d+)""").find(u)
@@ -316,6 +329,21 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
         }
     }
 
+    private val infoRequested = mutableSetOf<String>()
+
+    /** Lit en arrière-plan le profil des webhooks qui n'en ont pas (nom, avatar, salon). */
+    fun ensureTargetInfo() {
+        for (t in state.targets) {
+            val u = t.url.trim()
+            if (!isWebhookUrl(u) || t.info is kotlinx.serialization.json.JsonObject || !infoRequested.add(u)) continue
+            scope.launch {
+                runCatching { app.fluxerhooks.ui.Lenient.parseToJsonElement(core.webhookInfo(u)) as kotlinx.serialization.json.JsonObject }
+                    .onSuccess { fetchedWebhookInfo[u] = it }
+                    .onFailure { infoRequested.remove(u) }
+            }
+        }
+    }
+
     /** Relit le profil d'un webhook (renommé, nouvel avatar, déplacé). */
     fun refreshTarget(id: String) {
         val t = state.targets.firstOrNull { it.id == id } ?: return
@@ -345,7 +373,7 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     fun targetChannelId(t: WebhookTarget): String? {
         val u = t.url.trim()
         if (u.startsWith("bot:")) return u.removePrefix("bot:")
-        return (t.info as? kotlinx.serialization.json.JsonObject)?.str("channel_id")
+        return infoOf(t)?.str("channel_id")
     }
 
     /** Salon connu par son ID (serveur du bot, puis serveur de l'éditeur). */
@@ -357,7 +385,7 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     fun channelOf(t: WebhookTarget): app.fluxerhooks.ui.NamedItem? {
         val id = targetChannelId(t) ?: return null
         channel(id)?.let { return it }
-        val info = t.info as? kotlinx.serialization.json.JsonObject ?: return null
+        val info = infoOf(t) ?: return null
         val kind = (info["channel_type"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: return null
         return app.fluxerhooks.ui.NamedItem(id, info.str("channel_name").orEmpty(), kind = kind, tags = app.fluxerhooks.ui.parseForumTags(info))
     }

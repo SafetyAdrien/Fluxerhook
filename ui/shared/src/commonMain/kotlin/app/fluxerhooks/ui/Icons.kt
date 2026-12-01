@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.Bold
+import com.adamglin.phosphoricons.bold.CaretRight as CaretRightBold
 import com.adamglin.phosphoricons.fill.ChatCircle as ChatCircleFill
 import com.adamglin.phosphoricons.fill.CheckCircle as CheckCircleFill
 import com.adamglin.phosphoricons.fill.Star as StarFill
@@ -152,6 +154,8 @@ object Ic {
     val Detect: ImageVector get() = PhosphorIcons.Regular.MagnifyingGlass
     val MediaChannel: ImageVector get() = PhosphorIcons.Regular.ImageSquare
     val Thread: ImageVector get() = PhosphorIcons.Regular.ChatsTeardrop
+    /** CaretRight en gras (12 px) : pastille d'un fil, comme dans Fluxer. */
+    val CaretBold: ImageVector get() = PhosphorIcons.Bold.CaretRightBold
     val File: ImageVector get() = PhosphorIcons.Regular.FileText
 
     val Calendar: ImageVector get() = PhosphorIcons.Regular.CalendarBlank

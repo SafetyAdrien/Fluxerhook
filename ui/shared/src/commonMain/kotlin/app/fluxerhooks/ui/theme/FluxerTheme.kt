@@ -409,12 +409,37 @@ val DColors.accent: Color get() = divider
 /** `--background-modifier-accent-focus` : bordure d'un champ actif ou d'une carte survolée. */
 val DColors.accentFocus: Color get() = divider.copy(alpha = (divider.alpha * 1.6f).coerceAtMost(1f))
 
-/** `--background-header-secondary` : fond de la pastille d'un fil sous un message. */
-val DColors.headerSecondaryBg: Color
-    get() = if (dark) androidx.compose.ui.graphics.lerp(bgTertiary, Color.White, 0.025f) else bgSecondaryAlt
+/**
+ * `--background-secondary-lighter` : fond de la liste des messages de Fluxer (ChannelMessages),
+ * plus clair que `--background-primary`. C'est la surface 0,22 de l'échelle, celle de [DColors.bgFloating].
+ */
+val DColors.chat: Color get() = bgFloating
 
-/** `--brand-primary-light` (sombre) / `--brand-primary-foreground` (clair) : nombre de messages d'un fil. */
-val DColors.brandLight: Color get() = if (dark) androidx.compose.ui.graphics.lerp(brand, Color.White, 0.62f) else brand
+/** `--background-header-secondary` (surface 0,5 de l'échelle) : fond de la pastille d'un fil. */
+val DColors.headerSecondaryBg: Color
+    get() = if (dark) hueOf(bgTertiary).let { (h, s) -> hsl(h, s, lightnessOf(bgTertiary) + 2.09f) } else bgSecondaryAlt
+
+/** `--brand-primary-light` (sombre : teinte de la marque, saturation 100 %, luminosité 84 %). */
+val DColors.brandLight: Color get() = if (dark) hsl(hueOf(brand).first, 100f, 84f) else brand
+
+/** Teinte et saturation HSL d'une couleur. */
+fun hueOf(c: Color): Pair<Float, Float> {
+    val max = maxOf(c.red, c.green, c.blue)
+    val min = minOf(c.red, c.green, c.blue)
+    val d = max - min
+    if (d == 0f) return 0f to 0f
+    val l = (max + min) / 2f
+    val s = d / (1f - kotlin.math.abs(2f * l - 1f))
+    val h = when (max) {
+        c.red -> 60f * (((c.green - c.blue) / d) % 6f)
+        c.green -> 60f * ((c.blue - c.red) / d + 2f)
+        else -> 60f * ((c.red - c.green) / d + 4f)
+    }
+    return (if (h < 0) h + 360f else h) to s * 100f
+}
+
+/** Luminosité HSL (%) d'une couleur. */
+fun lightnessOf(c: Color): Float = (maxOf(c.red, c.green, c.blue) + minOf(c.red, c.green, c.blue)) / 2f * 100f
 
 /**
  * Formes : coins arrondis de Fluxer (--radius-sm 4 px, md 6, lg 8, xl 12, 2xl 16), aux noms

@@ -41,7 +41,8 @@ private fun relative(deltaMs: Long): String {
 }
 
 actual fun previewTimeLabel(ms: Long): String {
-    val time = DateFormat.getTimeInstance(DateFormat.SHORT, locale()).format(Date(ms))
+    // comme Fluxer (Intl, heure « numeric ») : « 0:39 » sur 24 h, « 12:39 AM » sinon
+    val time = java.text.SimpleDateFormat(if (is24HourClock()) "H:mm" else "h:mm a", locale()).format(Date(ms))
     val day = { t: Long -> java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
     val today = day(System.currentTimeMillis())
     return when (day(ms)) {

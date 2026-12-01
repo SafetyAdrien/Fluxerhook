@@ -85,7 +85,10 @@ fun EditorPane(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val hasProfile = model.webhookTargets.isNotEmpty()
     // Salons du serveur des webhooks : repère les forums (titre du post, tags) et nomme les salons.
-    androidx.compose.runtime.LaunchedEffect(s.targets.map { it.url }) { if (s.targets.any { isSendableUrl(it.url) }) model.loadGuild() }
+    androidx.compose.runtime.LaunchedEffect(s.targets.map { it.url }) {
+        model.ensureTargetInfo()
+        if (s.targets.any { isSendableUrl(it.url) }) model.loadGuild()
+    }
     val issueCount = model.errorCount + model.warningCount
     /** Ouvre les boîtes du chemin, fait défiler jusqu'à lui et met le curseur dans le champ. */
     fun goTo(rawPath: String) {
@@ -360,7 +363,7 @@ private fun TargetsBox(model: EditorModel) {
                         t.enabled, { model.setTargetEnabled(t.id, it) },
                         colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = dc.brand, uncheckedColor = dc.interactive, checkmarkColor = dc.brandText),
                     )
-                    Avatar(webhookAvatarUrl(t.info, media), 36.dp)
+                    Avatar(webhookAvatarUrl(infoOf(t), media), 36.dp, fallbackIndex = app.fluxerhooks.ui.defaultAvatarIndex(webhookId(t)))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -620,14 +623,14 @@ private fun WebhookProfileBox(model: EditorModel) {
     val mixed = model.state.messages.map { it.username to it.avatarUrl }.distinct().size > 1
     val hook = model.webhookTargets.firstOrNull { it.value.enabled }?.value ?: model.webhookTargets.firstOrNull()?.value
     val hookName = hook?.let { targetName(it) } ?: "Webhook"
-    val hookAvatar = webhookAvatarUrl(hook?.info, app.fluxerhooks.ui.LocalMediaHost.current)
+    val hookAvatar = hook?.let { webhookAvatarUrl(infoOf(it), app.fluxerhooks.ui.LocalMediaHost.current) }
     DBox(
         "webhook-profile", "Profil",
         subtitle = first.username.ifBlank { tr("{0} (profil du webhook)", "0" to hookName) },
         issuePath = "/messages/0/username",
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(first.avatarUrl.ifBlank { null } ?: hookAvatar, 44.dp)
+            Avatar(first.avatarUrl.ifBlank { null } ?: hookAvatar, 44.dp, fallbackIndex = app.fluxerhooks.ui.defaultAvatarIndex(hook?.let { webhookId(it) }))
             Spacer(Modifier.width(12.dp))
             DField(
                 first.username, { model.setProfile("username", it) }, "Nom d'utilisateur",

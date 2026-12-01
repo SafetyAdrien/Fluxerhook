@@ -193,8 +193,8 @@ fun SendSheetContent(model: EditorModel, modifier: Modifier = Modifier) {
         SectionTitle("Destinations")
         for (t in targets) {
             CheckRow(t.id in selectedTargets, { selectedTargets = if (it) selectedTargets + t.id else selectedTargets - t.id }) {
-                val avatar = webhookAvatarUrl(t.info, app.fluxerhooks.ui.LocalMediaHost.current)
-                if (t.url.startsWith("bot:")) ThingIcon(Ic.Bot, 28.dp) else Avatar(avatar, 28.dp)
+                val avatar = webhookAvatarUrl(infoOf(t), app.fluxerhooks.ui.LocalMediaHost.current)
+                if (t.url.startsWith("bot:")) ThingIcon(Ic.Bot, 28.dp) else Avatar(avatar, 28.dp, fallbackIndex = app.fluxerhooks.ui.defaultAvatarIndex(webhookId(t)))
                 Spacer(Modifier.width(8.dp))
                 Text(targetName(t), color = dc.text, fontWeight = FontWeight.Medium, maxLines = 1)
             }

@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import app.fluxerhooks.ui.theme.headerSecondaryBg
 import app.fluxerhooks.ui.theme.brandLight
+import app.fluxerhooks.ui.theme.chat
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -69,8 +70,12 @@ private fun JsonObject.s(k: String): String? = str(k)?.takeIf { it.isNotBlank() 
 /** Affichage des messages (paramètre de l'app). */
 enum class MessageDisplay { COZY, COMPACT }
 
-/** Nom et avatar affichés quand le message n'en précise pas (profil du webhook ou du bot). */
-data class PreviewProfile(val name: String, val avatarUrl: String?)
+/**
+ * Nom et avatar affichés quand le message n'en précise pas (profil du webhook ou du bot) ; sans
+ * avatar, celui par défaut de Fluxer ([defaultAvatar]). [fixed] : un bot publie toujours avec son
+ * propre profil (le nom et l'avatar du message sont ignorés).
+ */
+data class PreviewProfile(val name: String, val avatarUrl: String?, val defaultAvatar: Int = 0, val fixed: Boolean = false)
 
 /** Les messages partent dans un salon forum / média (en-tête de post au-dessus du message). */
 val LocalIsForum = staticCompositionLocalOf { false }
@@ -96,7 +101,8 @@ fun PreviewPane(
     var viewing by remember { mutableStateOf<Any?>(null) }
     CompositionLocalProvider(LocalOpenImage provides { viewing = it }, LocalIsForum provides isForum, LocalForumTags provides forumTags) {
         LazyColumn(
-            modifier.fillMaxSize().background(dc.bgPrimary),
+            // fond de la liste des messages de Fluxer (--background-secondary-lighter)
+            modifier.fillMaxSize().background(dc.chat),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
             itemsIndexed(messages, key = { i, m -> m.str("id") ?: "m$i" }) { i, m ->
@@ -141,8 +147,10 @@ fun MessagePreview(
     // un titre de post n'est un post de forum que dans un salon forum / média ; ailleurs, c'est un
     // fil, dessiné sous le message
     val isForum = LocalIsForum.current
-    val username = data.s("username") ?: fallback?.name ?: tr("FluxerHooks")
-    val avatar = data.s("avatar_url") ?: fallback?.avatarUrl
+    val fixed = fallback?.fixed == true
+    val username = (if (fixed) null else data.s("username")) ?: fallback?.name ?: tr("FluxerHooks")
+    val avatar = (if (fixed) null else data.s("avatar_url")) ?: fallback?.avatarUrl
+    val defaultAvatar = fallback?.defaultAvatar ?: 0
     val showHeader = prev == null || (threadName != null && isForum) ||
         prev.str("username") != data.str("username") || prev.str("avatar_url") != data.str("avatar_url")
     val v2 = false
@@ -162,7 +170,7 @@ fun MessagePreview(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = if (showHeader && !compact) 14.dp else 2.dp),
         ) {
             if (!compact) {
-                if (showHeader) Avatar(avatar, 40.dp) else Spacer(Modifier.width(40.dp))
+                if (showHeader) Avatar(avatar, 40.dp, fallbackIndex = defaultAvatar) else Spacer(Modifier.width(40.dp))
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -175,7 +183,7 @@ fun MessagePreview(
                             )
                             Spacer(Modifier.width(6.dp))
                             if (compactAvatars) {
-                                Avatar(avatar, 16.dp); Spacer(Modifier.width(4.dp))
+                                Avatar(avatar, 16.dp, fallbackIndex = defaultAvatar); Spacer(Modifier.width(4.dp))
                             }
                         }
                         Text(
@@ -201,7 +209,7 @@ fun MessagePreview(
                 val threadOf = (if (!isForum) threadName else null)
                     ?: data.child("_thread")?.str("name")?.trim()?.takeIf { it.isNotEmpty() && threadName == null }
                 if (threadOf != null && !edited && data.s("thread_id") == null) {
-                    MessageThreadChip(threadOf, fromAvatar = !compact, avatarShown = showHeader, scale = scale)
+                    MessageThreadChip(threadOf, scale)
                 }
             }
         }
@@ -249,52 +257,36 @@ private fun ForumPostHeader(name: String, tags: List<app.fluxerhooks.ui.ForumTag
 }
 
 /**
- * Pastille d'un fil ouvert depuis le message (MessageThreadChip de Fluxer) : nom du fil, nombre de
- * messages en couleur de marque, aperçu du dernier message. Reliée à l'avatar de l'auteur par la
- * courbe de DiscoAppHooks.
+ * Pastille d'un fil ouvert depuis le message, comme MessageThreadChip de Fluxer : fond
+ * `--background-header-secondary`, coins de 8 px, marges 8 / 12 ; nom du fil (600, 14 px), nombre
+ * de messages et chevron en `--brand-primary-light` ; dessous, le dernier message, ou « Il n’y a pas
+ * de messages récents dans ce fil. » pour un fil neuf (celui que crée le bot).
  */
 @Composable
-private fun MessageThreadChip(name: String, fromAvatar: Boolean, avatarShown: Boolean, scale: Float) {
+private fun MessageThreadChip(name: String, scale: Float) {
     val dc = Dc.c
-    // position de la pastille dans la colonne du message (la courbe part sous l'avatar)
-    var top by remember { mutableStateOf(0f) }
-    val spine = dc.interactive.copy(alpha = 0.35f)
     Column(
         Modifier
-            .padding(top = 4.dp)
-            .onPlaced { top = it.positionInParent().y }
-            .drawBehind {
-                if (!fromAvatar) return@drawBehind
-                val x = -34.dp.toPx() // centre de l'avatar de 40 dp, 14 dp à gauche du texte
-                val startY = (if (avatarShown) 46.dp.toPx() else 0f) - top
-                val midY = size.height / 2
-                val r = 10.dp.toPx()
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(x, startY)
-                    lineTo(x, midY - r)
-                    quadraticTo(x, midY, x + r, midY)
-                    lineTo(0f, midY)
-                }
-                drawPath(path, spine, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
-            }
+            // margin-top 0,25rem, et l'espace des accessoires du message sous la pastille
+            .padding(top = 4.dp, bottom = 6.dp)
             .widthIn(max = 480.dp)
             .clip(Shapes.md)
             .background(dc.headerSecondaryBg)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(Modifier.width(IntrinsicSize.Max), verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name, color = dc.text, fontWeight = FontWeight.SemiBold, fontSize = (14 * scale).sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(Modifier.width(8.dp))
-            Text(tr("{0} messages", "0" to 0), color = dc.brandLight, fontWeight = FontWeight.SemiBold, fontSize = (14 * scale).sp, maxLines = 1)
+            Text(tr("0 message"), color = dc.brandLight, fontWeight = FontWeight.SemiBold, fontSize = (14 * scale).sp, maxLines = 1)
             Spacer(Modifier.width(2.dp))
-            Icon(Ic.ChevronRight, null, tint = dc.brandLight, modifier = Modifier.size((12 * scale).dp))
+            Icon(Ic.CaretBold, null, tint = dc.brandLight, modifier = Modifier.size((12 * scale).dp))
         }
         Text(
-            tr("Il n'y a pas de messages récents dans ce fil."), color = dc.muted, fontSize = (13 * scale).sp,
+            tr("Il n’y a pas de messages récents dans ce fil."), color = dc.headerSecondary, fontSize = (13 * scale).sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
