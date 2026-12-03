@@ -38,11 +38,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        started++
         AppLifecycle.foreground = true // mises à jour recherchées tant que l'app est visible
     }
 
     override fun onStop() {
-        AppLifecycle.foreground = false
+        started--
+        // Redémarrage (changement d'icône) : la nouvelle activité démarre avant que l'ancienne s'arrête.
+        AppLifecycle.foreground = started > 0
         super.onStop()
+    }
+
+    private companion object {
+        var started = 0
     }
 }

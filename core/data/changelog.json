@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "beta-0.5",
+      "date": "2026-12-03",
+      "title": "Nouvelle icône, et l'icône de ton choix",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "visual", "text": "Nouvelle icône : la forme « cookie » de Material 3 Expressive avec un message qui se termine en crochet, violette pour FluxerHooks et orange pour FluxerHooks Dev. Elle s'affiche enfin partout : lanceur Android (icônes à thème d'Android 13 comprises), fenêtre, barre des tâches et AppImage sous Linux." },
+        { "kind": "feature", "text": "Paramètres › Thème et couleur › Icône de l'app, comme dans DiscoAppHooks : 11 icônes, en couleurs (Défaut, Sombre, Violet, Menthe, Rose) et en styles (Bulle-crochet, Carte embed, Crochet d'envoi, Monogramme, Bulle de nœuds, Verre liquide)." },
+        { "kind": "feature", "text": "Sur Android, l'app redémarre 3 secondes après le choix ; quitter la page ou les paramètres n'annule plus le changement (seul « Annuler » l'arrête), et le redémarrage n'arrête plus le bot. Sous Linux, la fenêtre et l'entrée du menu changent tout de suite." }
+      ]
+    },
+    {
       "version": "beta-0.4",
       "date": "2026-12-03",
       "title": "FluxerHooks Dev aussi sur Linux",

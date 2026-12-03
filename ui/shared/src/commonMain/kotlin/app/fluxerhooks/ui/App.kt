@@ -128,6 +128,11 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
     val model = remember { EditorModel(core, scope) }
     val settings = remember { SettingsModel(core) }
     val updates = remember { app.fluxerhooks.ui.updates.UpdateModel(core, host, scope) { model.notice = app.fluxerhooks.ui.editor.Notice(true, it) } }
+    // Icône de l'app : modèle du processus, pour qu'un changement en cours survive à l'écran.
+    val icons = remember(host) {
+        if (host.currentAppIcon() != null) app.fluxerhooks.ui.settings.AppIconModel.shared(host)
+        else app.fluxerhooks.ui.settings.AppIconModel(host, scope)
+    }
     // Valeurs des CompositionLocal gardées : une nouvelle lambda à chaque passage redessinerait toute l'app.
     val toast = remember(model) { { text: String -> model.notice = app.fluxerhooks.ui.editor.Notice(true, text) } }
     // Vérification des mises à jour tant que l'app est à l'écran (DiscoAppHooks : onForeground).
@@ -168,6 +173,7 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
             LocalToast provides toast,
             app.fluxerhooks.ui.updates.LocalUpdates provides updates,
             app.fluxerhooks.ui.theme.LocalSnow provides winter,
+            app.fluxerhooks.ui.settings.LocalAppIcons provides icons,
         ) {
             Box(Modifier.fillMaxSize().background(dc.solid(dc.bgPrimary))) {
                 if (wallpaperUri != null && wallpaper != null) Wallpaper(wallpaperUri, wallpaper, dc)
@@ -260,6 +266,13 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
     if (settingsOpen) {
         Box(Modifier.fillMaxSize()) {
             app.fluxerhooks.ui.settings.SettingsScreen(core, jump = settingsJump) { settingsOpen = false; settingsJump = null }
+        }
+    }
+    // Compte à rebours du changement d'icône, au-dessus de tout : il continue quand on quitte la
+    // page des icônes ou les paramètres (seul « Annuler » l'arrête).
+    app.fluxerhooks.ui.settings.LocalAppIcons.current?.let { icons ->
+        CompositionLocalProvider(LocalBottomInset provides if (settingsOpen) 0.dp else bottomInset) {
+            Box(Modifier.fillMaxSize()) { app.fluxerhooks.ui.settings.AppIconCountdown(icons, Modifier.align(Alignment.BottomCenter)) }
         }
     }
     // Popup « Mise à jour disponible », au-dessus de tout (écran des paramètres compris).

@@ -21,17 +21,19 @@ fun main() = application {
     val dirName = if (dev) "fluxerhooks-dev" else "fluxerhooks"
     val home = System.getProperty("user.home")
     val cache = (System.getenv("XDG_CACHE_HOME") ?: "$home/.cache") + "/$dirName"
+    val data = (System.getenv("XDG_DATA_HOME") ?: "$home/.local/share") + "/$dirName"
     val core = remember {
-        val data = System.getenv("XDG_DATA_HOME") ?: "$home/.local/share"
         val name = runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("Linux")
-        RustCore("$data/$dirName", cache, "linux", name, secrets = null).also { it.startBackground() }
+        RustCore(data, cache, "linux", name, secrets = null).also { it.startBackground() }
     }
     // Mise à jour installée : la base est fermée avant que la nouvelle version ne se lance.
-    val host = remember { DesktopHost(cache, dev) { runCatching { core.close() } } }
+    val host = remember { DesktopHost(cache, data, dev) { runCatching { core.close() } } }
+    // Icône de la fenêtre et de la barre des tâches : celle choisie dans Paramètres › Icône de l'app.
+    val icon = remember(host.iconKey) { host.appIconImage(host.iconKey)?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it) } }
     val windowState = rememberWindowState()
     // Mises à jour recherchées tant que la fenêtre n'est pas réduite (DiscoAppHooks : onStart / onStop).
     LaunchedEffect(windowState) { snapshotFlow { windowState.isMinimized }.collect { AppLifecycle.foreground = !it } }
-    Window(onCloseRequest = { core.close(); exitApplication() }, state = windowState, title = if (dev) "FluxerHooks Dev" else "FluxerHooks") {
+    Window(onCloseRequest = { core.close(); exitApplication() }, state = windowState, title = if (dev) "FluxerHooks Dev" else "FluxerHooks", icon = icon) {
         FluxerHooksApp(core, host)
     }
 }

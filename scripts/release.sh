@@ -96,7 +96,7 @@ make_appimage() { # $1 : identifiant (fluxerhooks / fluxerhooks-dev), $2 : nom a
   rm -rf "$appdir"
   mkdir -p "$appdir"
   cp -a "$ROOT/ui/desktopApp/build/compose/binaries/main/app/fluxerhooks" "$appdir/fluxerhooks"
-  cp "$ROOT/ui/desktopApp/icons/fluxerhooks.png" "$appdir/$1.png"
+  cp "$ROOT/ui/desktopApp/icons/$1.png" "$appdir/$1.png"  # fluxerhooks.png / fluxerhooks-dev.png
   printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$2" "Comment=Éditeur de messages webhook pour Fluxer" \
     "Exec=fluxerhooks" "Icon=$1" "Categories=Network;" "Keywords=fluxer;webhook;discohook;" > "$appdir/$1.desktop"
   {

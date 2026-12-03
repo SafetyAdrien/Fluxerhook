@@ -77,6 +77,8 @@ fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () ->
     }
     val style = (s.json["messageStyle"] as? JsonObject) ?: EmptyObj
     val updates = app.fluxerhooks.ui.updates.LocalUpdates.current
+    val icons = LocalAppIcons.current?.takeIf { it.current != null }
+    var iconsOpen by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var highlight by remember { mutableStateOf<String?>(null) }
     // « À propos » demandé d'ailleurs (popup de mise à jour), comme DiscoAppHooks.
@@ -89,6 +91,7 @@ fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () ->
         kotlinx.coroutines.delay(1600)
         highlight = null
     }
+    Box(Modifier.fillMaxSize()) {
     SubScreen("Paramètres", onBack) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
@@ -111,6 +114,11 @@ fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () ->
                     // ── second en-tête : thèmes saisonniers, prioritaires pendant leur période
                     MenuDivider()
                     SeasonalThemes()
+                    // Icône de l'app (DiscoAppHooks : Apparence › Icône d'App, sous les thèmes)
+                    if (icons != null) {
+                        MenuDivider()
+                        AppIconRow(icons) { iconsOpen = true }
+                    }
                 }
             }
             item(key = "wallpaper") { WallpaperGroup(core) }
@@ -173,6 +181,9 @@ fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () ->
             }
             item(key = "footer") { app.fluxerhooks.ui.updates.AppFooter(full = true) }
         }
+    }
+    // Page des icônes par-dessus les paramètres (la liste garde sa position au retour).
+    if (iconsOpen && icons != null) AppIconScreen(icons) { iconsOpen = false }
     }
 }
 

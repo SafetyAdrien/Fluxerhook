@@ -18,3 +18,4 @@ local.properties
 
 # Bibliothèques natives générées (cargo-ndk)
 ui/androidApp/src/main/jniLibs/
+__pycache__/

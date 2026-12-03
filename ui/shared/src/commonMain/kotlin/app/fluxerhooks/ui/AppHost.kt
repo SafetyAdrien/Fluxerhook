@@ -24,6 +24,18 @@ interface AppHost {
      */
     val canInstall: Boolean get() = true
     fun openUrl(url: String)
+
+    /* Icône de l'app (Paramètres › Icône de l'app), clés de [app.fluxerhooks.ui.settings.APP_ICONS]. */
+
+    /** Icône en place, ou null quand la plateforme ne sait pas en changer (aperçus, tests). */
+    fun currentAppIcon(): String? = null
+    /** Met l'icône en place (lanceur Android ; fenêtre et menu sous Linux). */
+    fun setAppIcon(key: String) {}
+    /** Android : l'app redémarre pour passer par sa nouvelle entrée du lanceur. */
+    val appIconNeedsRestart: Boolean get() = false
+    fun restartApp() {}
+    /** Image d'une icône telle que la plateforme l'affiche (masque du lanceur sur Android). */
+    fun appIconImage(key: String): androidx.compose.ui.graphics.ImageBitmap? = null
 }
 
 /** Aperçus et tests : rien à installer. */

@@ -200,6 +200,25 @@ Android et Linux :
    est installé, `SHA256SUMS.txt`, notes de version tirées du journal ; release créée en brouillon,
    fichiers envoyés, puis publiée d'un coup (préversion pour alpha / beta / rc).
 
+## Icône de l'app
+
+Icône par défaut : la forme « cookie » de Material 3 Expressive (violette ; orange pour FluxerHooks Dev).
+Les dessins et leurs variantes viennent de `design/icones/` : `generate.py` (propositions, page
+`index.html` avec contrastes WCAG) et `export.py`, qui produit les ressources :
+
+- **Android** : une icône adaptative par choix (`mipmap-anydpi-v26/ic_app_<clé>.xml`, calques WebP
+  arrière-plan / premier plan / monochrome des icônes à thème, icône classique pour Android 7) et une
+  `activity-alias` par icône dans le manifeste ; « Défaut » orange dans `src/debug` et `src/staging`.
+- **Linux** : `ui/desktopApp/src/main/resources/appicons/<clé>.png` (fenêtre, barre des tâches, menu) et
+  `ui/desktopApp/icons/fluxerhooks(-dev).png` (paquets, AppImage).
+
+Paramètres › Thème et couleur › **Icône de l'app** (`settings/AppIcons.kt`, repris de DiscoAppHooks) :
+11 icônes par familles. Android : seule l'entrée choisie du lanceur est active ; l'app redémarre 3 s après
+le choix (nouvelle tâche, même processus : le bot continue). Le compte à rebours vit dans un modèle du
+processus et s'affiche au-dessus de toute l'app : **quitter la page ou les paramètres n'annule pas le
+changement** (seul « Annuler » l'arrête). Linux : changement immédiat, choix gardé dans le dossier de
+données, `Icon=` des entrées du menu qui lancent cet AppImage mis à jour.
+
 ## Thème d'hiver
 
 Du **1er décembre au 15 janvier** (`core/src/season.rs`, date locale, revue toutes les 10 minutes), le thème
