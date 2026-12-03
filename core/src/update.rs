@@ -486,7 +486,9 @@ mod tests {
         let current = up.check(REPO, &app_version(), AssetKind::Apk).await.unwrap();
         assert!(current.as_ref().is_none_or(|u| is_newer(&u.version, &app_version())), "{current:?}");
         let old = up.check(REPO, "beta-0.0.1", AssetKind::Apk).await.unwrap();
+        let dev = up.check(REPO, "beta-0.0.1", AssetKind::ApkDev).await.unwrap();
         println!("dernier tag : {tag:?} ; plus récent que beta-0.0.1 : {:?}", old.map(|u| (u.version, u.asset_name)));
+        println!("FluxerHooks Dev : {:?}", dev.map(|u| (u.version, u.asset_name, u.asset_size)));
     }
 
     #[test]
