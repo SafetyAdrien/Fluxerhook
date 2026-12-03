@@ -178,9 +178,14 @@ Android et Linux :
   AppImage (`$APPIMAGE`) → fichier remplacé sur place (renommage atomique, même chemin) puis relance ;
   `.deb` (lanceur dans `/opt`) → `pkexec apt-get install` puis relance, ou l'installateur du bureau ;
   lancée depuis les sources → page de la version.
-- **Deux canaux Android** dans chaque release : `FluxerHooks-<version>.apk` pour FluxerHooks
-  (`app.fluxerhook`) et `FluxerHooks-Dev-<version>.apk` pour FluxerHooks Dev (`app.fluxerhooks.dev`,
-  future Canary). Chaque app ne prend que le sien (`UpdateAsset.APK` / `APK_DEV`).
+- **Deux canaux** dans chaque release : FluxerHooks (`FluxerHooks-<version>.apk`,
+  `FluxerHooks-<version>-x86_64.AppImage`) et FluxerHooks Dev, future Canary (`FluxerHooks-Dev-<version>.apk`,
+  `FluxerHooks-Dev-<version>-x86_64.AppImage`). Chaque app ne prend que le sien (`UpdateAsset.APK` /
+  `APK_DEV`, `APP_IMAGE` / `APP_IMAGE_DEV`) ; les fichiers Dev sont envoyés en dernier.
+- **FluxerHooks Dev sur Linux** : même app, lancée avec `FLUXERHOOKS_CHANNEL=dev` par le lanceur de son
+  AppImage : données dans `~/.local/share/fluxerhooks-dev`, cache dans `~/.cache/fluxerhooks-dev`, fenêtre
+  « FluxerHooks Dev ». Installée dans `~/.local/bin/FluxerHooks-Dev-x86_64.AppImage` (nom fixe : la mise à
+  jour remplace le fichier sur place), entrée de menu `~/.local/share/applications/fluxerhooks-dev.desktop`.
 - **Nouveautés** : après une mise à jour, les notes des versions installées s'affichent une fois, comme une
   release GitHub (Quoi de neuf, Changements détaillés, Contributeurs) ; journal complet dans À propos,
   lien « Nouveautés » dans le pied de page de l'éditeur et des paramètres.

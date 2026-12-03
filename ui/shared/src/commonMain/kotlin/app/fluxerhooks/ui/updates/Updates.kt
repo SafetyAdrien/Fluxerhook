@@ -251,9 +251,9 @@ private fun UpdateCard(updates: UpdateModel) {
                             )
                         }
                         updates.downloaded != null -> DButton(
-                            if (asset == UpdateAsset.APP_IMAGE) "Redémarrer pour mettre à jour" else "Installer",
+                            if (asset == UpdateAsset.APP_IMAGE || asset == UpdateAsset.APP_IMAGE_DEV) "Redémarrer pour mettre à jour" else "Installer",
                             { updates.installUpdate() },
-                            icon = if (asset == UpdateAsset.APP_IMAGE) Ic.Relaunch else Ic.Install,
+                            icon = if (asset == UpdateAsset.APP_IMAGE || asset == UpdateAsset.APP_IMAGE_DEV) Ic.Relaunch else Ic.Install,
                             loading = updates.installing, modifier = Modifier.fillMaxWidth(),
                         )
                         info.assetUrl != null -> DButton("Télécharger et installer", { updates.downloadUpdate() }, icon = Ic.Download, modifier = Modifier.fillMaxWidth())

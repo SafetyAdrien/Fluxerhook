@@ -313,6 +313,7 @@ open class RustCore(
                 app.fluxerhooks.ui.UpdateAsset.APK -> uniffi.fluxerhooks.UpdateAsset.APK
                 app.fluxerhooks.ui.UpdateAsset.APK_DEV -> uniffi.fluxerhooks.UpdateAsset.APK_DEV
                 app.fluxerhooks.ui.UpdateAsset.APP_IMAGE -> uniffi.fluxerhooks.UpdateAsset.APP_IMAGE
+                app.fluxerhooks.ui.UpdateAsset.APP_IMAGE_DEV -> uniffi.fluxerhooks.UpdateAsset.APP_IMAGE_DEV
                 app.fluxerhooks.ui.UpdateAsset.DEB -> uniffi.fluxerhooks.UpdateAsset.DEB
                 app.fluxerhooks.ui.UpdateAsset.NONE -> uniffi.fluxerhooks.UpdateAsset.NONE
             },

@@ -5,6 +5,7 @@
 #   FluxerHooks-<version>.apk                Android, app FluxerHooks (app.fluxerhook, clé de la version Rust)
 #   FluxerHooks-Dev-<version>.apk            Android, app FluxerHooks Dev (app.fluxerhooks.dev, clé Dev)
 #   FluxerHooks-<version>-x86_64.AppImage    Linux, se remplace et se relance tout seul
+#   FluxerHooks-Dev-<version>-x86_64.AppImage  Linux, FluxerHooks Dev (même app, canal Dev, données à part)
 #   fluxerhooks_<version deb>_amd64.deb      Linux, installé par apt (si dpkg-deb est présent)
 #   SHA256SUMS.txt                           empreintes, vérifiées par l'app avant d'installer
 #
@@ -76,29 +77,10 @@ if [ -n "$AAPT2" ]; then
   done
 fi
 
-# 2. Linux : image de l'app (jpackage), puis un vrai AppImage autour d'elle
+# 2. Linux : image de l'app (jpackage), puis deux AppImage autour d'elle : FluxerHooks et
+#    FluxerHooks Dev (même app ; son lanceur pose FLUXERHOOKS_CHANNEL=dev : données, fenêtre et
+#    mises à jour à part)
 (cd "$ROOT" && ./gradlew :ui:desktopApp:packageAppImage --console=plain -q)
-APPDIR="$ROOT/build/release/AppDir"
-rm -rf "$APPDIR"
-mkdir -p "$APPDIR"
-cp -a "$ROOT/ui/desktopApp/build/compose/binaries/main/app/fluxerhooks" "$APPDIR/fluxerhooks"
-cp "$ROOT/ui/desktopApp/icons/fluxerhooks.png" "$APPDIR/fluxerhooks.png"
-cat > "$APPDIR/fluxerhooks.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=FluxerHooks
-Comment=Éditeur de messages webhook pour Fluxer
-Exec=fluxerhooks
-Icon=fluxerhooks
-Categories=Network;
-Keywords=fluxer;webhook;discohook;
-EOF
-cat > "$APPDIR/AppRun" <<'EOF'
-#!/bin/sh
-HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/fluxerhooks/bin/fluxerhooks" "$@"
-EOF
-chmod +x "$APPDIR/AppRun"
 APPIMAGETOOL="$(command -v appimagetool || true)"
 if [ -z "$APPIMAGETOOL" ]; then
   APPIMAGETOOL="${XDG_CACHE_HOME:-$HOME/.cache}/fluxerhooks-release/appimagetool-x86_64.AppImage"
@@ -109,7 +91,25 @@ if [ -z "$APPIMAGETOOL" ]; then
     chmod +x "$APPIMAGETOOL"
   fi
 fi
-ARCH=x86_64 "$APPIMAGETOOL" --no-appstream "$APPDIR" "$DIST/FluxerHooks-$VERSION-x86_64.AppImage" >/dev/null
+make_appimage() { # $1 : identifiant (fluxerhooks / fluxerhooks-dev), $2 : nom affiché, $3 : canal, $4 : fichier
+  local appdir="$ROOT/build/release/AppDir-$1"
+  rm -rf "$appdir"
+  mkdir -p "$appdir"
+  cp -a "$ROOT/ui/desktopApp/build/compose/binaries/main/app/fluxerhooks" "$appdir/fluxerhooks"
+  cp "$ROOT/ui/desktopApp/icons/fluxerhooks.png" "$appdir/$1.png"
+  printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$2" "Comment=Éditeur de messages webhook pour Fluxer" \
+    "Exec=fluxerhooks" "Icon=$1" "Categories=Network;" "Keywords=fluxer;webhook;discohook;" > "$appdir/$1.desktop"
+  {
+    echo '#!/bin/sh'
+    echo 'HERE="$(dirname "$(readlink -f "$0")")"'
+    [ -n "$3" ] && echo "export FLUXERHOOKS_CHANNEL=$3"
+    echo 'exec "$HERE/fluxerhooks/bin/fluxerhooks" "$@"'
+  } > "$appdir/AppRun"
+  chmod +x "$appdir/AppRun"
+  ARCH=x86_64 "$APPIMAGETOOL" --no-appstream "$appdir" "$DIST/$4" >/dev/null
+}
+make_appimage fluxerhooks "FluxerHooks" "" "FluxerHooks-$VERSION-x86_64.AppImage"
+make_appimage fluxerhooks-dev "FluxerHooks Dev" dev "FluxerHooks-Dev-$VERSION-x86_64.AppImage"
 
 # 3. Linux : paquet .deb (jpackage a besoin de dpkg-deb et fakeroot)
 if command -v dpkg-deb >/dev/null && command -v fakeroot >/dev/null; then
@@ -149,7 +149,7 @@ lines += ["### Contributeurs"]
 lines += [f'- <a href="https://github.com/{a}"><img src="https://github.com/{a}.png?size=40" width="20" height="20"></a> {a}' for a in authors]
 lines += ["", "### Installation",
           "- **Android** : `FluxerHooks-<version>.apk` pour FluxerHooks, `FluxerHooks-Dev-<version>.apk` pour FluxerHooks Dev (ou directement depuis l'app : Paramètres › À propos).",
-          "- **Linux** : `FluxerHooks-*-x86_64.AppImage` (`chmod +x`, nécessite FUSE 2) ou le paquet `.deb` ; l'app se met ensuite à jour toute seule."]
+          "- **Linux** : `FluxerHooks-<version>-x86_64.AppImage`, ou `FluxerHooks-Dev-<version>-x86_64.AppImage` pour FluxerHooks Dev (`chmod +x`, nécessite FUSE), ou le paquet `.deb` ; l'app se met ensuite à jour toute seule."]
 open(sys.argv[2], "w").write("\n".join(lines) + "\n")
 EOF2
 
@@ -165,11 +165,13 @@ git -C "$ROOT" push origin "$VERSION"
 PRETTY=$(python3 -c "import re,sys;v=sys.argv[1];m=re.match(r'(?i)^(alpha|beta|rc)[-_.]?(.*)$',v);print(f'{m.group(1).capitalize()} {m.group(2)}' if m else v)" "$VERSION")
 FLAG=--latest
 echo "$VERSION" | grep -qiE 'alpha|beta|rc|pre' && FLAG=--prerelease
-FILES=("$DIST/FluxerHooks-$VERSION.apk" "$DIST"/*.AppImage "$DIST"/SHA256SUMS.txt)
+FILES=("$DIST/FluxerHooks-$VERSION.apk" "$DIST/FluxerHooks-$VERSION-x86_64.AppImage" "$DIST"/SHA256SUMS.txt)
 compgen -G "$DIST/*.deb" >/dev/null && FILES+=("$DIST"/*.deb)
 gh release create "$VERSION" "${FILES[@]}" --repo "$REPO" --verify-tag --draft \
   --title "FluxerHooks $PRETTY${TITLE:+ — $TITLE}" --notes-file "$NOTES" $FLAG
-# APK Dev envoyé en dernier : FluxerHooks beta-0.1 et beta-0.2 prennent le premier .apk de la liste.
+# Fichiers Dev envoyés en dernier : jusqu'à beta-0.2 (APK) et beta-0.3 (AppImage), FluxerHooks prend
+# le premier fichier de son type dans la liste.
 gh release upload "$VERSION" "$DIST/FluxerHooks-Dev-$VERSION.apk" --repo "$REPO"
+gh release upload "$VERSION" "$DIST/FluxerHooks-Dev-$VERSION-x86_64.AppImage" --repo "$REPO"
 gh release edit "$VERSION" --repo "$REPO" --draft=false
 echo "Publié : les apps ouvertes proposeront la mise à jour dans les 30 secondes."

@@ -12,13 +12,14 @@ import java.io.File
  * - paquet .deb (lanceur jpackage dans /opt) : installé par apt après authentification
  *   (pkexec), puis l'app se relance ; sans pkexec, le paquet s'ouvre dans l'installateur du bureau ;
  * - lancée depuis les sources (`gradlew run`) : page de la version seulement.
+ * FluxerHooks Dev ([dev]) prend l'AppImage Dev de chaque release, FluxerHooks l'AppImage normal.
  */
-class DesktopHost(cacheDir: String, private val beforeRelaunch: () -> Unit) : AppHost {
+class DesktopHost(cacheDir: String, private val dev: Boolean, private val beforeRelaunch: () -> Unit) : AppHost {
     private val appImage: String? = System.getenv("APPIMAGE")?.takeIf { File(it).isFile }
     private val launcher: String? = System.getProperty("jpackage.app-path")?.takeIf { File(it).isFile }
 
     override val updateAsset: UpdateAsset = when {
-        appImage != null -> UpdateAsset.APP_IMAGE
+        appImage != null -> if (dev) UpdateAsset.APP_IMAGE_DEV else UpdateAsset.APP_IMAGE
         launcher != null && launcher.startsWith("/opt/") && which("dpkg") != null -> UpdateAsset.DEB
         else -> UpdateAsset.NONE
     }
@@ -29,7 +30,7 @@ class DesktopHost(cacheDir: String, private val beforeRelaunch: () -> Unit) : Ap
         val file = File(path)
         if (!file.isFile) return "Le fichier téléchargé a disparu : télécharge-le à nouveau."
         return when (updateAsset) {
-            UpdateAsset.APP_IMAGE -> {
+            UpdateAsset.APP_IMAGE, UpdateAsset.APP_IMAGE_DEV -> {
                 val target = appImage ?: return "Emplacement de l'AppImage introuvable."
                 if (!File(target).parentFile.canWrite()) {
                     return "Le dossier de l'AppImage est en lecture seule : remplace-le à la main par le fichier téléchargé."

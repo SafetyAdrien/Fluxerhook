@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "beta-0.4",
+      "date": "2026-12-03",
+      "title": "FluxerHooks Dev aussi sur Linux",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "feature", "text": "FluxerHooks Dev pour Linux : un AppImage à part (FluxerHooks-Dev-….AppImage), avec ses propres données et sa fenêtre « FluxerHooks Dev », qui se met à jour tout seul comme l'app Dev Android." }
+      ]
+    },
+    {
       "version": "beta-0.3",
       "date": "2026-12-03",
       "title": "FluxerHooks Dev se met à jour toute seule",

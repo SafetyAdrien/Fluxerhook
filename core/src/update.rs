@@ -61,8 +61,10 @@ pub enum AssetKind {
     /// Android, app FluxerHooks Dev (`app.fluxerhooks.dev`, future Canary) : `FluxerHooks-Dev-<version>.apk`
     /// (ou `-Canary-`), signé avec la clé de l'app Dev.
     ApkDev,
-    /// Linux, app lancée depuis un AppImage (remplacé puis relancé).
+    /// Linux, app lancée depuis un AppImage (remplacé puis relancé) : `FluxerHooks-<version>-x86_64.AppImage`.
     AppImage,
+    /// Linux, FluxerHooks Dev (future Canary) : `FluxerHooks-Dev-<version>-x86_64.AppImage`.
+    AppImageDev,
     /// Linux, app installée par le paquet .deb.
     Deb,
     /// Pas d'installation possible (app lancée depuis les sources) : page de la version seulement.
@@ -80,7 +82,8 @@ impl AssetKind {
         match self {
             AssetKind::Apk => n.ends_with(".apk") && !is_dev_asset(&n),
             AssetKind::ApkDev => n.ends_with(".apk") && is_dev_asset(&n),
-            AssetKind::AppImage => n.ends_with(".appimage"),
+            AssetKind::AppImage => n.ends_with(".appimage") && !is_dev_asset(&n),
+            AssetKind::AppImageDev => n.ends_with(".appimage") && is_dev_asset(&n),
             AssetKind::Deb => n.ends_with(".deb"),
             AssetKind::None => false,
         }
@@ -558,6 +561,17 @@ mod tests {
         assert_eq!(parse_feed(&gh, AssetKind::AppImage).unwrap().asset_name.as_deref(), Some("FluxerHooks-0.3.0-x86_64.AppImage"));
         assert_eq!(parse_feed(&gh, AssetKind::Deb).unwrap().asset_size, 44);
         assert!(parse_feed(&gh, AssetKind::ApkDev).unwrap().asset_url.is_none(), "pas d'APK Dev dans cette release");
+        // release avec les fichiers Dev : chaque canal prend le sien, quel que soit l'ordre
+        let both = json!({"tag_name":"beta-0.4","assets":[
+            {"name":"FluxerHooks-Dev-beta-0.4.apk","browser_download_url":"https://gh/dev.apk","size":1},
+            {"name":"FluxerHooks-Dev-beta-0.4-x86_64.AppImage","browser_download_url":"https://gh/dev.AppImage","size":2},
+            {"name":"FluxerHooks-beta-0.4.apk","browser_download_url":"https://gh/a.apk","size":3},
+            {"name":"FluxerHooks-beta-0.4-x86_64.AppImage","browser_download_url":"https://gh/a.AppImage","size":4}]});
+        let url = |k| parse_feed(&both, k).unwrap().asset_url.unwrap();
+        assert_eq!(url(AssetKind::Apk), "https://gh/a.apk");
+        assert_eq!(url(AssetKind::ApkDev), "https://gh/dev.apk");
+        assert_eq!(url(AssetKind::AppImage), "https://gh/a.AppImage");
+        assert_eq!(url(AssetKind::AppImageDev), "https://gh/dev.AppImage");
         assert!(parse_feed(&gh, AssetKind::None).unwrap().asset_url.is_none());
 
         let m = parse_feed(&json!({"version":"0.3.1","apk_url":"https://h/x.apk","size":7}), AssetKind::Apk).unwrap();

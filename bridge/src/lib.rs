@@ -382,6 +382,8 @@ pub enum UpdateAsset {
     /// App FluxerHooks Dev : `FluxerHooks-Dev-<version>.apk`.
     ApkDev,
     AppImage,
+    /// FluxerHooks Dev pour Linux : `FluxerHooks-Dev-<version>-x86_64.AppImage`.
+    AppImageDev,
     Deb,
     /// Pas d'installation possible : page de la version seulement.
     None,
@@ -417,6 +419,7 @@ fn asset_kind(a: UpdateAsset) -> fluxerhooks_core::update::AssetKind {
         UpdateAsset::Apk => AssetKind::Apk,
         UpdateAsset::ApkDev => AssetKind::ApkDev,
         UpdateAsset::AppImage => AssetKind::AppImage,
+        UpdateAsset::AppImageDev => AssetKind::AppImageDev,
         UpdateAsset::Deb => AssetKind::Deb,
         UpdateAsset::None => AssetKind::None,
     }
