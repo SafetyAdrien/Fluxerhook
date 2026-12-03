@@ -8,6 +8,8 @@
       "changes": [
         { "kind": "feature", "text": "Linux : l'éditeur et l'aperçu se redimensionnent avec la poignée qui les sépare, sans descendre sous une largeur minimale ; double-clic pour revenir à la largeur d'origine. La largeur est gardée sur l'appareil." },
         { "kind": "feature", "text": "Linux : le panneau Document (et les filtres de la Bibliothèque, les serveurs du bot) s'épingle ou se masque d'un seul bouton ; masqué, il garde une fine bande avec ce bouton et s'ouvre au survol de la souris." },
+        { "kind": "feature", "text": "Linux : glisser-déposer libre, comme dans DiscoAppHooks mais sans être bloqué à la verticale : les messages se déplacent dans le plan du document, et les embeds, rangées de boutons et Components V2 dans l'éditeur ; l'élément suit la souris dans tous les sens et un simple cliquer-glisser suffit." },
+        { "kind": "change", "text": "Linux : en mode Téléphone, l'aperçu prend la largeur d'un smartphone ; la poignée entre l'éditeur et l'aperçu n'a plus de barre visible ; contour rouge des erreurs plus fin ; plus de bouton « + » dans la barre de gauche (il doublait « Ajouter un message »)." },
         { "kind": "feature", "text": "Linux : comme sur téléphone, chaque erreur mène à son champ (message ouvert, boîtes dépliées, curseur placé) ; une erreur sur un message entier ou ses composants y fait défiler et l'entoure de rouge. Bouton « erreurs à corriger » dans l'en-tête du message, et le compteur de la barre d'état mène à la première." }
       ]
     },

@@ -114,7 +114,9 @@ internal fun EditorScreen(core: CoreApi, model: EditorModel, profile: ProfileMod
             val previewMax = maxWidth - outlineWidth - 8.dp - MinEditorWidth - SplitterWidth
             val inline = previewMax >= MinPreviewWidth
             SideEffect { ds.previewInline = inline }
-            val previewWidth = ds.previewWidth.coerceIn(MinPreviewWidth, previewMax.coerceAtLeast(MinPreviewWidth))
+            // mode Téléphone : le panneau prend la largeur d'un smartphone ; mode Bureau : celle choisie
+            val previewWidth = if (ds.previewPhone) PhonePreviewWidth.coerceAtMost(previewMax.coerceAtLeast(MinPreviewWidth))
+            else ds.previewWidth.coerceIn(MinPreviewWidth, previewMax.coerceAtLeast(MinPreviewWidth))
             PinnableSide(
                 ds, "outline", if (compact) 68.dp else 290.dp, keepOpen = ds.outlineMenuOpen,
                 panel = { m, overlay -> Outline(model, ds, compact && !overlay, goTo, m) },
@@ -122,18 +124,19 @@ internal fun EditorScreen(core: CoreApi, model: EditorModel, profile: ProfileMod
                 CenterPanel(core, model, profile, ds, goTo, Modifier.weight(1f).fillMaxHeight())
                 if (inline && !ds.previewHidden) {
                     Splitter(
+                        enabled = !ds.previewPhone,
                         onDrag = { d -> ds.previewWidth = (ds.previewWidth.coerceIn(MinPreviewWidth, previewMax) - d).coerceIn(MinPreviewWidth, previewMax) },
                         onEnd = { ds.persist() },
                         onReset = { ds.previewWidth = DefaultPreviewWidth; ds.persist() },
                     )
-                    PreviewPanel(model, profile, Modifier.width(previewWidth).fillMaxHeight())
+                    PreviewPanel(model, profile, ds, Modifier.width(previewWidth).fillMaxHeight())
                 }
             }
             // fenêtre étroite : l'aperçu passe par-dessus, à la demande
             if (!inline && ds.previewPeek) {
                 PreviewPanel(
-                    model, profile,
-                    Modifier.align(Alignment.TopEnd).width(460.dp).fillMaxHeight().shadow(24.dp, Shapes.lg),
+                    model, profile, ds,
+                    Modifier.align(Alignment.TopEnd).width(if (ds.previewPhone) PhonePreviewWidth else 460.dp).fillMaxHeight().shadow(24.dp, Shapes.lg),
                 )
             }
         }
@@ -146,40 +149,29 @@ private val MinEditorWidth = 460.dp
 private val MinPreviewWidth = 360.dp
 private val SplitterWidth = 12.dp
 internal val PeekStripWidth = 38.dp
+/** Largeur d'un smartphone (aperçu en mode Téléphone). */
+private val PhonePreviewWidth = 400.dp
 
 /** Poignée entre l'éditeur et l'aperçu : glisser pour redimensionner, double-clic pour revenir à la largeur d'origine. */
 @Composable
-private fun Splitter(onDrag: (androidx.compose.ui.unit.Dp) -> Unit, onEnd: () -> Unit, onReset: () -> Unit) {
-    val dc = Dc.c
+private fun Splitter(enabled: Boolean, onDrag: (androidx.compose.ui.unit.Dp) -> Unit, onEnd: () -> Unit, onReset: () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val hover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val hovered by hover.collectIsHoveredAsState()
-    var dragging by remember { mutableStateOf(false) }
+    if (!enabled) {
+        // mode Téléphone : largeur fixe, rien à glisser
+        Spacer(Modifier.width(SplitterWidth))
+        return
+    }
     Tip("Glisser pour redimensionner · double-clic : largeur d'origine") {
         Box(
             Modifier.width(SplitterWidth).fillMaxHeight()
-                .hoverable(hover)
                 .cursor(app.fluxerhooks.ui.ResizeHorizontalCursor)
                 .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragging = true },
-                        onDragEnd = { dragging = false; onEnd() },
-                        onDragCancel = { dragging = false; onEnd() },
-                    ) { change, dx -> change.consume(); onDrag(with(density) { dx.toDp() }) }
+                    detectHorizontalDragGestures(onDragEnd = { onEnd() }, onDragCancel = { onEnd() }) { change, dx ->
+                        change.consume(); onDrag(with(density) { dx.toDp() })
+                    }
                 }
                 .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onReset() }) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier.size(4.dp, 48.dp).clip(CircleShape).background(
-                    when {
-                        dragging -> dc.brand
-                        hovered -> dc.interactive.copy(alpha = 0.7f)
-                        else -> dc.border
-                    },
-                ),
-            )
-        }
+        )
     }
 }
 
@@ -287,11 +279,14 @@ private fun Outline(model: EditorModel, ds: DesktopState, compact: Boolean, goTo
             Spacer(Modifier.height(10.dp))
             // messages
             SectionLabel("Messages", s.messages.size, compact)
-            s.messages.forEachIndexed { i, m ->
-                key(m.id) {
-                    val isSel = selected != DeskSelection.Destinations && i == currentIndex
-                    MessageRow(model, ds, i, m, compact, isSel)
-                    if (isSel && !compact) MessageChildren(model, ds, i, m, goTo)
+            // glisser un message (dans tous les sens) pour le déplacer, comme les boîtes du téléphone
+            app.fluxerhooks.ui.ReorderBoxes(s.messages, { it.id }, onMove = { a, b -> model.move("/messages", a, b) }, spacing = 0.dp) { i, m, handle, dragging ->
+                val isSel = selected != DeskSelection.Destinations && i == currentIndex
+                Column(
+                    if (dragging) Modifier.shadow(12.dp, Shapes.md).clip(Shapes.md).background(dc.solid(dc.bgFloating)) else Modifier,
+                ) {
+                    MessageRow(model, ds, i, m, compact, isSel, handle)
+                    if (isSel && !compact && !dragging) MessageChildren(model, ds, i, m, goTo)
                 }
             }
             OutlineRow(Ic.Add, tr("Ajouter un message"), compact, muted = true, enabled = s.messages.size < 10) { ds.dialog = EditorDialog.AddMessage }
@@ -373,7 +368,7 @@ private fun OutlineRow(
 
 /** Un message du plan : clic pour l'ouvrir, clic droit pour ses actions. */
 @Composable
-private fun MessageRow(model: EditorModel, ds: DesktopState, i: Int, m: DraftMessage, compact: Boolean, selected: Boolean) {
+private fun MessageRow(model: EditorModel, ds: DesktopState, i: Int, m: DraftMessage, compact: Boolean, selected: Boolean, handle: Modifier = Modifier) {
     val dc = Dc.c
     var menu by remember { mutableStateOf(false) }
     var confirmV2 by remember { mutableStateOf(false) }
@@ -382,7 +377,7 @@ private fun MessageRow(model: EditorModel, ds: DesktopState, i: Int, m: DraftMes
     val issue = model.issues.entries.filter { it.key == "/messages/$i" || it.key.startsWith("/messages/$i/") }.flatMap { it.value }
     val err = issue.any { it.severity == Severity.ERROR }
     Box(
-        Modifier.pointerInput(m.id) {
+        handle.pointerInput(m.id) {
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent()
@@ -614,10 +609,10 @@ private fun IssuesButton(model: EditorModel, goTo: (String) -> Unit, short: Bool
 /* ── aperçu en direct ─────────────────────────────────────────────────── */
 
 @Composable
-private fun PreviewPanel(model: EditorModel, profile: ProfileModel, modifier: Modifier) {
+private fun PreviewPanel(model: EditorModel, profile: ProfileModel, ds: DesktopState, modifier: Modifier) {
     val dc = Dc.c
     val settings = LocalSettings.current
-    var phone by remember { mutableStateOf(false) }
+    val phone = ds.previewPhone
     val display = if (settings?.str("previewDisplay", "cozy") == "compact") MessageDisplay.COMPACT else MessageDisplay.COZY
     val first = model.activeTargets().firstOrNull() ?: model.webhookTargets.firstOrNull()?.value
     val channel = first?.let { model.channelOf(it)?.name?.takeIf { n -> n.isNotBlank() } }
@@ -632,7 +627,7 @@ private fun PreviewPanel(model: EditorModel, profile: ProfileModel, modifier: Mo
                 Text(channel ?: tr("aperçu"), color = dc.header, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (channel != null) Text(tr("aperçu en direct"), color = dc.muted, fontSize = 13.sp, maxLines = 1)
             }
-            MiniSeg(listOf(Triple(false, "Bureau", Ic.Monitor), Triple(true, "Téléphone", Ic.Phone)), phone, { phone = it })
+            MiniSeg(listOf(Triple(false, "Bureau", Ic.Monitor), Triple(true, "Téléphone", Ic.Phone)), phone, { ds.previewPhone = it; ds.persist() })
             MiniSeg(listOf(Triple(MessageDisplay.COZY, "Confort", null), Triple(MessageDisplay.COMPACT, "Compact", null)), display, { d ->
                 settings?.patch("previewDisplay" to JsonPrimitive(if (d == MessageDisplay.COMPACT) "compact" else "cozy"))
             })
@@ -641,7 +636,7 @@ private fun PreviewPanel(model: EditorModel, profile: ProfileModel, modifier: Mo
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             PreviewPane(
                 model.messagesJson,
-                if (phone) Modifier.widthIn(max = 400.dp).fillMaxHeight() else Modifier.fillMaxSize(),
+                Modifier.fillMaxSize(),
                 profile = previewProfile(model, profile),
                 display = display,
                 // même règle que l'envoi : destination forum, ou inconnue (le titre crée alors un post)

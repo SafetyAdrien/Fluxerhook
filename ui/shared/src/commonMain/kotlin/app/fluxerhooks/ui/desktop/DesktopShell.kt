@@ -132,6 +132,8 @@ internal class DesktopState {
     var confirmReset by mutableStateOf(false)
     /** Largeur de l'aperçu (poignée entre l'éditeur et l'aperçu). */
     var previewWidth by mutableStateOf(DefaultPreviewWidth)
+    /** Aperçu en mode Téléphone : le panneau prend la largeur d'un smartphone. */
+    var previewPhone by mutableStateOf(false)
     /** L'aperçu tient à côté de l'éditeur (sinon il s'ouvre par-dessus, à la demande). */
     var previewInline by mutableStateOf(true)
     /** Panneaux de gauche épinglés (« outline », « library », « bot ») ; sinon ils s'ouvrent au survol. */
@@ -147,6 +149,7 @@ internal class DesktopState {
     fun load(core: CoreApi) {
         val o = runCatching { core.get(LAYOUT_KEY)?.let { app.fluxerhooks.ui.Lenient.parseToJsonElement(it) as kotlinx.serialization.json.JsonObject } }.getOrNull() ?: return
         (o["previewWidth"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull()?.let { previewWidth = it.dp }
+        (o["previewPhone"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let { previewPhone = it }
         (o["pinned"] as? kotlinx.serialization.json.JsonObject)?.forEach { (k, v) ->
             (v as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let { pinned[k] = it }
         }
@@ -155,6 +158,7 @@ internal class DesktopState {
     fun save(core: CoreApi) {
         val json = kotlinx.serialization.json.buildJsonObject {
             put("previewWidth", kotlinx.serialization.json.JsonPrimitive(previewWidth.value))
+            put("previewPhone", kotlinx.serialization.json.JsonPrimitive(previewPhone))
             put("pinned", kotlinx.serialization.json.buildJsonObject { for ((k, v) in pinned) put(k, kotlinx.serialization.json.JsonPrimitive(v)) })
         }
         runCatching { core.set(LAYOUT_KEY, json.toString()) }
@@ -488,8 +492,6 @@ private fun Rail(ds: DesktopState, updates: UpdateModel) {
         for (s in DeskScreen.entries) {
             RailItem(s.icon, s.label, selected = !ds.settingsOpen && ds.screen == s) { ds.go(s) }
         }
-        Box(Modifier.size(32.dp, 2.dp).clip(CircleShape).background(Dc.c.divider))
-        RailItem(Ic.Add, "Nouveau message · Ctrl N") { ds.go(DeskScreen.EDITOR); ds.dialog = EditorDialog.AddMessage }
         Spacer(Modifier.weight(1f))
         RailItem(Ic.Sparkle, "Nouveautés", dot = updates.update != null) { updates.showWhatsNew() }
         RailItem(Ic.Settings, "Paramètres · Ctrl ,", selected = ds.settingsOpen) { ds.openSettings() }

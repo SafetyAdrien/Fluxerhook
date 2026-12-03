@@ -86,7 +86,7 @@ fun Modifier.issueAnchor(path: String): Modifier {
         }
     }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (flash) 1f else 0f, label = "issueFlash")
-    return this.then(Modifier.bringIntoViewRequester(bring).border(2.dp, Dc.c.danger.copy(alpha = alpha), Shapes.md))
+    return this.then(Modifier.bringIntoViewRequester(bring).border(1.dp, Dc.c.danger.copy(alpha = alpha), Shapes.md))
 }
 
 /** Échelle de base du bureau (avant le zoom de l'interface) : textes de 16 sp à ~14 px. */

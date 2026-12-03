@@ -229,6 +229,10 @@ sous Linux).
 - **Panneaux de gauche** (Document, filtres de la Bibliothèque, serveurs du bot) : épinglés, ou masqués
   (bande avec le bouton d'épinglage, panneau au survol). Disposition gardée sur l'appareil
   (`fluxerhooks:desktop:v1`, jamais synchronisée).
+- **Glisser-déposer** (`ReorderBoxes`, bureau) : messages dans le plan, embeds, rangées de boutons et
+  Components V2 dans l'éditeur ; cliquer-glisser, l'élément suit la souris dans tous les sens (l'ordre ne
+  dépend que de la hauteur). Sur téléphone : appui long et déplacement vertical, inchangés.
+- **Aperçu** : mode Bureau (largeur choisie) ou Téléphone (largeur d'un smartphone, 400 dp).
 - **Erreurs** : comme sur téléphone, chacune mène à son champ (`IssueNav`) ; sinon `Modifier.issueAnchor`
   (bureau seulement) fait défiler jusqu'au message ou à ses composants et les entoure de rouge.
 - `./gradlew :ui:shared:jvmTest` dessine chaque écran dans `ui/shared/build/previews/desktop-*.png`

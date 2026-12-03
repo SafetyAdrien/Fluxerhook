@@ -149,6 +149,31 @@ class RenderDesktopTest {
         assertTrue(IssueNav.target == null, "la section des composants l'a prise")
     }) { ds, _ -> ds.pendingIssue = "/messages/0/components" }
 
+    /** Aperçu en mode Téléphone : le panneau prend la largeur d'un smartphone. */
+    @Test fun phonePreview() = render("preview-phone") { ds, _ -> ds.previewPhone = true }
+
+    /** Glisser-déposer d'un message dans le plan, en partant de travers : l'ordre change. */
+    @Test fun dragMessage() {
+        var firstBefore: String? = null
+        render(
+            "drag-message",
+            setup = { ds, m -> firstBefore = m.state.messages[0].id; ds.selection = DeskSelection.Message(m.state.messages[1].id) },
+            act = { scene ->
+                val P = androidx.compose.ui.input.pointer.PointerEventType
+                val pressed = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true)
+                fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
+                // « Message 2 » est la 2ᵉ ligne des messages (le 1ᵉʳ n'est pas ouvert : pas de sous-lignes)
+                scene.sendPointerEvent(P.Move, at(160f, 250f))
+                scene.sendPointerEvent(P.Press, at(160f, 250f), buttons = pressed, button = androidx.compose.ui.input.pointer.PointerButton.Primary)
+                var y = 250f; var x = 160f
+                repeat(12) { y -= 6f; x += 9f; scene.render(); scene.sendPointerEvent(P.Move, at(x, y), buttons = pressed) }
+                scene.render()
+                scene.sendPointerEvent(P.Release, at(x, y), button = androidx.compose.ui.input.pointer.PointerButton.Primary)
+            },
+            check = { _, m -> assertTrue(m.state.messages[1].id == firstBefore, "le 2ᵉ message est passé en premier") },
+        )
+    }
+
     /** Disposition gardée sur l'appareil : largeur de l'aperçu et panneaux épinglés. */
     @Test fun layoutSaved() {
         Native.app = RustApp

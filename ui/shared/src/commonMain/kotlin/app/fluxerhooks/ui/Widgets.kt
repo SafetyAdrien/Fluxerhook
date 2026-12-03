@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -549,6 +550,11 @@ fun <T> ReorderBoxes(
     // Dropped item: glides from where it was released to its new slot.
     val settle = remember { androidx.compose.animation.core.Animatable(0f) }
     var settlingKey by remember { mutableStateOf<String?>(null) }
+    // Bureau : l'élément suit la souris dans tous les sens (glisser-déposer libre) et se prend d'un
+    // simple cliquer-glisser ; l'ordre ne dépend que de la hauteur, comme sur téléphone.
+    val desktop = LocalDesktop.current
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val settleX = remember { androidx.compose.animation.core.Animatable(0f) }
 
     fun targetIndex(): Int {
         val k = draggingKey ?: return -1
@@ -595,36 +601,46 @@ fun <T> ReorderBoxes(
                 )
                 // Gardée d'un affichage à l'autre : le contenu (un message entier) n'est pas redessiné
                 // à chaque frappe ailleurs dans l'éditeur.
-                val handle = remember(k) { Modifier.cursor(MoveCursor).pointerInput(k) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = {
-                            draggingKey = k; dragOffset = 0f
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        },
-                        onDragEnd = {
-                            val f = latestKeys.indexOf(k)
-                            val t = targetIndex()
-                            if (f >= 0 && t >= 0 && t != f) {
-                                // where the item is now vs. where its slot will be
-                                val (top, h) = bounds[k] ?: (0f to 0)
-                                val (tTop, tH) = bounds[latestKeys[t]] ?: (0f to 0)
-                                val newTop = if (t > f) tTop + tH - h else tTop
-                                val start = top + dragOffset - newTop
-                                draggingKey = null; dragOffset = 0f
-                                settlingKey = k
-                                scope.launch { settle.snapTo(start); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
-                                latestOnMove(f, t)
-                            } else {
-                                settlingKey = k
-                                val start = dragOffset
-                                draggingKey = null; dragOffset = 0f
-                                scope.launch { settle.snapTo(start); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
-                            }
-                        },
-                        onDragCancel = { draggingKey = null; dragOffset = 0f },
-                    ) { change, amount ->
-                        change.consume()
-                        dragOffset += amount.y
+                val handle = remember(k, desktop) { Modifier.cursor(MoveCursor).pointerInput(k, desktop) {
+                    val start = {
+                        draggingKey = k; dragOffset = 0f; dragX = 0f
+                        if (!desktop) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    }
+                    val end = {
+                        val f = latestKeys.indexOf(k)
+                        val t = targetIndex()
+                        val startX = dragX
+                        if (f >= 0 && t >= 0 && t != f) {
+                            // where the item is now vs. where its slot will be
+                            val (top, h) = bounds[k] ?: (0f to 0)
+                            val (tTop, tH) = bounds[latestKeys[t]] ?: (0f to 0)
+                            val newTop = if (t > f) tTop + tH - h else tTop
+                            val startY = top + dragOffset - newTop
+                            draggingKey = null; dragOffset = 0f; dragX = 0f
+                            settlingKey = k
+                            scope.launch { settle.snapTo(startY); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
+                            if (desktop) scope.launch { settleX.snapTo(startX); settleX.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)) }
+                            latestOnMove(f, t)
+                        } else {
+                            settlingKey = k
+                            val startY = dragOffset
+                            draggingKey = null; dragOffset = 0f; dragX = 0f
+                            scope.launch { settle.snapTo(startY); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
+                            if (desktop) scope.launch { settleX.snapTo(startX); settleX.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)) }
+                        }
+                    }
+                    val cancel = { draggingKey = null; dragOffset = 0f; dragX = 0f }
+                    if (desktop) {
+                        detectDragGestures(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, amount ->
+                            change.consume()
+                            dragOffset += amount.y
+                            dragX += amount.x
+                        }
+                    } else {
+                        detectDragGesturesAfterLongPress(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, amount ->
+                            change.consume()
+                            dragOffset += amount.y
+                        }
                     }
                 } }
                 Box(
@@ -637,6 +653,7 @@ fun <T> ReorderBoxes(
                                 k == settlingKey -> settle.value
                                 else -> shift
                             }
+                            if (desktop) translationX = if (isDragging) dragX else if (k == settlingKey) settleX.value else 0f
                         },
                 ) { content(index, item, handle, isDragging) }
             }
