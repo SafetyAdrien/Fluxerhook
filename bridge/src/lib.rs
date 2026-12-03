@@ -379,6 +379,8 @@ pub struct ChangelogEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum UpdateAsset {
     Apk,
+    /// App FluxerHooks Dev : `FluxerHooks-Dev-<version>.apk`.
+    ApkDev,
     AppImage,
     Deb,
     /// Pas d'installation possible : page de la version seulement.
@@ -413,6 +415,7 @@ fn asset_kind(a: UpdateAsset) -> fluxerhooks_core::update::AssetKind {
     use fluxerhooks_core::update::AssetKind;
     match a {
         UpdateAsset::Apk => AssetKind::Apk,
+        UpdateAsset::ApkDev => AssetKind::ApkDev,
         UpdateAsset::AppImage => AssetKind::AppImage,
         UpdateAsset::Deb => AssetKind::Deb,
         UpdateAsset::None => AssetKind::None,

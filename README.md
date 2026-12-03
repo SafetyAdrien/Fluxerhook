@@ -177,7 +177,10 @@ Android et Linux :
 - **Installation** : Android → installateur du système (`REQUEST_INSTALL_PACKAGES`, `FileProvider`) ;
   AppImage (`$APPIMAGE`) → fichier remplacé sur place (renommage atomique, même chemin) puis relance ;
   `.deb` (lanceur dans `/opt`) → `pkexec apt-get install` puis relance, ou l'installateur du bureau ;
-  lancée depuis les sources ou version de test `.dev` → page de la version.
+  lancée depuis les sources → page de la version.
+- **Deux canaux Android** dans chaque release : `FluxerHooks-<version>.apk` pour FluxerHooks
+  (`app.fluxerhook`) et `FluxerHooks-Dev-<version>.apk` pour FluxerHooks Dev (`app.fluxerhooks.dev`,
+  future Canary). Chaque app ne prend que le sien (`UpdateAsset.APK` / `APK_DEV`).
 - **Nouveautés** : après une mise à jour, les notes des versions installées s'affichent une fois, comme une
   release GitHub (Quoi de neuf, Changements détaillés, Contributeurs) ; journal complet dans À propos,
   lien « Nouveautés » dans le pied de page de l'éditeur et des paramètres.
@@ -209,20 +212,32 @@ près, si bien qu'un toucher ou une boîte qui s'ouvre ne la recalcule pas.
 Paramètres › Thème et couleur › **Thèmes saisonniers** : aperçu et désactivation (`seasonalThemes`).
 `./gradlew :ui:shared:jvmTest` dessine les écrans d'hiver dans `ui/shared/build/previews/winter-*.png`.
 
-## À côté de l'ancienne app Android
+## Les apps Android
 
-La version Rust a son propre identifiant, **`app.fluxerhook`** (l'ancienne app reste `app.fluxerhooks`), et
-sa **propre clé de signature** : les deux s'installent côte à côte, l'ancienne app reste utilisable. Ses
-données passent par Paramètres › **Restaurer une sauvegarde complète** (sauvegarde exportée depuis
-l'ancienne app) ; les deux peuvent aussi rester liées et se synchroniser (même protocole de liaison). Les
-tokens ne sont jamais repris : il faut se reconnecter une fois.
+Trois apps s'installent côte à côte, chacune avec son identifiant et sa clé de signature :
 
-La clé se donne à Gradle par les propriétés `FLUXERHOOKS_STORE_FILE`, `FLUXERHOOKS_STORE_PASSWORD`,
-`FLUXERHOOKS_KEY_ALIAS`, `FLUXERHOOKS_KEY_PASSWORD`, dans `~/.gradle/gradle.properties` (jamais dans le dépôt).
-Sans elles, l'APK release est signé avec la clé de debug et `scripts/release.sh` refuse de publier.
-**Toutes les versions doivent être signées avec la même clé** : sans elle, Android refuse la mise à jour
-et il faudrait désinstaller l'app. Garder une copie du fichier `.jks` et de ses mots de passe hors de
-l'ordinateur.
+| App | Identifiant | Clé | Mises à jour |
+| --- | --- | --- | --- |
+| Ancienne FluxerHooks (JavaScript) | `app.fluxerhooks` | celle de l'ancien dépôt | aucune d'ici : à conserver telle quelle |
+| **FluxerHooks Dev** (future Canary) | `app.fluxerhooks.dev` | clé Dev (`FLUXERHOOKS_DEV_*`) | `FluxerHooks-Dev-<version>.apk` de chaque release |
+| FluxerHooks | `app.fluxerhook` | clé de la version Rust (`FLUXERHOOKS_*`) | `FluxerHooks-<version>.apk` de chaque release |
+
+- **FluxerHooks Dev** = variantes `debug` et `staging`. Son identifiant reprend l'ancien préfixe (avec un
+  « s ») parce que c'est celui de l'app Dev déjà installée : il ne doit plus changer, sinon Android en
+  ferait une autre app. Pour la renommer « Canary », ne changer que son nom (`appLabel`) ; les fichiers
+  `-Canary-` sont déjà reconnus par le cœur. Sa clé est la clé de debug qui l'a signée, copiée dans
+  `~/.config/fluxerhooks/fluxerhook-dev.jks`.
+- **FluxerHooks** = variante `release`, clé dédiée (`~/.config/fluxerhooks/fluxerhook-release.jks`).
+- Les données de l'ancienne app passent par Paramètres › **Restaurer une sauvegarde complète** (sauvegarde
+  exportée depuis l'ancienne app) ou par les appareils liés (même protocole) ; les tokens ne sont jamais
+  repris.
+
+Les clés se donnent à Gradle dans `~/.gradle/gradle.properties` (jamais dans le dépôt) :
+`FLUXERHOOKS_STORE_FILE`, `FLUXERHOOKS_STORE_PASSWORD`, `FLUXERHOOKS_KEY_ALIAS`, `FLUXERHOOKS_KEY_PASSWORD`,
+et les mêmes avec `FLUXERHOOKS_DEV_`. Sans elles, les APK sont signés avec la clé de debug et
+`scripts/release.sh` refuse de publier. **Toutes les versions d'une app doivent être signées avec la même
+clé** : sans elle, Android refuse la mise à jour et il faudrait désinstaller l'app. Garder une copie des
+deux fichiers `.jks` et des mots de passe hors de l'ordinateur.
 
 ## Commandes
 
@@ -232,7 +247,7 @@ cargo test                              # cœur Rust (unitaires, compatibilité,
 ./gradlew :ui:desktopApp:run            # lance l'app Linux
 ./gradlew :ui:desktopApp:packageAppImage
 ./gradlew :ui:androidApp:assembleDebug  # APK (compile aussi le Rust pour arm64, armv7, x86_64)
-./gradlew :ui:androidApp:assembleStaging  # APK optimisé (R8, non débogable) installé à la place de « FluxerHooks Dev »
+./gradlew :ui:androidApp:assembleStaging  # FluxerHooks Dev optimisée (R8, non débogable), comme celle des releases
 scripts/release.sh --dry-run            # fichiers d'une version (APK, AppImage, .deb, empreintes, notes)
 scripts/release.sh                      # les publie sur GitHub Releases (mises à jour de l'app)
 ```

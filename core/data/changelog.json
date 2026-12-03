@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "beta-0.3",
+      "date": "2026-12-03",
+      "title": "FluxerHooks Dev se met à jour toute seule",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "feature", "text": "FluxerHooks Dev, la future version Canary, se met à jour toute seule comme FluxerHooks : chaque release contient aussi sa propre version (FluxerHooks-Dev-….apk), installée par-dessus l'app Dev en gardant ses données." },
+        { "kind": "technical", "text": "FluxerHooks Dev garde son identifiant (app.fluxerhooks.dev) et sa clé ; FluxerHooks, FluxerHooks Dev et l'ancienne app restent trois apps séparées." }
+      ]
+    },
+    {
       "version": "beta-0.2",
       "date": "2026-12-03",
       "title": "Mises à jour qui s'installent jusqu'au bout",

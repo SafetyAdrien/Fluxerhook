@@ -2,7 +2,8 @@
 # Publie une nouvelle version de FluxerHooks sur GitHub Releases, là où l'app cherche ses mises à
 # jour (gradle.properties → fluxerhooks.updateSource). Repris de DiscoAppHooks (scripts/release.sh),
 # pour Android et Linux dans la même release :
-#   FluxerHooks-<version>.apk                Android (signé avec la clé de la version Rust)
+#   FluxerHooks-<version>.apk                Android, app FluxerHooks (app.fluxerhook, clé de la version Rust)
+#   FluxerHooks-Dev-<version>.apk            Android, app FluxerHooks Dev (app.fluxerhooks.dev, clé Dev)
 #   FluxerHooks-<version>-x86_64.AppImage    Linux, se remplace et se relance tout seul
 #   fluxerhooks_<version deb>_amd64.deb      Linux, installé par apt (si dpkg-deb est présent)
 #   SHA256SUMS.txt                           empreintes, vérifiées par l'app avant d'installer
@@ -11,8 +12,9 @@
 #   2. Commite et pousse
 #   3. scripts/release.sh            (ou --dry-run pour seulement construire les fichiers et les notes)
 #
-# L'APK doit être signé avec la même clé que l'app installée, sinon Android refuse la mise à jour :
-# propriétés FLUXERHOOKS_STORE_FILE, …_STORE_PASSWORD, …_KEY_ALIAS, …_KEY_PASSWORD (README).
+# Chaque APK doit être signé avec la même clé que l'app installée, sinon Android refuse la mise à jour :
+# propriétés FLUXERHOOKS_STORE_FILE, …_STORE_PASSWORD, …_KEY_ALIAS, …_KEY_PASSWORD (FluxerHooks) et
+# FLUXERHOOKS_DEV_STORE_FILE, … (FluxerHooks Dev), voir le README.
 # La release est créée en brouillon, ses fichiers envoyés, puis elle est publiée d'un coup : l'app ne
 # voit jamais une version à moitié envoyée.
 set -euo pipefail
@@ -32,13 +34,15 @@ echo "== FluxerHooks $VERSION ($REPO) =="
 [ -n "$REPO" ] || { echo "fluxerhooks.updateSource est vide dans gradle.properties." >&2; exit 1; }
 
 # Clé de signature de la version Rust : toujours la même, sinon Android refuse d'installer par-dessus.
-has_key() {
-  [ -n "${ORG_GRADLE_PROJECT_FLUXERHOOKS_STORE_FILE:-}" ] && return 0
-  grep -qs '^FLUXERHOOKS_STORE_FILE=' "$ROOT/gradle.properties" "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+has_key() { # $1 : FLUXERHOOKS_STORE_FILE ou FLUXERHOOKS_DEV_STORE_FILE
+  local env="ORG_GRADLE_PROJECT_$1"
+  [ -n "${!env:-}" ] && return 0
+  grep -qs "^$1=" "$ROOT/gradle.properties" "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
 }
 
 if [ $DRY -eq 0 ]; then
-  has_key || { echo "Clé de signature absente (FLUXERHOOKS_STORE_FILE…) : l'APK serait signé avec la clé de debug et ne pourrait pas mettre à jour l'app." >&2; exit 1; }
+  has_key FLUXERHOOKS_STORE_FILE || { echo "Clé de signature absente (FLUXERHOOKS_STORE_FILE…) : l'APK serait signé avec la clé de debug et ne pourrait pas mettre à jour l'app." >&2; exit 1; }
+  has_key FLUXERHOOKS_DEV_STORE_FILE || { echo "Clé de l'app Dev absente (FLUXERHOOKS_DEV_STORE_FILE…) : l'APK Dev ne pourrait pas mettre à jour FluxerHooks Dev." >&2; exit 1; }
   if gh release view "$VERSION" --repo "$REPO" >/dev/null 2>&1; then
     echo "La release $VERSION existe déjà : ajoute une nouvelle version en tête de core/data/changelog.json." >&2
     exit 1
@@ -58,9 +62,19 @@ fi
 rm -rf "$DIST"
 mkdir -p "$DIST"
 
-# 1. Android : APK release signé (recompile aussi le cœur Rust pour arm64, armv7 et x86_64)
-(cd "$ROOT" && ./gradlew :ui:androidApp:assembleRelease --console=plain -q)
+# 1. Android : APK de FluxerHooks (release) et de FluxerHooks Dev (staging : mêmes réglages, identifiant
+#    et clé de l'app Dev) ; recompile aussi le cœur Rust pour arm64, armv7 et x86_64
+(cd "$ROOT" && ./gradlew :ui:androidApp:assembleRelease :ui:androidApp:assembleStaging --console=plain -q)
 cp "$ROOT/ui/androidApp/build/outputs/apk/release/androidApp-release.apk" "$DIST/FluxerHooks-$VERSION.apk"
+cp "$ROOT/ui/androidApp/build/outputs/apk/staging/androidApp-staging.apk" "$DIST/FluxerHooks-Dev-$VERSION.apk"
+# Identifiants vérifiés : un APK sous le mauvais identifiant deviendrait une autre app sur le téléphone.
+AAPT2=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+if [ -n "$AAPT2" ]; then
+  for pair in "FluxerHooks-$VERSION.apk:app.fluxerhook" "FluxerHooks-Dev-$VERSION.apk:app.fluxerhooks.dev"; do
+    id=$("$AAPT2" dump packagename "$DIST/${pair%%:*}" 2>/dev/null || true)
+    [ "$id" = "${pair##*:}" ] || { echo "${pair%%:*} : identifiant « $id » au lieu de ${pair##*:}." >&2; exit 1; }
+  done
+fi
 
 # 2. Linux : image de l'app (jpackage), puis un vrai AppImage autour d'elle
 (cd "$ROOT" && ./gradlew :ui:desktopApp:packageAppImage --console=plain -q)
@@ -134,7 +148,7 @@ for name, kinds in [("Ajouts", {"feature"}), ("Modifications", {"change", "visua
 lines += ["### Contributeurs"]
 lines += [f'- <a href="https://github.com/{a}"><img src="https://github.com/{a}.png?size=40" width="20" height="20"></a> {a}' for a in authors]
 lines += ["", "### Installation",
-          "- **Android** : `FluxerHooks-*.apk` (ou directement depuis l'app : Paramètres › À propos).",
+          "- **Android** : `FluxerHooks-<version>.apk` pour FluxerHooks, `FluxerHooks-Dev-<version>.apk` pour FluxerHooks Dev (ou directement depuis l'app : Paramètres › À propos).",
           "- **Linux** : `FluxerHooks-*-x86_64.AppImage` (`chmod +x`, nécessite FUSE 2) ou le paquet `.deb` ; l'app se met ensuite à jour toute seule."]
 open(sys.argv[2], "w").write("\n".join(lines) + "\n")
 EOF2
@@ -151,9 +165,11 @@ git -C "$ROOT" push origin "$VERSION"
 PRETTY=$(python3 -c "import re,sys;v=sys.argv[1];m=re.match(r'(?i)^(alpha|beta|rc)[-_.]?(.*)$',v);print(f'{m.group(1).capitalize()} {m.group(2)}' if m else v)" "$VERSION")
 FLAG=--latest
 echo "$VERSION" | grep -qiE 'alpha|beta|rc|pre' && FLAG=--prerelease
-FILES=("$DIST"/*.apk "$DIST"/*.AppImage "$DIST"/SHA256SUMS.txt)
+FILES=("$DIST/FluxerHooks-$VERSION.apk" "$DIST"/*.AppImage "$DIST"/SHA256SUMS.txt)
 compgen -G "$DIST/*.deb" >/dev/null && FILES+=("$DIST"/*.deb)
 gh release create "$VERSION" "${FILES[@]}" --repo "$REPO" --verify-tag --draft \
   --title "FluxerHooks $PRETTY${TITLE:+ — $TITLE}" --notes-file "$NOTES" $FLAG
+# APK Dev envoyé en dernier : FluxerHooks beta-0.1 et beta-0.2 prennent le premier .apk de la liste.
+gh release upload "$VERSION" "$DIST/FluxerHooks-Dev-$VERSION.apk" --repo "$REPO"
 gh release edit "$VERSION" --repo "$REPO" --draft=false
 echo "Publié : les apps ouvertes proposeront la mise à jour dans les 30 secondes."

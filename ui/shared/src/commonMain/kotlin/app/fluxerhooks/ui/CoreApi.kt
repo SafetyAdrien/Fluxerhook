@@ -149,7 +149,8 @@ interface CoreApi {
 }
 
 /** Fichier de mise à jour que la plateforme sait installer. */
-enum class UpdateAsset { APK, APP_IMAGE, DEB, NONE }
+/** Fichier de mise à jour : APK (FluxerHooks), APK_DEV (FluxerHooks Dev), AppImage, .deb ou aucun. */
+enum class UpdateAsset { APK, APK_DEV, APP_IMAGE, DEB, NONE }
 
 /** Version publiée plus récente que celle de l'app. */
 data class UpdateInfo(

@@ -56,8 +56,11 @@ pub struct ChangelogEntry {
 /// Fichier de mise à jour que la plateforme sait installer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AssetKind {
-    /// Android.
+    /// Android, app FluxerHooks : `FluxerHooks-<version>.apk`.
     Apk,
+    /// Android, app FluxerHooks Dev (`app.fluxerhooks.dev`, future Canary) : `FluxerHooks-Dev-<version>.apk`
+    /// (ou `-Canary-`), signé avec la clé de l'app Dev.
+    ApkDev,
     /// Linux, app lancée depuis un AppImage (remplacé puis relancé).
     AppImage,
     /// Linux, app installée par le paquet .deb.
@@ -66,11 +69,17 @@ pub enum AssetKind {
     None,
 }
 
+/// Fichier du canal Dev / Canary (nom en minuscules).
+fn is_dev_asset(n: &str) -> bool {
+    n.contains("-dev-") || n.contains("-canary-")
+}
+
 impl AssetKind {
     fn matches(self, name: &str) -> bool {
         let n = name.to_lowercase();
         match self {
-            AssetKind::Apk => n.ends_with(".apk"),
+            AssetKind::Apk => n.ends_with(".apk") && !is_dev_asset(&n),
+            AssetKind::ApkDev => n.ends_with(".apk") && is_dev_asset(&n),
             AssetKind::AppImage => n.ends_with(".appimage"),
             AssetKind::Deb => n.ends_with(".deb"),
             AssetKind::None => false,
@@ -546,6 +555,7 @@ mod tests {
         assert_eq!(u.checksums_url.as_deref(), Some("https://gh/sums"));
         assert_eq!(parse_feed(&gh, AssetKind::AppImage).unwrap().asset_name.as_deref(), Some("FluxerHooks-0.3.0-x86_64.AppImage"));
         assert_eq!(parse_feed(&gh, AssetKind::Deb).unwrap().asset_size, 44);
+        assert!(parse_feed(&gh, AssetKind::ApkDev).unwrap().asset_url.is_none(), "pas d'APK Dev dans cette release");
         assert!(parse_feed(&gh, AssetKind::None).unwrap().asset_url.is_none());
 
         let m = parse_feed(&json!({"version":"0.3.1","apk_url":"https://h/x.apk","size":7}), AssetKind::Apk).unwrap();

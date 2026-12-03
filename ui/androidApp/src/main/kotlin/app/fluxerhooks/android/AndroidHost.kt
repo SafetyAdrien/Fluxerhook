@@ -10,14 +10,17 @@ import app.fluxerhooks.ui.UpdateAsset
 import java.io.File
 
 /**
- * Android : l'APK de mise à jour (signé avec la même clé) est confié à l'installateur du système,
+ * Android : l'APK de mise à jour (même identifiant, même clé) est confié à l'installateur du système,
  * comme DiscoAppHooks (AppViewModel.installUpdate).
  */
 class AndroidHost(context: Context) : AppHost {
     private val app = context.applicationContext
 
-    /** La version de test (app.fluxerhook.dev) n'installe pas l'APK de l'app : page de la version seulement. */
-    override val updateAsset: UpdateAsset = if (app.packageName.endsWith(".dev")) UpdateAsset.NONE else UpdateAsset.APK
+    /**
+     * FluxerHooks Dev (app.fluxerhooks.dev) installe l'APK Dev de chaque release (même identifiant,
+     * même clé qu'elle) ; FluxerHooks (app.fluxerhook) l'APK normal.
+     */
+    override val updateAsset: UpdateAsset = if (app.packageName.endsWith(".dev")) UpdateAsset.APK_DEV else UpdateAsset.APK
 
     override val updateDir: String get() = File(app.cacheDir, "updates").apply { mkdirs() }.path
 
