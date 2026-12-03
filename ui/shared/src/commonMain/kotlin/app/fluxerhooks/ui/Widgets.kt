@@ -181,7 +181,7 @@ fun DButton(
             .clip(shape)
             .background(if (active) bg else bg.copy(alpha = 0.5f))
             .then(if (kind == BtnKind.GHOST) Modifier.border(BorderWidth, dc.accent, shape) else Modifier)
-            .clickable(enabled = active, onClick = onClick)
+            .hand(active).clickable(enabled = active, onClick = onClick)
             .padding(horizontal = if (small) 14.dp else 18.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -217,7 +217,7 @@ fun IconAction(
 ) {
     @Suppress("NAME_SHADOWING") val description = tr(description)
     Box(
-        Modifier.size(size).clip(CircleShape).background(background).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(size).clip(CircleShape).background(background).hand(enabled).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = if (enabled) tint else tint.copy(alpha = 0.3f), modifier = Modifier.size(if (size < 36.dp) 18.dp else 22.dp))
@@ -295,7 +295,7 @@ fun DMenuItem(text: String, icon: ImageVector?, onClick: () -> Unit, danger: Boo
         // ligne de menu de bureau : icône à gauche, survol, hauteur réduite
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(Shapes.sm)
-                .clickable(enabled = enabled, onClick = onClick).heightIn(min = 36.dp).padding(horizontal = 10.dp),
+                .hand(enabled).clickable(enabled = enabled, onClick = onClick).heightIn(min = 36.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -310,7 +310,7 @@ fun DMenuItem(text: String, icon: ImageVector?, onClick: () -> Unit, danger: Boo
         Modifier
             .fillMaxWidth()
             .background(dc.bgSecondary)
-            .clickable(enabled = enabled, onClick = onClick)
+            .hand(enabled).clickable(enabled = enabled, onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -366,7 +366,7 @@ fun ItemActions(
 private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> Unit, enabled: Boolean = true) {
     val tint = Dc.c.interactive
     Box(
-        Modifier.size(32.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(32.dp).clip(CircleShape).hand(enabled).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = if (enabled) tint else tint.copy(alpha = 0.3f), modifier = Modifier.size(18.dp)) }
 }
@@ -452,7 +452,7 @@ fun DBox(
                 .fillMaxWidth()
                 // Long press anywhere on the header drags the element (when reorderable).
                 .then(dragHandle ?: Modifier)
-                .clickable { setOpen(!open) }
+                .hand().clickable { setOpen(!open) }
                 .padding(start = if (accent != null) 10.dp else 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)
                 .heightIn(min = if (level == 0) 44.dp else 40.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -595,7 +595,7 @@ fun <T> ReorderBoxes(
                 )
                 // Gardée d'un affichage à l'autre : le contenu (un message entier) n'est pas redessiné
                 // à chaque frappe ailleurs dans l'éditeur.
-                val handle = remember(k) { Modifier.pointerInput(k) {
+                val handle = remember(k) { Modifier.cursor(MoveCursor).pointerInput(k) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             draggingKey = k; dragOffset = 0f
@@ -895,7 +895,7 @@ val LocalToolsLeft = androidx.compose.runtime.staticCompositionLocalOf { false }
 private fun InputTool(icon: ImageVector, description: String, onClick: () -> Unit) {
     val dc = Dc.c
     Box(
-        Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(34.dp).clip(CircleShape).hand().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = dc.interactive, modifier = Modifier.size(20.dp)) }
 }
@@ -949,7 +949,7 @@ fun DSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subtit
         Modifier
             .fillMaxWidth()
             .clip(Shapes.sm)
-            .clickable(enabled = enabled) { onChange(!checked) }
+            .hand(enabled).clickable(enabled = enabled) { onChange(!checked) }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -962,6 +962,7 @@ fun DSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subtit
             checked = checked,
             onCheckedChange = onChange,
             enabled = enabled,
+            modifier = Modifier.hand(enabled),
             colors = SwitchDefaults.colors(
                 checkedTrackColor = dc.brand,
                 checkedThumbColor = Color.White,
@@ -987,6 +988,7 @@ fun DSlider(
         value = value,
         onValueChange = onValueChange,
         valueRange = valueRange,
+        modifier = Modifier.hand(),
         thumb = {
             Box(
                 Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White),
@@ -1026,7 +1028,7 @@ fun <T> Segmented(
                 Modifier
                     .clip(shape)
                     .background(if (sel) active else dc.btnSecondary)
-                    .clickable { onSelect(value) }
+                    .hand().clickable { onSelect(value) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(label, color = if (sel) Color.White else dc.header, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -1057,7 +1059,7 @@ fun <T> DSelect(
                 .clip(Shapes.md)
                 .background(dc.input)
                 .border(BorderWidth, dc.accent, Shapes.md)
-                .clickable { open = true }
+                .hand().clickable { open = true }
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1212,7 +1214,7 @@ fun SettingsRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.hand().clickable(onClick = onClick) else Modifier)
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

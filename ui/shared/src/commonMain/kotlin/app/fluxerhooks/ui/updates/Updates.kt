@@ -2,6 +2,8 @@
 // (ui/Updates.kt) dans l'apparence de Fluxer.
 package app.fluxerhooks.ui.updates
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -142,7 +144,7 @@ fun UpdateBanner(updates: UpdateModel, onOpen: () -> Unit, modifier: Modifier = 
                 .clip(Shapes.lg)
                 .background(noticeColor())
                 .border(BorderWidth, Color.White.copy(alpha = 0.10f), Shapes.lg)
-                .clickable { updates.banner = null; onOpen() }
+                .hand().clickable { updates.banner = null; onOpen() }
                 .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -289,7 +291,7 @@ private fun ChangelogList(entries: List<ChangelogEntry>) {
     var open by remember { mutableStateOf(false) }
     val rot by animateFloatAsState(if (open) 180f else 0f, label = "rot")
     Row(
-        Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().hand().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Ic.History, null, tint = dc.interactive, modifier = Modifier.size(24.dp))

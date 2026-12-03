@@ -4,6 +4,9 @@ actual val supportsBlur: Boolean = true
 
 actual fun fileLength(path: String): Long = java.io.File(path).length()
 
+actual val MoveCursor: androidx.compose.ui.input.pointer.PointerIcon =
+    androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor(java.awt.Cursor.MOVE_CURSOR))
+
 actual fun deleteUpdateFiles(dir: String) {
     java.io.File(dir).listFiles()?.forEach { f ->
         if (f.isFile && f.name.startsWith("fluxerhooks", ignoreCase = true)) f.delete()

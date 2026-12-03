@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -35,6 +37,25 @@ import app.fluxerhooks.ui.theme.snowCap
  * bas, menus ancrés à leur bouton, densité de bureau. Android garde l'interface du téléphone.
  */
 val LocalDesktop = staticCompositionLocalOf { false }
+
+/**
+ * Vrai dans l'app de bureau (posé une fois au démarrage par FluxerHooksApp) : les curseurs de souris
+ * ci-dessous ne s'appliquent qu'au bureau ; sur Android ils ne font rien.
+ */
+object DesktopPlatform {
+    var active = false
+}
+
+/** Main au survol d'un élément cliquable (bureau ; flèche normale quand il est désactivé). */
+fun Modifier.hand(enabled: Boolean = true): Modifier =
+    if (DesktopPlatform.active && enabled) this.pointerHoverIcon(PointerIcon.Hand) else this
+
+/** Curseur de bureau au survol ([MoveCursor] pour déplacer, croix pour viser…). */
+fun Modifier.cursor(icon: PointerIcon): Modifier =
+    if (DesktopPlatform.active) this.pointerHoverIcon(icon) else this
+
+/** Curseur « déplacer » (poignées de glisser-déposer). */
+expect val MoveCursor: PointerIcon
 
 /** Échelle de base du bureau (avant le zoom de l'interface) : textes de 16 sp à ~14 px. */
 const val DESKTOP_SCALE = 0.9f

@@ -86,7 +86,7 @@ fun ChannelPicker(
         if (label != null) FieldLabel(label)
         Row(
             Modifier.fillMaxWidth().clip(Shapes.md).background(dc.input).border(BorderWidth, dc.accent, Shapes.md)
-                .clickable { open = true }.padding(horizontal = 16.dp, vertical = 11.dp),
+                .hand().clickable { open = true }.padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (current != null) {
@@ -134,7 +134,7 @@ private fun ChannelSheet(guild: BotGuild, selected: String?, onDismiss: () -> Un
                         Row(
                             Modifier.fillMaxWidth().clip(Shapes.sm)
                                 .background(if (sel) dc.selected else Color.Transparent)
-                                .clickable { onPick(c) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                                .hand().clickable { onPick(c) }.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ChannelIcon(c.kind, tint = if (sel) dc.header else dc.interactive)

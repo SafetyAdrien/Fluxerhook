@@ -2,6 +2,8 @@
 
 package app.fluxerhooks.ui.desktop
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
@@ -329,7 +331,7 @@ private fun SearchBox(width: Dp, onClick: () -> Unit) {
     Row(
         Modifier.width(width).height(36.dp).clip(Shapes.lg).background(dc.bgSecondary)
             .border(BorderWidth, if (hovered) dc.brandBorder else dc.border, Shapes.lg)
-            .hoverable(hover).clickable(onClick = onClick).padding(start = 12.dp, end = 6.dp),
+            .hoverable(hover).hand().clickable(onClick = onClick).padding(start = 12.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Ic.Search, null, tint = dc.muted, modifier = Modifier.size(18.dp))
@@ -377,7 +379,7 @@ internal fun TopIcon(icon: ImageVector, tip: String, enabled: Boolean = true, se
     Tip(tip) {
         Box(
             Modifier.size(size).clip(Shapes.md).background(if (selected) dc.selected else Color.Transparent)
-                .clickable(enabled = enabled, onClick = onClick),
+                .hand(enabled).clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, tr(tip), tint = if (!enabled) dc.interactive.copy(alpha = 0.35f) else if (selected) dc.header else dc.interactive, modifier = Modifier.size(20.dp))
@@ -392,7 +394,7 @@ private fun AccountChip(profile: ProfileModel, narrow: Boolean, onClick: () -> U
     Tip(if (account != null) "Comptes Fluxer" else "Se connecter à Fluxer") {
         Row(
             Modifier.height(36.dp).clip(CircleShape).background(dc.bgSecondary).border(BorderWidth, dc.border, CircleShape)
-                .clickable(onClick = onClick).padding(start = 3.dp, end = if (narrow) 3.dp else 10.dp),
+                .hand().clickable(onClick = onClick).padding(start = 3.dp, end = if (narrow) 3.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (account != null) Avatar(account.avatarUrl, 30.dp)
@@ -416,7 +418,7 @@ private fun SendButton(ds: DesktopState, model: EditorModel) {
         Row(Modifier.height(38.dp).clip(Shapes.lg).background(dc.brand), verticalAlignment = Alignment.CenterVertically) {
             Tip("Envoyer · Ctrl Entrée") {
                 Row(
-                    Modifier.fillMaxHeight().clickable(enabled = model.busy == null) { ds.go(DeskScreen.EDITOR); ds.dialog = EditorDialog.Send }.padding(horizontal = 14.dp),
+                    Modifier.fillMaxHeight().hand(model.busy == null).clickable(enabled = model.busy == null) { ds.go(DeskScreen.EDITOR); ds.dialog = EditorDialog.Send }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Ic.Send, null, tint = dc.brandText, modifier = Modifier.size(18.dp))
@@ -425,7 +427,7 @@ private fun SendButton(ds: DesktopState, model: EditorModel) {
                 }
             }
             Box(Modifier.size(1.dp, 22.dp).background(Color.White.copy(alpha = 0.25f)))
-            Box(Modifier.fillMaxHeight().clickable { menu = true }.padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxHeight().hand().clickable { menu = true }.padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
                 Icon(Ic.Expand, tr("Plus d'options d'envoi"), tint = dc.brandText, modifier = Modifier.size(18.dp))
             }
         }
@@ -477,7 +479,7 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean = false
         }
         Tip(label) {
             Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(radius)).background(bg).hoverable(hover).clickable(onClick = onClick),
+                Modifier.size(48.dp).clip(RoundedCornerShape(radius)).background(bg).hoverable(hover).hand().clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, tr(label), tint = if (selected) dc.brandText else if (hovered) dc.header else dc.interactive, modifier = Modifier.size(24.dp))
@@ -550,7 +552,7 @@ private fun StatusBar(core: CoreApi, model: EditorModel, profile: ProfileModel, 
 @Composable
 private fun StatusItem(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.clip(Shapes.sm).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 2.dp),
+        Modifier.clip(Shapes.sm).hand().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
@@ -697,7 +699,7 @@ private fun CommandPalette(commands: List<Command>, onDismiss: () -> Unit) {
                         val sel = k == selected
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(Shapes.md).background(if (sel) dc.selected else Color.Transparent)
-                                .clickable { run(c) }.padding(horizontal = 12.dp, vertical = 9.dp),
+                                .hand().clickable { run(c) }.padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(c.icon, null, tint = if (sel) dc.header else dc.interactive, modifier = Modifier.size(19.dp))
@@ -734,7 +736,7 @@ internal fun <T> MiniSeg(options: List<Triple<T, String, ImageVector?>>, selecte
             val item = @Composable {
                 Box(
                     Modifier.fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(if (on) dc.selected else Color.Transparent)
-                        .clickable { onSelect(value) }.padding(horizontal = if (icon != null) 7.dp else 10.dp),
+                        .hand().clickable { onSelect(value) }.padding(horizontal = if (icon != null) 7.dp else 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (icon != null) Icon(icon, tr(label), tint = if (on) dc.header else dc.interactive, modifier = Modifier.size(17.dp))

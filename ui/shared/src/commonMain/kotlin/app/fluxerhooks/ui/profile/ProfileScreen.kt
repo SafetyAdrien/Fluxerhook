@@ -97,7 +97,7 @@ private fun ProfileHeader(
 @Composable
 private fun BannerButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(Shapes.lg).background(Color.Black.copy(alpha = 0.45f)).clickable(onClick = onClick),
+        Modifier.size(40.dp).clip(Shapes.lg).background(Color.Black.copy(alpha = 0.45f)).hand().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = Color.White, modifier = Modifier.size(22.dp)) }
 }
@@ -111,7 +111,7 @@ private fun StatusBubble(text: String?, placeholder: String, onClick: () -> Unit
         Row(
             Modifier.padding(top = 2.dp).shadow(4.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
                 .background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, RoundedCornerShape(22.dp))
-                .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+                .hand().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (text.isNullOrBlank()) {
@@ -138,7 +138,7 @@ private fun ProfileTabs(titles: List<String>, selected: Int, onSelect: (Int) -> 
             titles.forEachIndexed { i, t ->
                 val sel = i == selected
                 Column(
-                    Modifier.weight(1f).clip(Shapes.md).clickable { onSelect(i) }.padding(top = 10.dp),
+                    Modifier.weight(1f).clip(Shapes.md).hand().clickable { onSelect(i) }.padding(top = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(tr(t), color = if (sel) dc.header else dc.muted, fontWeight = FontWeight.SemiBold, fontSize = if (titles.size > 3) 14.sp else 16.sp, maxLines = 1)
@@ -155,7 +155,7 @@ private fun ProfileTabs(titles: List<String>, selected: Int, onSelect: (Int) -> 
 internal fun Card(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(Shapes.md).background(Dc.c.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, Dc.c.divider, Shapes.md)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.hand().clickable(onClick = onClick) else Modifier)
             .padding(16.dp),
         content = content,
     )
@@ -224,7 +224,7 @@ private fun AccountProfileView(
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Spacer(Modifier.height(8.dp))
             Row(
-                Modifier.clip(Shapes.md).clickable(enabled = model.hasUser || model.accounts.isNotEmpty()) { menu = true },
+                Modifier.clip(Shapes.md).hand(model.hasUser || model.accounts.isNotEmpty()).clickable(enabled = model.hasUser || model.accounts.isNotEmpty()) { menu = true },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(account?.name ?: tr("Ton compte Fluxer"), color = dc.header, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -383,7 +383,7 @@ private fun BotProfileView(model: ProfileModel, onBack: () -> Unit) {
         )
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.clip(Shapes.md).clickable(enabled = model.hasBot) { stateMenu = true }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(Shapes.md).hand(model.hasBot).clickable(enabled = model.hasBot) { stateMenu = true }, verticalAlignment = Alignment.CenterVertically) {
                 Text(user?.name ?: tr("Aucun bot"), color = dc.header, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (model.hasBot) Icon(Ic.Expand, "Présence", tint = dc.header, modifier = Modifier.padding(start = 4.dp).size(22.dp))
             }
@@ -409,7 +409,7 @@ private fun BotProfileView(model: ProfileModel, onBack: () -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(tr("En ligne"), color = dc.header, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                                 Switch(
-                                    online || state?.status == "connecting" || state?.status == "reconnecting", { model.setBotOnline(it) },
+                                    online || state?.status == "connecting" || state?.status == "reconnecting", { model.setBotOnline(it) }, modifier = Modifier.hand(),
                                     colors = SwitchDefaults.colors(checkedTrackColor = dc.positive, checkedThumbColor = Color.White, checkedBorderColor = dc.positive),
                                 )
                             }
@@ -417,7 +417,7 @@ private fun BotProfileView(model: ProfileModel, onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             HorizontalDivider(color = dc.divider)
                             Row(
-                                Modifier.fillMaxWidth().clip(Shapes.md).clickable { presenceEditing = true }.padding(top = 12.dp),
+                                Modifier.fillMaxWidth().clip(Shapes.md).hand().clickable { presenceEditing = true }.padding(top = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(Modifier.size(12.dp).clip(CircleShape).background(statusColor(status)))
@@ -471,7 +471,7 @@ internal fun PresenceSheet(model: ProfileModel, current: String, currentText: St
             Column(Modifier.clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
                 statuses.forEachIndexed { i, (id, label) ->
                     if (i > 0) HorizontalDivider(color = dc.divider, modifier = Modifier.padding(start = 48.dp))
-                    Row(Modifier.fillMaxWidth().clickable { status = id }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().hand().clickable { status = id }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(14.dp).clip(CircleShape).background(statusColor(id)))
                         Spacer(Modifier.width(18.dp))
                         Text(tr(label), color = dc.header, fontWeight = FontWeight.Medium, fontSize = 16.sp, modifier = Modifier.weight(1f))
@@ -535,7 +535,7 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
         for (b in model.backups) key(b.id) {
             Row(
                 Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
-                    .clickable {
+                    .hand().clickable {
                         confirm = "Charger « ${b.name} » ? L'éditeur actuel sera remplacé (annulable avec ↶)." to {
                             if (editor.loadBackup(b.id) == null) onLoaded()
                         }

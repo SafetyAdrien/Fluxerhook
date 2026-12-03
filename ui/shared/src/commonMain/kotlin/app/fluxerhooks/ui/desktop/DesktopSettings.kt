@@ -1,5 +1,7 @@
 package app.fluxerhooks.ui.desktop
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +61,7 @@ internal fun DesktopSettings(core: CoreApi, ds: DesktopState) {
     val dc = Dc.c
     val pages = SETTINGS_PAGES.filter { it.key != "icon" || LocalAppIcons.current?.current != null }
     val page = pages.firstOrNull { it.key == ds.settingsPage } ?: pages.first()
-    Row(Modifier.fillMaxSize().background(dc.solid(dc.bgPrimary)).clickable(enabled = false) {}) {
+    Row(Modifier.fillMaxSize().background(dc.solid(dc.bgPrimary)).hand(false).clickable(enabled = false) {}) {
         // catégories
         Box(Modifier.weight(0.3f).fillMaxHeight().background(dc.bgSecondary), contentAlignment = Alignment.TopEnd) {
             Column(Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 44.dp, bottom = 24.dp)) {
@@ -75,7 +77,7 @@ internal fun DesktopSettings(core: CoreApi, ds: DesktopState) {
                     val selected = p.key == page.key
                     Row(
                         Modifier.fillMaxWidth().height(38.dp).clip(Shapes.md).background(if (selected) dc.selected else Color.Transparent)
-                            .clickable { ds.settingsPage = p.key }.padding(horizontal = 10.dp),
+                            .hand().clickable { ds.settingsPage = p.key }.padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(p.icon, null, tint = if (selected) dc.header else dc.interactive, modifier = Modifier.size(19.dp))
@@ -104,7 +106,7 @@ internal fun DesktopSettings(core: CoreApi, ds: DesktopState) {
             }
             // Échap, comme dans Fluxer
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 40.dp).clip(Shapes.md).clickable { ds.settingsOpen = false }.padding(6.dp),
+                Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 40.dp).clip(Shapes.md).hand().clickable { ds.settingsOpen = false }.padding(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.size(40.dp).clip(CircleShape).border(2.dp, dc.interactive, CircleShape), contentAlignment = Alignment.Center) {

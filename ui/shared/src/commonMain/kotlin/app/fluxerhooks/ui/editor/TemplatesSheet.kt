@@ -59,7 +59,7 @@ fun TemplatesSheet(model: EditorModel, core: CoreApi, onDismiss: () -> Unit) {
                     item(key = "h-$title") { Text(tr(title).uppercase(), color = dc.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
                     items(items, key = { it.str("id").orEmpty() }) { t ->
                         Row(
-                            Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).clickable { chosen = t }
+                            Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).hand().clickable { chosen = t }
                                 .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

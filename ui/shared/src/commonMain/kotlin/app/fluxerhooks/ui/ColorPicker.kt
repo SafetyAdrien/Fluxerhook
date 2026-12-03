@@ -251,6 +251,7 @@ internal fun SvSquare(h: Float, s: Float, b: Float, onChange: (Float, Float) -> 
             .fillMaxWidth()
             .aspectRatio(1.6f)
             .clip(Shapes.lg)
+            .cursor(androidx.compose.ui.input.pointer.PointerIcon.Crosshair)
             .pointerInput(Unit) { detectTapGestures { update(it, size) } }
             .pointerInput(Unit) {
                 detectDragGestures(onDragStart = { update(it, size) }) { change, _ -> change.consume(); update(change.position, size) }
@@ -271,6 +272,7 @@ private fun GradientBar(fraction: Float, background: DrawScope.() -> Unit, onCha
         Modifier
             .fillMaxWidth()
             .height(28.dp)
+            .hand()
             .pointerInput(Unit) { detectTapGestures { latest((it.x / size.width).coerceIn(0f, 1f)) } }
             .pointerInput(Unit) {
                 detectDragGestures(onDragStart = { latest((it.x / size.width).coerceIn(0f, 1f)) }) { change, _ ->
@@ -387,7 +389,7 @@ private fun SwatchRow(title: String, colors: List<Long>, current: Long, emptyHin
                         .clip(CircleShape)
                         .drawBehind { checker(); drawRect(c.toColor()) }
                         .border(if (sel) 3.dp else 1.dp, if (sel) dc.header else dc.divider, CircleShape)
-                        .combinedClickable(onClick = { onPick(c) }, onLongClick = onLong?.let { { it(c) } }),
+                        .hand().combinedClickable(onClick = { onPick(c) }, onLongClick = onLong?.let { { it(c) } }),
                 )
             }
         }

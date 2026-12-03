@@ -6,6 +6,8 @@
 
 package app.fluxerhooks.ui.preview
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,7 +102,7 @@ fun ButtonPreview(b: JsonObject, scale: Float) {
             .clip(ComponentShape)
             .background(if (disabled) bg.copy(alpha = 0.5f) else bg)
             .border(BorderWidth, Color.White.copy(alpha = 0.08f), ComponentShape)
-            .clickable(enabled = !disabled && style == BS.LINK) { b.str("url")?.let { runCatching { uri.openUri(it) } } }
+            .hand(!disabled && style == BS.LINK).clickable(enabled = !disabled && style == BS.LINK) { b.str("url")?.let { runCatching { uri.openUri(it) } } }
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

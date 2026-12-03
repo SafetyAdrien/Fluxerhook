@@ -1,5 +1,7 @@
 package app.fluxerhooks.ui.desktop
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -164,7 +166,7 @@ private fun Outline(model: EditorModel, ds: DesktopState, compact: Boolean, goTo
                         OutlineRow(if (err) Ic.Error else Ic.Warning, issue.message, true, tint = if (err) dc.danger else dc.warning) { goTo(issue.path) }
                     } else {
                         Row(
-                            Modifier.fillMaxWidth().clip(Shapes.md).clickable { goTo(issue.path) }.padding(horizontal = 8.dp, vertical = 7.dp),
+                            Modifier.fillMaxWidth().clip(Shapes.md).hand().clickable { goTo(issue.path) }.padding(horizontal = 8.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.Top,
                         ) {
                             Icon(if (err) Ic.Error else Ic.Warning, null, tint = if (err) dc.danger else dc.warning, modifier = Modifier.padding(top = 2.dp).size(16.dp))
@@ -211,7 +213,7 @@ private fun OutlineRow(
     val row = @Composable {
         Row(
             Modifier.fillMaxWidth().height(36.dp).clip(Shapes.md).background(if (selected) dc.selected else Color.Transparent)
-                .clickable(enabled = enabled, onClick = onClick).padding(horizontal = if (compact) 0.dp else 8.dp),
+                .hand(enabled).clickable(enabled = enabled, onClick = onClick).padding(horizontal = if (compact) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
         ) {
@@ -292,7 +294,7 @@ private fun MessageChildren(model: EditorModel, ds: DesktopState, i: Int, m: Dra
     @Composable
     fun child(icon: @Composable () -> Unit, text: String, onClick: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
         Row(
-            Modifier.fillMaxWidth().height(31.dp).clip(Shapes.md).clickable(onClick = onClick).padding(start = 32.dp, end = 8.dp),
+            Modifier.fillMaxWidth().height(31.dp).clip(Shapes.md).hand().clickable(onClick = onClick).padding(start = 32.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()

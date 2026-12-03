@@ -63,7 +63,7 @@ private fun Collapsible(title: String, count: Int?, icon: ImageVector, initially
     val rot by animateFloatAsState(if (open) 0f else -90f, label = "rot")
     Column(Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
         Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().hand().clickable { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, null, tint = dc.interactive, modifier = Modifier.size(20.dp))
@@ -82,7 +82,7 @@ private fun Collapsible(title: String, count: Int?, icon: ImageVector, initially
 private fun MentionRow(label: String, sub: String?, color: Color?, leading: @Composable () -> Unit, onClick: () -> Unit) {
     val dc = Dc.c
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().hand().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
@@ -338,7 +338,7 @@ private fun EmojiHeader(name: String) {
 @Composable
 private fun EmojiCell(e: EmojiInfo, onClick: () -> Unit) {
     val host = LocalStaticHost.current
-    Box(Modifier.size(48.dp).clip(Shapes.sm).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(Shapes.sm).hand().clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         AsyncImage("$host/emoji/${e.codepoints}.svg?v=2", ":${e.name}:", modifier = Modifier.size(32.dp))
     }
 }
@@ -346,7 +346,7 @@ private fun EmojiCell(e: EmojiInfo, onClick: () -> Unit) {
 @Composable
 private fun CustomEmojiCell(e: NamedItem, onClick: () -> Unit) {
     val media = LocalMediaHost.current
-    Box(Modifier.size(48.dp).clip(Shapes.sm).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(Shapes.sm).hand().clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         AsyncImage("$media/emojis/${e.id}.webp?size=64&quality=lossless${if (e.animated) "&animated=true" else ""}", e.name, modifier = Modifier.size(32.dp))
     }
 }
@@ -403,7 +403,7 @@ fun FilesSheet(model: EditorModel, field: ActiveField, onDismiss: () -> Unit) {
             fileKinds.forEachIndexed { k, kind ->
                 val sel = k == tab
                 Row(
-                    Modifier.clip(CircleShape).background(if (sel) dc.brand else dc.btnSecondary).clickable { tab = k }
+                    Modifier.clip(CircleShape).background(if (sel) dc.brand else dc.btnSecondary).hand().clickable { tab = k }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -462,7 +462,7 @@ private fun DropZone(state: DropState, enabled: Boolean, onClick: () -> Unit) {
                     ),
                 )
             }
-            .clickable(enabled = enabled, onClick = onClick)
+            .hand(enabled).clickable(enabled = enabled, onClick = onClick)
             .padding(20.dp),
         contentAlignment = Alignment.Center,
     ) {

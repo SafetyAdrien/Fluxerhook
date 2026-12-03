@@ -111,7 +111,7 @@ fun AutomationsContent(core: CoreApi, editor: EditorModel) {
                     Spacer(Modifier.width(8.dp))
                     Text(a.str("name").orEmpty(), color = dc.header, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Switch(
-                        enabled, { v -> runCatching { core.toggleAutomation(id, v) }; reload() },
+                        enabled, { v -> runCatching { core.toggleAutomation(id, v) }; reload() }, modifier = Modifier.hand(),
                         colors = SwitchDefaults.colors(checkedTrackColor = dc.brand, checkedThumbColor = dc.brandText, checkedBorderColor = dc.brand),
                     )
                 }
@@ -191,7 +191,7 @@ private fun AutomationEditor(core: CoreApi, editor: EditorModel, initial: JsonOb
         Segmented(listOf("once" to "Une fois", "interval" to "Intervalle", "daily" to "Jour", "weekly" to "Semaine"), kind, { kind = it })
         FieldLabel(if (kind == "once") "Date et heure" else if (kind == "interval") "Premier envoi" else "Heure (et date de début)")
         Row(
-            Modifier.fillMaxWidth().clip(Shapes.md).background(dc.input).clickable { picking = true }.padding(12.dp),
+            Modifier.fillMaxWidth().clip(Shapes.md).background(dc.input).hand().clickable { picking = true }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Ic.Calendar, null, tint = dc.brand, modifier = Modifier.size(20.dp))
@@ -252,7 +252,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val dc = Dc.c
     Text(
         tr(label), color = if (selected) dc.brandText else dc.header, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape).background(if (selected) dc.brand else dc.btnSecondary).clickable(onClick = onClick)
+        modifier = Modifier.clip(CircleShape).background(if (selected) dc.brand else dc.btnSecondary).hand().clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }

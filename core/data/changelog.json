@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "beta-0.7",
+      "date": "2026-12-03",
+      "title": "Curseurs de bureau et icône dans la barre des tâches",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "fix", "text": "Linux : le curseur de la souris suit ce qu'il survole : une main sur tout ce qui se clique (boutons, liens, menus, onglets, interrupteurs, curseurs à glisser), la flèche quand c'est désactivé, le curseur « déplacer » sur les poignées de glisser-déposer et une croix dans le sélecteur de couleur." },
+        { "kind": "fix", "text": "Linux : l'icône de l'app s'affiche enfin dans la barre des tâches, le sélecteur de fenêtres et la barre de titre : l'AppImage tient à jour sa propre entrée du menu des applications (comme Fluxer) avec l'icône choisie, et la fenêtre porte le même nom que cette entrée." }
+      ]
+    },
+    {
       "version": "beta-0.6",
       "date": "2026-12-03",
       "title": "Une vraie interface de bureau sous Linux",

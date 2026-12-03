@@ -2,6 +2,8 @@
 
 package app.fluxerhooks.ui.editor
 
+import app.fluxerhooks.ui.hand
+
 import app.fluxerhooks.ui.theme.icicles
 import app.fluxerhooks.ui.tr
 import androidx.compose.foundation.background
@@ -237,7 +239,7 @@ private fun BoxScope.IssuesPopup(model: EditorModel, goTo: (String) -> Unit) {
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(dc.solid(dc.bgFloating))
                 .border(app.fluxerhooks.ui.theme.BorderWidth, color.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape)
-                .clickable { open = !open }
+                .hand().clickable { open = !open }
                 .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -285,7 +287,7 @@ private fun BoxScope.IssuesPopup(model: EditorModel, goTo: (String) -> Unit) {
                     if (i > 0) androidx.compose.material3.HorizontalDivider(color = dc.divider, modifier = Modifier.padding(start = 42.dp))
                     val err = issue.severity == Severity.ERROR
                     Row(
-                        Modifier.fillMaxWidth().clickable { open = false; goTo(issue.path) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().hand().clickable { open = false; goTo(issue.path) }.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(if (err) Ic.Error else Ic.Warning, null, tint = if (err) dc.danger else dc.warning, modifier = Modifier.size(18.dp))
@@ -386,7 +388,7 @@ private fun TargetsBox(model: EditorModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     androidx.compose.material3.Checkbox(
-                        t.enabled, { model.setTargetEnabled(t.id, it) },
+                        t.enabled, { model.setTargetEnabled(t.id, it) }, modifier = Modifier.hand(),
                         colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = dc.brand, uncheckedColor = dc.interactive, checkmarkColor = dc.brandText),
                     )
                     Avatar(webhookAvatarUrl(infoOf(t), media), 36.dp, fallbackIndex = app.fluxerhooks.ui.defaultAvatarIndex(webhookId(t)))
@@ -867,7 +869,7 @@ private fun ForumTagPicker(model: EditorModel, base: String, m: DraftMessage, fo
                 tag, selected = on,
                 modifier = Modifier
                     .clip(Shapes.md)
-                    .clickable(enabled = enabled) {
+                    .hand(enabled).clickable(enabled = enabled) {
                         val next = if (on) chosen - tag.id else chosen + tag.id
                         model.setJson("$base/applied_tags", kotlinx.serialization.json.JsonArray(next.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
                     }
@@ -959,7 +961,7 @@ fun ColorField(label: String, color: Long?, onChange: (Long?) -> Unit) {
                 Modifier.size(36.dp).clip(Shapes.md)
                     .background(color?.let { Color(0xFF000000 or it) } ?: dc.bgTertiary)
                     .border(app.fluxerhooks.ui.theme.BorderWidth, if (color == null) dc.interactive.copy(alpha = 0.5f) else dc.divider, Shapes.md)
-                    .clickable { picking = true },
+                    .hand().clickable { picking = true },
                 contentAlignment = Alignment.Center,
             ) {
                 if (color == null) Icon(Ic.Add, "Choisir une couleur", tint = dc.interactive, modifier = Modifier.size(18.dp))
@@ -967,7 +969,7 @@ fun ColorField(label: String, color: Long?, onChange: (Long?) -> Unit) {
             Spacer(Modifier.width(10.dp))
             Text(
                 colorToHex(color).ifEmpty { "Aucune" }, color = if (color != null) dc.text else dc.muted,
-                modifier = Modifier.weight(1f).clickable { picking = true },
+                modifier = Modifier.weight(1f).hand().clickable { picking = true },
             )
             if (color != null) IconAction(Ic.Close, "Retirer la couleur", { onChange(null) }, size = 32.dp)
         }

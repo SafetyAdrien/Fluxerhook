@@ -109,7 +109,7 @@ fun DateTimePickerContent(initialMillis: Long, onDismiss: () -> Unit, onPick: (L
                     val (icon, millis) = pair
                     Row(
                         Modifier.clip(CircleShape).background(dc.btnSecondary)
-                            .clickable { moment = Moment.of(millis()); generation++ }
+                            .hand().clickable { moment = Moment.of(millis()); generation++ }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -130,7 +130,7 @@ fun DateTimePickerContent(initialMillis: Long, onDismiss: () -> Unit, onPick: (L
                     val sel = tab == i
                     Row(
                         Modifier.weight(1f).clip(CircleShape).background(if (sel) dc.brand else Color.Transparent)
-                            .clickable { tab = i }.padding(vertical = 10.dp),
+                            .hand().clickable { tab = i }.padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(item.second, null, tint = if (sel) dc.brandText else dc.interactive, modifier = Modifier.size(18.dp))
@@ -239,7 +239,7 @@ fun TimestampField(iso: String?, onChange: (String?) -> Unit, error: String? = n
             Text(
                 millis?.let { formatFluxerTimestamp(it / 1000, "f") } ?: tr("Aucun"),
                 color = if (millis != null) dc.text else dc.muted,
-                modifier = Modifier.weight(1f).clickable { picking = true },
+                modifier = Modifier.weight(1f).hand().clickable { picking = true },
             )
             DButton("Maintenant", { onChange(millisToIso(nowMs())) }, kind = BtnKind.SECONDARY, small = true)
             if (iso != null) IconAction(Ic.Close, "Retirer", { onChange(null) }, tint = dc.danger, size = 36.dp)

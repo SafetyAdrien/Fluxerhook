@@ -240,7 +240,7 @@ private fun ThemeCard(id: String, label: String, selected: Boolean, modifier: Mo
     val light = remember(id) { if (id == "system") themeColors("light", false, null) else null }
     Column(
         modifier.clip(Shapes.lg).border(if (selected) 1.5.dp else app.fluxerhooks.ui.theme.BorderWidth, if (selected) dc.brand else dc.divider, Shapes.lg)
-            .clickable(onClick = onClick).padding(8.dp),
+            .hand().clickable(onClick = onClick).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().height(52.dp).clip(Shapes.md)) {
@@ -270,7 +270,7 @@ private fun AccentRow(current: String, onPick: (String) -> Unit) {
         Box(
             Modifier.size(38.dp).clip(CircleShape)
                 .background(Brush.linearGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta)))
-                .clickable { custom = true },
+                .hand().clickable { custom = true },
             contentAlignment = Alignment.Center,
         ) { Icon(Ic.Add, "Couleur personnalisée", tint = Color.White, modifier = Modifier.size(20.dp)) }
         for (c in accents) {
@@ -278,7 +278,7 @@ private fun AccentRow(current: String, onPick: (String) -> Unit) {
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(hexColor(c) ?: dc.brand)
                     .border(if (sel) 3.dp else 0.dp, if (sel) dc.header else Color.Transparent, CircleShape)
-                    .clickable { onPick(c) },
+                    .hand().clickable { onPick(c) },
             )
         }
     }
@@ -548,7 +548,7 @@ private fun LanguageRow() {
     val setting = s.str("language", "en")
     val (native, flag) = LANGUAGES.firstOrNull { it.first == I18n.lang }?.second ?: ("English" to "🇬🇧")
     Row(
-        Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).clickable { open = true }.padding(14.dp),
+        Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md).hand().clickable { open = true }.padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(Shapes.md).background(dc.brand.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {

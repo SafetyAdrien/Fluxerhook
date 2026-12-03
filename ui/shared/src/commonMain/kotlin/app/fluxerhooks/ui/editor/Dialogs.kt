@@ -236,10 +236,10 @@ fun SendSheetContent(model: EditorModel, modifier: Modifier = Modifier) {
 private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, content: @Composable RowScope.() -> Unit) {
     val dc = Dc.c
     Row(
-        Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).clickable { onChange(!checked) }.padding(8.dp),
+        Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).hand().clickable { onChange(!checked) }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked, onChange, colors = CheckboxDefaults.colors(checkedColor = dc.brand, uncheckedColor = dc.interactive, checkmarkColor = dc.brandText))
+        Checkbox(checked, onChange, modifier = Modifier.hand(), colors = CheckboxDefaults.colors(checkedColor = dc.brand, uncheckedColor = dc.interactive, checkmarkColor = dc.brandText))
         content()
     }
 }
@@ -313,7 +313,7 @@ fun AddMessageDialog(model: EditorModel, onDismiss: () -> Unit) {
                     .clip(Shapes.md)
                     .background(dc.bgSecondary)
                     .border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
-                    .clickable(onClick = onClick)
+                    .hand().clickable(onClick = onClick)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

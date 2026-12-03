@@ -23,6 +23,9 @@ import java.io.File
  * Icône de l'app : celle de la fenêtre (barre des tâches) change tout de suite ; le choix est gardé
  * dans [dataDir], et l'entrée du menu des applications qui lance cet AppImage prend la même icône.
  */
+/** Identifiant de l'app sur le bureau : nom de l'entrée du menu et classe des fenêtres (WM_CLASS). */
+fun desktopId(dev: Boolean) = if (dev) "fluxerhooks-dev" else "fluxerhooks"
+
 class DesktopHost(
     cacheDir: String,
     private val dataDir: String,
@@ -92,7 +95,7 @@ class DesktopHost(
     override fun setAppIcon(key: String) {
         iconKey = key
         runCatching { iconChoice.parentFile.mkdirs(); iconChoice.writeText(key) }
-        runCatching { updateMenuEntries(key) }
+        runCatching { syncDesktopEntry() }
     }
 
     /** « Défaut » de FluxerHooks Dev : la version orange. */
@@ -104,25 +107,53 @@ class DesktopHost(
         iconBytes(key)?.let { org.jetbrains.skia.Image.makeFromEncoded(it).toComposeImageBitmap() }
 
     /**
-     * Entrées du menu (~/.local/share/applications) qui lancent cet AppImage : leur `Icon=` pointe
-     * vers l'image choisie, copiée dans [dataDir] (un fichier par icône : le bureau ne garde pas
-     * l'ancienne en cache).
+     * Intégration au bureau d'un AppImage (comme Fluxer le fait pour le sien) : l'entrée
+     * `~/.local/share/applications/<id>.desktop` lance cet AppImage, porte la classe de la fenêtre
+     * ([DESKTOP_ID], que KDE et GNOME rattachent à l'entrée) et l'icône choisie par chemin absolu
+     * (une image par icône : aucun cache d'icônes du thème ne garde l'ancienne). D'autres entrées
+     * qui lancent cet AppImage prennent la même icône. Faite au démarrage et à chaque changement
+     * d'icône ; rien n'est réécrit quand l'entrée est déjà à jour.
      */
-    private fun updateMenuEntries(key: String) {
+    fun syncDesktopEntry() {
         val exe = appImage ?: return
         val home = System.getProperty("user.home")
-        val apps = File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "applications")
-        val entries = apps.listFiles { f -> f.name.endsWith(".desktop") }.orEmpty()
+        val apps = File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "applications").apply { mkdirs() }
+        val bytes = iconBytes(iconKey) ?: return
+        val png = File(dataDir, "icons/app-${iconResource(iconKey).substringAfterLast('/')}")
+        if (!png.isFile || !png.readBytes().contentEquals(bytes)) png.apply { parentFile.mkdirs(); writeBytes(bytes) }
+        var changed = false
+        val own = File(apps, "${desktopId(dev)}.desktop")
+        val name = if (dev) "FluxerHooks Dev" else "FluxerHooks"
+        val entry = listOf(
+            "[Desktop Entry]",
+            "Type=Application",
+            "Name=$name",
+            "GenericName=Webhook editor for Fluxer",
+            "GenericName[fr]=Éditeur de webhooks pour Fluxer",
+            "Comment=Create, preview and send rich messages on Fluxer" + if (dev) " (Dev channel)" else "",
+            "Comment[fr]=Crée, prévisualise et envoie des messages riches sur Fluxer" + if (dev) " (canal Dev)" else "",
+            "Exec=\"$exe\" %U",
+            "TryExec=$exe",
+            "Icon=${png.path}",
+            "Terminal=false",
+            "Categories=Development;",
+            "Keywords=fluxer;webhook;discohook;",
+            "StartupWMClass=${desktopId(dev)}",
+            "StartupNotify=true",
+            "SingleMainWindow=true",
+            "X-Generated-By=fluxerhooks",
+        ).joinToString("\n", postfix = "\n")
+        if (runCatching { own.readText() }.getOrNull() != entry) { own.writeText(entry); changed = true }
+        // autres entrées qui lancent cet AppImage (créées à la main) : même icône
+        val others = apps.listFiles { f -> f.name.endsWith(".desktop") && f.name != own.name }.orEmpty()
             .filter { f -> runCatching { f.readLines() }.getOrDefault(emptyList()).any { it.startsWith("Exec=") && it.contains(exe) } }
-        if (entries.isEmpty()) return
-        val bytes = iconBytes(key) ?: return
-        val png = File(dataDir, "icons/app-${iconResource(key).substringAfterLast('/')}").apply { parentFile.mkdirs(); writeBytes(bytes) }
-        for (entry in entries) {
-            val lines = entry.readLines().map { if (it.startsWith("Icon=")) "Icon=${png.path}" else it }
-            entry.writeText(lines.joinToString("\n", postfix = "\n"))
+        for (other in others) {
+            val lines = other.readLines()
+            val next = lines.map { if (it.startsWith("Icon=")) "Icon=${png.path}" else it }
+            if (next != lines) { other.writeText(next.joinToString("\n", postfix = "\n")); changed = true }
         }
-        // KDE relit ses entrées de menu ; ailleurs, l'icône change au prochain affichage du menu.
-        which("kbuildsycoca6")?.let { runCatching { ProcessBuilder(it).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() } }
+        // KDE relit ses entrées de menu ; ailleurs, le menu les relit tout seul.
+        if (changed) which("kbuildsycoca6")?.let { runCatching { ProcessBuilder(it).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() } }
     }
 
     override fun openUrl(url: String) {
@@ -154,4 +185,10 @@ class DesktopHost(
 
     private fun which(cmd: String): String? =
         System.getenv("PATH").orEmpty().split(':').map { File(it, cmd) }.firstOrNull { it.canExecute() }?.path
+
+    init {
+        // Entrée du menu et icône à jour dès le lancement (après une mise à jour aussi). En dernier :
+        // les propriétés de la classe (icône choisie…) sont alors toutes initialisées.
+        Thread { runCatching { syncDesktopEntry() } }.apply { isDaemon = true }.start()
+    }
 }

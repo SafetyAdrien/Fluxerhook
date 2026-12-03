@@ -2,6 +2,8 @@
 
 package app.fluxerhooks.ui.desktop
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -194,7 +196,7 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
 private fun FilterRow(icon: ImageVector, label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     val dc = Dc.c
     Row(
-        Modifier.fillMaxWidth().height(38.dp).clip(Shapes.md).background(if (selected) dc.selected else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        Modifier.fillMaxWidth().height(38.dp).clip(Shapes.md).background(if (selected) dc.selected else Color.Transparent).hand().clickable(onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = if (selected) dc.header else dc.interactive, modifier = Modifier.size(19.dp))
@@ -212,7 +214,7 @@ private fun LibCard(title: String, meta: String, preview: String, selected: Bool
     Column(
         Modifier.clip(shape).background(dc.bgPrimary)
             .border(if (selected) 2.dp else BorderWidth, if (selected) dc.brand else dc.border, shape)
-            .clickable(onClick = onClick),
+            .hand().clickable(onClick = onClick),
     ) {
         Row(Modifier.fillMaxWidth().height(112.dp).background(dc.chat).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(24.dp).clip(CircleShape).background(accent))
@@ -420,7 +422,7 @@ private fun BotCard(profile: ProfileModel, status: String, activity: String?, on
                 val online = state?.status == "online" || state?.status == "connecting" || state?.status == "reconnecting"
                 Text(tr("En ligne"), color = dc.header, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 Spacer(Modifier.width(8.dp))
-                Switch(online, { profile.setBotOnline(it) }, colors = SwitchDefaults.colors(checkedTrackColor = dc.positive, checkedThumbColor = Color.White, checkedBorderColor = dc.positive))
+                Switch(online, { profile.setBotOnline(it) }, modifier = Modifier.hand(), colors = SwitchDefaults.colors(checkedTrackColor = dc.positive, checkedThumbColor = Color.White, checkedBorderColor = dc.positive))
             }
         }
         HorizontalDivider(color = dc.divider)
@@ -460,7 +462,7 @@ internal fun AccountsScreen(profile: ProfileModel) {
                 }
                 // ajouter un compte
                 Column(
-                    Modifier.width(320.dp).height(200.dp).clip(Shapes.lg).border(1.dp, dc.border, Shapes.lg).clickable { login = null; loginOpen = true },
+                    Modifier.width(320.dp).height(200.dp).clip(Shapes.lg).border(1.dp, dc.border, Shapes.lg).hand().clickable { login = null; loginOpen = true },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(Ic.Add, null, tint = dc.interactive, modifier = Modifier.size(28.dp))

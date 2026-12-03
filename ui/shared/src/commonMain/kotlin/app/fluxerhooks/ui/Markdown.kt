@@ -578,7 +578,7 @@ private fun BlockSpoiler(n: JsonObject, md: Md, style: TextStyle) {
         Modifier
             .clip(RoundedCornerShape(6.dp))
             .background(if (shown) dc.md.spoilerRevealed else textColor.copy(alpha = textColor.alpha * 0.16f))
-            .then(if (shown) Modifier else Modifier.border(1.dp, textColor.copy(alpha = textColor.alpha * 0.1f), RoundedCornerShape(6.dp)).clickable { md.reveal(n) })
+            .then(if (shown) Modifier else Modifier.border(1.dp, textColor.copy(alpha = textColor.alpha * 0.1f), RoundedCornerShape(6.dp)).hand().clickable { md.reveal(n) })
             .padding(md.rem * 0.5f),
     ) {
         Column(Modifier.alpha(if (shown) 1f else 0f)) { Flow(n.kids(), md, style) }

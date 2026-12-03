@@ -8,6 +8,8 @@
 
 package app.fluxerhooks.ui.editor
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -529,7 +531,7 @@ private fun EmojiField(model: EditorModel, path: String, emoji: JsonObject?) {
                 Box(
                     Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(dc.input)
                         .border(BorderWidth, if (issueAt(path) != null) dc.danger else dc.divider, RoundedCornerShape(12.dp))
-                        .clickable { picking = true },
+                        .hand().clickable { picking = true },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (emoji != null) app.fluxerhooks.ui.preview.ComponentEmoji(emoji, 30.dp)
@@ -538,7 +540,7 @@ private fun EmojiField(model: EditorModel, path: String, emoji: JsonObject?) {
                 if (emoji != null) {
                     Box(
                         Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp).size(22.dp).clip(CircleShape).background(dc.danger)
-                            .border(2.dp, dc.solid(dc.bgSecondary), CircleShape).clickable { model.remove(path) },
+                            .border(2.dp, dc.solid(dc.bgSecondary), CircleShape).hand().clickable { model.remove(path) },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Ic.Close, tr("Retirer l'emoji"), tint = Color.White, modifier = Modifier.size(14.dp)) }
                 }
@@ -653,7 +655,7 @@ private fun ButtonStylePicker(selected: Int, onSelect: (Int) -> Unit) {
                 Row(
                     Modifier.heightIn(min = 32.dp).clip(ComponentShape).background(bg)
                         .border(BorderWidth, Color.White.copy(alpha = 0.08f), ComponentShape)
-                        .clickable { onSelect(style) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                        .hand().clickable { onSelect(style) }.padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (sel) { Icon(Ic.Check, null, tint = fg, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)) }

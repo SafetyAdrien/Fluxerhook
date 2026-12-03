@@ -118,7 +118,7 @@ fun PreviewPane(
     viewing?.let { model ->
         Dialog(onDismissRequest = { viewing = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f)).clickable { viewing = null },
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f)).hand().clickable { viewing = null },
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(model, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().padding(8.dp))
@@ -353,7 +353,7 @@ internal fun Spoilerable(spoiler: Boolean, modifier: Modifier = Modifier, conten
                 Modifier
                     .matchParentSize()
                     .background(if (supportsBlur) Color.Black.copy(alpha = 0.35f) else Dc.c.spoilerBg)
-                    .clickable { revealed = true },
+                    .hand().clickable { revealed = true },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -371,7 +371,7 @@ private fun Tile(item: MosaicItem, modifier: Modifier) {
     Spoilerable(item.spoiler, modifier.clip(RoundedCornerShape(4.dp)).background(Dc.c.bgTertiary)) { extra ->
         AsyncImage(
             item.model, item.description, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().then(extra).clickable { open(item.model) },
+            modifier = Modifier.fillMaxSize().then(extra).hand().clickable { open(item.model) },
         )
     }
 }
@@ -396,7 +396,7 @@ fun NaturalImage(model: Any?, modifier: Modifier = Modifier, maxHeight: Int = 35
     ) { extra ->
         androidx.compose.foundation.Image(
             painter, description, contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().then(extra).clickable { open(model) },
+            modifier = Modifier.fillMaxSize().then(extra).hand().clickable { open(model) },
         )
     }
 }
@@ -488,7 +488,7 @@ fun EmbedPreview(e: JsonObject, resolver: MediaResolver, extraImages: List<Strin
                         a.s("icon_url")?.let { Avatar(resolver.model(it)?.toString(), 24.dp); Spacer(Modifier.width(8.dp)) }
                         Text(
                             a.str("name") ?: "", color = dc.header, fontWeight = FontWeight.SemiBold, fontSize = s(14f),
-                            modifier = a.s("url")?.let { u -> Modifier.clickable { runCatching { uri.openUri(u) } } } ?: Modifier,
+                            modifier = a.s("url")?.let { u -> Modifier.hand().clickable { runCatching { uri.openUri(u) } } } ?: Modifier,
                         )
                     }
                 }
@@ -499,7 +499,7 @@ fun EmbedPreview(e: JsonObject, resolver: MediaResolver, extraImages: List<Strin
                         style = TextStyle(fontSize = s(16f), lineHeight = s(22f), fontWeight = FontWeight.SemiBold),
                         color = if (link != null) dc.link else dc.header,
                         modifier = Modifier.padding(top = 8.dp).then(
-                            if (link != null) Modifier.clickable { runCatching { uri.openUri(link) } } else Modifier,
+                            if (link != null) Modifier.hand().clickable { runCatching { uri.openUri(link) } } else Modifier,
                         ),
                     )
                 }

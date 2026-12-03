@@ -4,6 +4,8 @@
 
 package app.fluxerhooks.ui.settings
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -153,7 +155,7 @@ fun AppIconRow(model: AppIconModel, onOpen: () -> Unit) {
     val dc = Dc.c
     val shown = appIcon(model.pending?.key ?: model.current)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().hand().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         model.image(shown.key)?.let { Image(it, null, Modifier.size(40.dp)) }
@@ -209,7 +211,7 @@ private fun IconTile(model: AppIconModel, icon: AppIconOption, selected: Boolean
     val dc = Dc.c
     Column(
         // 4 par ligne sur un téléphone, assez large pour « Bulle de nœuds » sur deux lignes
-        Modifier.width(82.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.width(82.dp).clip(RoundedCornerShape(14.dp)).hand().clickable(onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -260,6 +262,6 @@ fun AppIconCountdown(model: AppIconModel, modifier: Modifier = Modifier) {
             )
             Text(tr("L'app redémarre dans {0} s…", "0" to model.seconds), color = dc.muted, fontSize = 13.sp)
         }
-        TextButton({ model.cancel() }) { Text(tr("Annuler"), color = dc.link, fontWeight = FontWeight.SemiBold) }
+        TextButton({ model.cancel() }, modifier = Modifier.hand()) { Text(tr("Annuler"), color = dc.link, fontWeight = FontWeight.SemiBold) }
     }
 }

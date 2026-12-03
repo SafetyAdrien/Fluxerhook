@@ -26,6 +26,8 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "app.fluxerhooks.desktop.MainKt"
+        // classe des fenêtres = entrée du menu (Main.kt › setWindowClass), pour l'icône de la barre des tâches
+        jvmArgs += listOf("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
             packageName = "fluxerhooks"

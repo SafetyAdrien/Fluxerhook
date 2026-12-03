@@ -77,7 +77,7 @@ fun BotSystemsContent(core: CoreApi, guilds: List<GuildRow>?) {
             val info = kindInfo(s.str("kind").orEmpty())
             Column(
                 Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, if (enabled) dc.brand else dc.divider, Shapes.md)
-                    .clickable { editing = s.str("kind").orEmpty() to s }.padding(14.dp),
+                    .hand().clickable { editing = s.str("kind").orEmpty() to s }.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -85,7 +85,7 @@ fun BotSystemsContent(core: CoreApi, guilds: List<GuildRow>?) {
                     Spacer(Modifier.width(8.dp))
                     Text(s.str("name").orEmpty(), color = dc.header, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Switch(
-                        enabled, { v -> scope.launch { runCatching { core.toggleBotSystem(id, v) }; reload() } },
+                        enabled, { v -> scope.launch { runCatching { core.toggleBotSystem(id, v) }; reload() } }, modifier = Modifier.hand(),
                         colors = SwitchDefaults.colors(checkedTrackColor = dc.brand, checkedThumbColor = dc.brandText, checkedBorderColor = dc.brand),
                     )
                 }
@@ -178,7 +178,7 @@ private fun SystemEditor(core: CoreApi, guilds: List<GuildRow>?, kind: String, i
             pairs.forEachIndexed { i, p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(48.dp).clip(Shapes.md).background(dc.input).clickable { picker = i },
+                        Modifier.size(48.dp).clip(Shapes.md).background(dc.input).hand().clickable { picker = i },
                         contentAlignment = Alignment.Center,
                     ) {
                         val e = p.emoji

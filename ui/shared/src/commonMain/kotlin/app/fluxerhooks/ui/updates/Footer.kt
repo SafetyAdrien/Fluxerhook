@@ -1,6 +1,8 @@
 // Pied de page de l'éditeur et des paramètres, repris de DiscoAppHooks (ui/Footer.kt).
 package app.fluxerhooks.ui.updates
 
+import app.fluxerhooks.ui.hand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +73,7 @@ private fun FooterLink(icon: ImageVector, label: String, onClick: () -> Unit) {
     val dc = Dc.c
     Row(
         Modifier.clip(CircleShape).background(dc.bgSecondary).border(BorderWidth, dc.divider, CircleShape)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+            .hand().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = dc.interactive, modifier = Modifier.size(16.dp))

@@ -124,6 +124,8 @@ val LocalBottomInset = staticCompositionLocalOf { 0.dp }
  */
 @Composable
 fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
+    // curseurs de souris de bureau (Modifier.hand) : seulement dans l'app de bureau
+    DesktopPlatform.active = host.desktopLayout
     val scope = rememberCoroutineScope()
     val model = remember { EditorModel(core, scope) }
     val settings = remember { SettingsModel(core) }
@@ -388,7 +390,7 @@ private fun FloatingTabBar(current: Tab, errors: Int, modifier: Modifier, onSele
                     Modifier
                         .clip(CircleShape)
                         .background(bg)
-                        .clickable { onSelect(tab) }
+                        .hand().clickable { onSelect(tab) }
                         .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 600f))
                         .heightIn(min = 48.dp)
                         .padding(horizontal = if (selected) 18.dp else 16.dp),
@@ -472,7 +474,7 @@ private fun PreviewBubble(onOpen: () -> Unit) {
                             }
                         }
                     }
-                    .clickable(onClick = onOpen),
+                    .hand().clickable(onClick = onOpen),
                 contentAlignment = Alignment.Center,
             ) { Icon(Ic.Preview, "Aperçu", tint = dc.brandText, modifier = Modifier.size(26.dp)) }
         }
@@ -485,7 +487,7 @@ private fun PreviewBubble(onOpen: () -> Unit) {
             val shape = if (side > 0) RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp) else RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp)
             Box(
                 Modifier.size(26.dp, 56.dp).shadow(6.dp, shape).clip(shape).background(dc.brand)
-                    .clickable {
+                    .hand().clickable {
                         docked = false
                         scope.launch { x.animateTo(if (side > 0) w - size - margin else margin, springSpec) }
                     },

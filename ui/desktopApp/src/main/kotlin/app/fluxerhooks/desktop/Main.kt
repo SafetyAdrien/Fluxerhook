@@ -17,7 +17,25 @@ import java.net.InetAddress
  * FluxerHooks Dev (future Canary, `FLUXERHOOKS_CHANNEL=dev`, posé par le lanceur de son AppImage) est
  * une app à part, comme sur Android : dossiers `fluxerhooks-dev`, fenêtre « FluxerHooks Dev ».
  */
-fun main() = application {
+fun main() {
+    setWindowClass(desktopId(System.getenv("FLUXERHOOKS_CHANNEL") == "dev"))
+    app()
+}
+
+/**
+ * Classe des fenêtres (WM_CLASS) : par défaut le nom de la classe Java (« app-fluxerhooks-desktop-
+ * MainKt ») ; ici le nom de l'entrée du menu, que KDE et GNOME utilisent pour l'icône de la barre
+ * des tâches. Il faut `--add-opens java.desktop/sun.awt.X11` (build.gradle.kts) ; sans, la classe
+ * Java reste.
+ */
+private fun setWindowClass(name: String) {
+    runCatching {
+        val toolkit = java.awt.Toolkit.getDefaultToolkit()
+        toolkit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, name)
+    }
+}
+
+private fun app() = application {
     val dev = System.getenv("FLUXERHOOKS_CHANNEL") == "dev"
     val dirName = if (dev) "fluxerhooks-dev" else "fluxerhooks"
     val home = System.getProperty("user.home")

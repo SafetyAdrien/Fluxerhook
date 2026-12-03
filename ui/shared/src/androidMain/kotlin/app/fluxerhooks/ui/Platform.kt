@@ -4,6 +4,9 @@ actual val supportsBlur: Boolean = android.os.Build.VERSION.SDK_INT >= 31
 
 actual fun fileLength(path: String): Long = java.io.File(path).length()
 
+/** Android : pas de curseur de bureau (Modifier.cursor ne fait rien hors du bureau). */
+actual val MoveCursor: androidx.compose.ui.input.pointer.PointerIcon = androidx.compose.ui.input.pointer.PointerIcon.Default
+
 actual fun deleteUpdateFiles(dir: String) {
     java.io.File(dir).listFiles()?.forEach { f ->
         if (f.isFile && f.name.startsWith("fluxerhooks", ignoreCase = true)) f.delete()
