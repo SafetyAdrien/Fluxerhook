@@ -223,8 +223,14 @@ sous Linux).
 - **Raccourcis** (`DesktopKeys`, branchés dans `Main.kt`) : `Ctrl K` palette, `Ctrl ↵` envoyer, `Ctrl Z` /
   `Ctrl Maj Z` annuler / rétablir, `Ctrl N` nouveau message, `Ctrl E` embed, `Ctrl D` dupliquer, `Alt ↑ ↓`
   déplacer, `Ctrl S` sauvegarder, `Ctrl P` aperçu, `Ctrl ,` paramètres, `Échap`.
-- **Largeur** : plan réduit en icônes sous 1250 dp (~1125 px), aperçu à la demande sous 1100 dp (~990 px) ;
-  fenêtre de 1440 × 900 au départ, jamais moins de 960 × 640.
+- **Largeur** : éditeur et aperçu redimensionnables par la poignée qui les sépare (minimums 460 et 360 dp,
+  double-clic : 520 dp) ; aperçu à la demande quand ils ne tiennent plus côte à côte ; plan réduit en icônes
+  sous 1250 dp ; fenêtre de 1440 × 900 au départ, jamais moins de 960 × 640.
+- **Panneaux de gauche** (Document, filtres de la Bibliothèque, serveurs du bot) : épinglés, ou masqués
+  (bande avec le bouton d'épinglage, panneau au survol). Disposition gardée sur l'appareil
+  (`fluxerhooks:desktop:v1`, jamais synchronisée).
+- **Erreurs** : comme sur téléphone, chacune mène à son champ (`IssueNav`) ; sinon `Modifier.issueAnchor`
+  (bureau seulement) fait défiler jusqu'au message ou à ses composants et les entoure de rouge.
 - `./gradlew :ui:shared:jvmTest` dessine chaque écran dans `ui/shared/build/previews/desktop-*.png`
   (`RenderDesktopTest`, raccourcis compris).
 

@@ -130,6 +130,35 @@ internal class DesktopState {
     var richSheet by mutableStateOf<Pair<String, ActiveField>?>(null)
     var savingBackup by mutableStateOf(false)
     var confirmReset by mutableStateOf(false)
+    /** Largeur de l'aperçu (poignée entre l'éditeur et l'aperçu). */
+    var previewWidth by mutableStateOf(DefaultPreviewWidth)
+    /** L'aperçu tient à côté de l'éditeur (sinon il s'ouvre par-dessus, à la demande). */
+    var previewInline by mutableStateOf(true)
+    /** Panneaux de gauche épinglés (« outline », « library », « bot ») ; sinon ils s'ouvrent au survol. */
+    val pinned = mutableStateMapOf("outline" to true, "library" to true, "bot" to true)
+    /** Problème à montrer dans l'éditeur (barre d'état, palette). */
+    var pendingIssue by mutableStateOf<String?>(null)
+    /** Un menu est ouvert depuis le plan : le panneau survolé reste affiché. */
+    var outlineMenuOpen by mutableStateOf(false)
+    /** Enregistre la disposition (posé par la fenêtre). */
+    var persist: () -> Unit = {}
+
+    /** Disposition propre à cet appareil (jamais synchronisée). */
+    fun load(core: CoreApi) {
+        val o = runCatching { core.get(LAYOUT_KEY)?.let { app.fluxerhooks.ui.Lenient.parseToJsonElement(it) as kotlinx.serialization.json.JsonObject } }.getOrNull() ?: return
+        (o["previewWidth"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull()?.let { previewWidth = it.dp }
+        (o["pinned"] as? kotlinx.serialization.json.JsonObject)?.forEach { (k, v) ->
+            (v as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()?.let { pinned[k] = it }
+        }
+    }
+
+    fun save(core: CoreApi) {
+        val json = kotlinx.serialization.json.buildJsonObject {
+            put("previewWidth", kotlinx.serialization.json.JsonPrimitive(previewWidth.value))
+            put("pinned", kotlinx.serialization.json.buildJsonObject { for ((k, v) in pinned) put(k, kotlinx.serialization.json.JsonPrimitive(v)) })
+        }
+        runCatching { core.set(LAYOUT_KEY, json.toString()) }
+    }
 
     fun openSettings(page: String? = null) {
         if (page != null) settingsPage = page
@@ -149,6 +178,9 @@ internal class DesktopState {
         return msgs.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: 0
     }
 }
+
+/** Disposition de la fenêtre (largeur de l'aperçu, panneaux épinglés) : propre à l'appareil. */
+private const val LAYOUT_KEY = "fluxerhooks:desktop:v1"
 
 /** Largeurs de fenêtre (en dp, après l'échelle de bureau) où le plan se réduit, puis l'aperçu se cache. */
 private val CompactOutline = 1250.dp
@@ -171,6 +203,7 @@ internal fun DesktopShellContent(core: CoreApi, model: EditorModel, updates: Upd
         model.notice?.let { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it.text); model.notice = null }
     }
     LaunchedEffect(Unit) { profile.loadAccount(); profile.loadBot(); profile.refreshBackups() }
+    LaunchedEffect(ds) { ds.persist = { ds.save(core) }; ds.load(core) }
     val openDialog = remember { { d: EditorDialog -> ds.dialog = d } }
     val richActions = remember {
         object : RichActions {
@@ -190,7 +223,7 @@ internal fun DesktopShellContent(core: CoreApi, model: EditorModel, updates: Upd
         val compact = maxWidth < CompactOutline
         val narrow = maxWidth < NoPreview
         Column(Modifier.fillMaxSize()) {
-            TopBar(ds, model, profile, narrow)
+            TopBar(ds, model, profile, narrow, previewOverlay = !ds.previewInline)
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Rail(ds, updates)
                 CompositionLocalProvider(
@@ -204,7 +237,7 @@ internal fun DesktopShellContent(core: CoreApi, model: EditorModel, updates: Upd
                             DeskScreen.EDITOR -> EditorScreen(core, model, profile, ds, compact = compact, narrow = narrow)
                             DeskScreen.LIBRARY -> LibraryScreen(core, model, profile, ds, compact = compact)
                             DeskScreen.AUTOMATIONS -> AutomationsScreen(core, model)
-                            DeskScreen.BOT -> BotScreen(core, profile)
+                            DeskScreen.BOT -> BotScreen(core, profile, ds)
                             DeskScreen.ACCOUNTS -> AccountsScreen(profile)
                         }
                     }
@@ -264,7 +297,7 @@ private fun handleKey(e: KeyEvent, ds: DesktopState, model: EditorModel): Boolea
         }
         ctrl && e.key == Key.D -> editor { if (model.state.messages.size < 10) model.duplicate(base) }
         ctrl && e.key == Key.S -> { ds.savingBackup = true; true }
-        ctrl && e.key == Key.P -> { ds.previewHidden = !ds.previewHidden; ds.previewPeek = !ds.previewPeek; true }
+        ctrl && e.key == Key.P -> { if (ds.previewInline) ds.previewHidden = !ds.previewHidden else ds.previewPeek = !ds.previewPeek; true }
         ctrl && e.key == Key.Comma -> { ds.openSettings(); true }
         e.isAltPressed && e.key == Key.DirectionUp && ds.screen == DeskScreen.EDITOR -> {
             if (index > 0) model.move("/messages", index, index - 1); true
@@ -281,7 +314,7 @@ private fun handleKey(e: KeyEvent, ds: DesktopState, model: EditorModel): Boolea
 /* ── barre du haut ────────────────────────────────────────────────────── */
 
 @Composable
-private fun TopBar(ds: DesktopState, model: EditorModel, profile: ProfileModel, narrow: Boolean) {
+private fun TopBar(ds: DesktopState, model: EditorModel, profile: ProfileModel, narrow: Boolean, previewOverlay: Boolean) {
     val dc = Dc.c
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(start = 18.dp, end = 12.dp),
@@ -303,7 +336,8 @@ private fun TopBar(ds: DesktopState, model: EditorModel, profile: ProfileModel, 
         SearchBox(if (narrow) 220.dp else 460.dp) { ds.paletteOpen = true }
         Spacer(Modifier.weight(1f))
         if (ds.screen == DeskScreen.EDITOR) {
-            if (narrow) TopIcon(Ic.Preview, if (ds.previewPeek) "Masquer l'aperçu · Ctrl P" else "Aperçu · Ctrl P", selected = ds.previewPeek) { ds.previewPeek = !ds.previewPeek }
+            if (previewOverlay) TopIcon(Ic.Preview, if (ds.previewPeek) "Masquer l'aperçu · Ctrl P" else "Aperçu · Ctrl P", selected = ds.previewPeek) { ds.previewPeek = !ds.previewPeek }
+            else TopIcon(Ic.Preview, if (ds.previewHidden) "Aperçu · Ctrl P" else "Masquer l'aperçu · Ctrl P", selected = !ds.previewHidden) { ds.previewHidden = !ds.previewHidden }
             TopIcon(Ic.Undo, "Annuler · Ctrl Z", enabled = model.canUndo) { model.undo() }
             TopIcon(Ic.Redo, "Rétablir · Ctrl Maj Z", enabled = model.canRedo) { model.redo() }
             TopIcon(Ic.History, "Historique d'édition") { ds.dialog = EditorDialog.History }
@@ -535,7 +569,10 @@ private fun StatusBar(core: CoreApi, model: EditorModel, profile: ProfileModel, 
             color = dc.muted, fontSize = 12.5.sp,
         )
         if (errors + warnings > 0) {
-            StatusItem(onClick = { ds.go(DeskScreen.EDITOR) }) {
+            StatusItem(onClick = {
+                ds.go(DeskScreen.EDITOR)
+                ds.pendingIssue = model.issues.values.flatten().minByOrNull { if (it.severity == app.fluxerhooks.ui.Severity.ERROR) 0 else 1 }?.path
+            }) {
                 Icon(if (errors > 0) Ic.Error else Ic.Warning, null, tint = if (errors > 0) dc.danger else dc.warning, modifier = Modifier.size(15.dp))
                 Text(
                     tr(if (errors + warnings > 1) "{0} à corriger" else "{0} à corriger", "0" to (errors + warnings)),
@@ -623,7 +660,11 @@ private fun desktopCommands(ds: DesktopState, model: EditorModel, updates: Updat
         Command(tr("Historique d'édition"), Ic.History, actions, null, ed { ds.dialog = EditorDialog.History }),
         Command(tr("Annuler"), Ic.Undo, actions, "Ctrl Z") { model.undo() },
         Command(tr("Rétablir"), Ic.Redo, actions, "Ctrl Maj Z") { model.redo() },
-        Command(tr("Afficher ou masquer l'aperçu"), Ic.Preview, actions, "Ctrl P") { ds.previewHidden = !ds.previewHidden; ds.previewPeek = !ds.previewPeek },
+        Command(tr("Afficher ou masquer l'aperçu"), Ic.Preview, actions, "Ctrl P") { if (ds.previewInline) ds.previewHidden = !ds.previewHidden else ds.previewPeek = !ds.previewPeek },
+        Command(
+            tr(if (ds.pinned["outline"] != false) "Masquer le panneau Document (il s'affiche au survol)" else "Garder le panneau Document affiché"),
+            Ic.Sidebar, actions,
+        ) { ds.pinned["outline"] = ds.pinned["outline"] == false; ds.persist() },
         Command(tr("Réinitialiser l'éditeur"), Ic.Reset, actions, null, ed { ds.confirmReset = true }),
         Command(tr("Éditeur"), Ic.Editor, goTo) { ds.go(DeskScreen.EDITOR) },
         Command(tr("Destinations et profil"), Ic.Webhook, goTo) { ds.go(DeskScreen.EDITOR); ds.selection = DeskSelection.Destinations },

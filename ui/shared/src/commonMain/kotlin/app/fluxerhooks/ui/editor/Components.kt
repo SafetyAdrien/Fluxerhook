@@ -8,6 +8,8 @@
 
 package app.fluxerhooks.ui.editor
 
+import app.fluxerhooks.ui.issueAnchor
+
 import app.fluxerhooks.ui.hand
 
 import androidx.compose.foundation.background
@@ -214,7 +216,7 @@ private fun summary(c: JsonObject): String? = when (c.int("type")) {
 fun ActionRowsSection(model: EditorModel, m: DraftMessage, base: String) {
     val rows = m.componentObjects
     val max = CompLimits.V1_ROWS
-    SectionTitle(tr("Composants · {0}/{1} rangées", "0" to rows.size, "1" to max))
+    SectionTitle(tr("Composants · {0}/{1} rangées", "0" to rows.size, "1" to max), Modifier.issueAnchor("$base/components"))
     ReorderBoxes(rows, { it.ckey }, onMove = { a, b -> model.move("$base/components", a, b) }, spacing = 12.dp) { i, r, handle, dragging ->
         ActionRowEditor(model, "$base/components", i, r, rows.size, m, null, handle, dragging)
     }
@@ -231,7 +233,7 @@ fun ActionRowsSection(model: EditorModel, m: DraftMessage, base: String) {
 fun ComponentsV2Section(model: EditorModel, m: DraftMessage, base: String) {
     val items = m.componentObjects
     val total = remember(items) { Native.app?.countComponents(JsonArray(items).toString()) ?: items.size }
-    SectionTitle(tr("Components V2 · {0}/{1}", "0" to total, "1" to CompLimits.V2_TOTAL_COMPONENTS))
+    SectionTitle(tr("Components V2 · {0}/{1}", "0" to total, "1" to CompLimits.V2_TOTAL_COMPONENTS), Modifier.issueAnchor("$base/components"))
     ComponentList(model, "$base/components", items, m, parent = null)
 }
 

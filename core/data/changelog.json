@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "beta-0.8",
+      "date": "2026-12-03",
+      "title": "Panneaux redimensionnables et erreurs qui mènent au bon endroit",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "feature", "text": "Linux : l'éditeur et l'aperçu se redimensionnent avec la poignée qui les sépare, sans descendre sous une largeur minimale ; double-clic pour revenir à la largeur d'origine. La largeur est gardée sur l'appareil." },
+        { "kind": "feature", "text": "Linux : le panneau Document (et les filtres de la Bibliothèque, les serveurs du bot) s'épingle ou se masque d'un seul bouton ; masqué, il garde une fine bande avec ce bouton et s'ouvre au survol de la souris." },
+        { "kind": "feature", "text": "Linux : comme sur téléphone, chaque erreur mène à son champ (message ouvert, boîtes dépliées, curseur placé) ; une erreur sur un message entier ou ses composants y fait défiler et l'entoure de rouge. Bouton « erreurs à corriger » dans l'en-tête du message, et le compteur de la barre d'état mène à la première." }
+      ]
+    },
+    {
       "version": "beta-0.7",
       "date": "2026-12-03",
       "title": "Curseurs de bureau et icône dans la barre des tâches",

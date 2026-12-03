@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import app.fluxerhooks.core.MemorySecretStorage
 import app.fluxerhooks.core.RustApp
@@ -63,6 +64,7 @@ class RenderDesktopTest {
     private fun render(
         name: String, width: Int = 1440, height: Int = 900, light: Boolean = false, winter: Boolean = false,
         check: ((DesktopState, EditorModel) -> Unit)? = null,
+        act: ((ImageComposeScene) -> Unit)? = null,
         setup: (DesktopState, EditorModel) -> Unit = { _, _ -> },
     ) {
         Native.text = RustText
@@ -95,6 +97,7 @@ class RenderDesktopTest {
         }.use { scene ->
             scene.render()
             repeat(3) { Thread.sleep(400); scene.render(200_000_000) }
+            act?.let { it(scene); repeat(4) { Thread.sleep(300); scene.render(300_000_000) } }
             check?.invoke(ds, model)
             out.writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
         }
@@ -118,6 +121,43 @@ class RenderDesktopTest {
     @Test fun narrow() = render("w1100", width = 1100)
     @Test fun tiny() = render("w900", width = 900) { ds, _ -> ds.previewPeek = false }
     @Test fun winter() = render("winter", winter = true)
+
+    /** Panneau Document masqué : une bande avec son icône, et le panneau par-dessus au survol. */
+    @Test fun outlineUnpinned() = render("outline-unpinned") { ds, _ -> ds.pinned["outline"] = false }
+    @Test fun outlineHover() = render(
+        "outline-hover",
+        setup = { ds, _ -> ds.pinned["outline"] = false },
+        act = { scene ->
+            // la bande est juste à droite de la barre de navigation (76 dp, échelle de bureau 0,9)
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(86f, 300f))
+        },
+    )
+
+    /** Aperçu redimensionné, et ramené dans ses limites quand on le veut trop large. */
+    @Test fun resizedPreview() = render("preview-resized", setup = { ds, _ -> ds.previewWidth = 380.dp })
+    @Test fun previewClamped() = render("preview-clamped", setup = { ds, _ -> ds.previewWidth = 3000.dp })
+
+    /** Erreur sur un message entier (V2) : le message s'ouvre et l'erreur est prise par son point d'arrivée. */
+    @Test fun issueOnMessage() = render("issue-message", check = { ds, model ->
+        assertTrue(ds.selection == DeskSelection.Message(model.state.messages[1].id), "le message de l'erreur est ouvert")
+        assertTrue(IssueNav.target == null, "l'erreur a été prise (défilement, contour rouge)")
+    }) { ds, _ -> ds.pendingIssue = "/messages/1" }
+
+    /** Avertissement sur les composants : on arrive sur leur section. */
+    @Test fun issueOnComponents() = render("issue-components", check = { ds, model ->
+        assertTrue(ds.selection == DeskSelection.Message(model.state.messages[0].id))
+        assertTrue(IssueNav.target == null, "la section des composants l'a prise")
+    }) { ds, _ -> ds.pendingIssue = "/messages/0/components" }
+
+    /** Disposition gardée sur l'appareil : largeur de l'aperçu et panneaux épinglés. */
+    @Test fun layoutSaved() {
+        Native.app = RustApp
+        val dir = kotlin.io.path.createTempDirectory("fh-layout").toFile()
+        val core = RustCore(dir.resolve("data").path, dir.resolve("cache").path, "linux", "test", MemorySecretStorage())
+        DesktopState().apply { previewWidth = 444.dp; pinned["outline"] = false; save(core) }
+        val back = DesktopState().apply { load(core) }
+        assertTrue(back.previewWidth == 444.dp && back.pinned["outline"] == false && back.pinned["library"] == true)
+    }
 
     /** Raccourcis de la fenêtre (Main.kt les passe à DesktopKeys) : palette, paramètres, Échap, nouveau message, annuler. */
     @Test fun shortcuts() = render("shortcuts", check = { ds, model ->

@@ -102,18 +102,20 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
     val q = query.trim().lowercase()
     val backups = profile.backups.filter { (filter != LibFilter.PINNED || it.pinned) && (q.isEmpty() || q in it.name.lowercase() || q in it.preview.lowercase()) }
     val tpls = tplList.filter { q.isEmpty() || q in it.str("name").orEmpty().lowercase() || q in it.str("description").orEmpty().lowercase() }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // filtres
-        if (!compact) {
-            Column(Modifier.width(240.dp).fillMaxHeight().island(snowKey = "desk-1").padding(8.dp)) {
-                Text(tr("Bibliothèque").uppercase(), color = dc.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(8.dp))
-                FilterRow(Ic.Backup, LibFilter.BACKUPS.label, profile.backups.size, filter == LibFilter.BACKUPS) { filter = LibFilter.BACKUPS }
-                FilterRow(Ic.PushPin, LibFilter.PINNED.label, profile.backups.count { it.pinned }, filter == LibFilter.PINNED) { filter = LibFilter.PINNED }
-                FilterRow(Ic.Templates, LibFilter.TEMPLATES.label, tplList.size, filter == LibFilter.TEMPLATES) { filter = LibFilter.TEMPLATES }
-                Spacer(Modifier.weight(1f))
-                Hint("Les sauvegardes et tes modèles suivent tes appareils liés.", Modifier.padding(8.dp))
+    val filtersPanel: @Composable (Modifier, Boolean) -> Unit = { m, _ ->
+            Column(m.island(snowKey = "desk-1").padding(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Bibliothèque").uppercase(), color = dc.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(8.dp).weight(1f))
+                PinButton(ds, "library")
             }
+            FilterRow(Ic.Backup, LibFilter.BACKUPS.label, profile.backups.size, filter == LibFilter.BACKUPS) { filter = LibFilter.BACKUPS }
+            FilterRow(Ic.PushPin, LibFilter.PINNED.label, profile.backups.count { it.pinned }, filter == LibFilter.PINNED) { filter = LibFilter.PINNED }
+            FilterRow(Ic.Templates, LibFilter.TEMPLATES.label, tplList.size, filter == LibFilter.TEMPLATES) { filter = LibFilter.TEMPLATES }
+            Spacer(Modifier.weight(1f))
+            Hint("Les sauvegardes et tes modèles suivent tes appareils liés.", Modifier.padding(8.dp))
         }
+    }
+    val content: @Composable RowScope.() -> Unit = {
         // grille
         Column(Modifier.weight(1f).fillMaxHeight().island(snowKey = "desk-2")) {
             IslandHeader(
@@ -164,6 +166,7 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
                 }
             }
         }
+        Spacer(Modifier.width(8.dp))
         // détail
         Column(Modifier.width(if (compact) 360.dp else 420.dp).fillMaxHeight().island(snowKey = "desk-3")) {
             if (filter == LibFilter.TEMPLATES) {
@@ -177,6 +180,9 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
             }
         }
     }
+    // filtres à gauche, épinglables (fenêtre étroite : en onglets dans l'en-tête)
+    if (compact) Row(Modifier.fillMaxSize()) { content() }
+    else PinnableSide(ds, "library", 240.dp, panel = filtersPanel, main = content)
     if (savingTemplate) {
         val toast = LocalToast.current
         var name by remember { mutableStateOf("") }
@@ -338,7 +344,7 @@ internal fun AutomationsScreen(core: CoreApi, model: EditorModel) {
 /* ═════════════════════════ Bot et serveurs ═════════════════════════ */
 
 @Composable
-internal fun BotScreen(core: CoreApi, profile: ProfileModel) {
+internal fun BotScreen(core: CoreApi, profile: ProfileModel, ds: DesktopState) {
     val dc = Dc.c
     LaunchedEffect(Unit) { profile.loadBot(); while (true) { profile.refreshBotState(); delay(2000) } }
     var connecting by remember { mutableStateOf(false) }
@@ -347,10 +353,9 @@ internal fun BotScreen(core: CoreApi, profile: ProfileModel) {
     val presence = settings?.json?.get("botPresence") as? JsonObject
     val status = presence?.str("status") ?: "online"
     val activity = presence?.str("text")?.takeIf { it.isNotBlank() }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // serveurs du bot
-        Column(Modifier.width(280.dp).fillMaxHeight().island(snowKey = "desk-5")) {
-            IslandHeader("Serveurs du bot", profile.botGuilds?.let { tr(if (it.size > 1) "{0} serveurs" else "{0} serveur", "0" to it.size) })
+    PinnableSide(ds, "bot", 280.dp, panel = { m, _ ->
+        Column(m.island(snowKey = "desk-5")) {
+            IslandHeader("Serveurs du bot", profile.botGuilds?.let { tr(if (it.size > 1) "{0} serveurs" else "{0} serveur", "0" to it.size) }) { PinButton(ds, "bot") }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val guilds = profile.botGuilds
                 when {
@@ -368,6 +373,7 @@ internal fun BotScreen(core: CoreApi, profile: ProfileModel) {
                 }
             }
         }
+    }) {
         // le bot et ses systèmes
         Column(Modifier.weight(1f).fillMaxHeight().island(snowKey = "desk-6").verticalScroll(rememberScrollState())) {
             app.fluxerhooks.ui.DesktopPage(maxWidth = 960.dp) {
@@ -380,7 +386,7 @@ internal fun BotScreen(core: CoreApi, profile: ProfileModel) {
                 }
             }
         }
-    }
+        }
     if (connecting) BotTokenSheet(profile) { connecting = false }
     if (presenceEditing) PresenceSheet(profile, status, activity.orEmpty(), profile.botState?.status == "online") { presenceEditing = false }
 }

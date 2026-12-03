@@ -3,6 +3,13 @@ package app.fluxerhooks.ui.desktop
 import app.fluxerhooks.ui.hand
 
 import androidx.compose.foundation.background
+import app.fluxerhooks.ui.issueAnchor
+import app.fluxerhooks.ui.cursor
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -83,7 +90,9 @@ internal fun EditorScreen(core: CoreApi, model: EditorModel, profile: ProfileMod
     val hasProfile = model.webhookTargets.isNotEmpty()
     /** Ouvre le message et les boîtes du chemin, puis met le curseur dans le champ. */
     val goTo: (String) -> Unit = { raw ->
-        val path = editablePath(raw, hasProfile)
+        // message Components V2 : pas de champ « Contenu », on va droit au message
+        val whole = Regex("^/messages/(\\d+)$").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+        val path = if (whole != null && s.messages.getOrNull(whole)?.componentsV2 == true) raw else editablePath(raw, hasProfile)
         val parts = path.trim('/').split('/')
         val i = if (parts.firstOrNull() == "messages") parts.getOrNull(1)?.toIntOrNull() else null
         val m = i?.let { s.messages.getOrNull(it) }
@@ -91,20 +100,150 @@ internal fun EditorScreen(core: CoreApi, model: EditorModel, profile: ProfileMod
         openBoxes(*boxKeysFor(path, model.state).toTypedArray())
         scope.launch { focusPath(path) }
     }
+    // un problème choisi ailleurs (barre d'état, palette) : on y va
+    LaunchedEffect(ds.pendingIssue) {
+        val p = ds.pendingIssue ?: return@LaunchedEffect
+        ds.pendingIssue = null
+        goTo(p)
+    }
     CompositionLocalProvider(LocalIssues provides model.issues) {
-        Box(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Outline(model, ds, compact, goTo, Modifier.width(if (compact) 68.dp else 290.dp).fillMaxHeight())
-                CenterPanel(core, model, profile, ds, Modifier.weight(1f).fillMaxHeight())
-                if (!narrow && !ds.previewHidden) PreviewPanel(model, profile, Modifier.width(520.dp).fillMaxHeight())
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val pinned = ds.pinned["outline"] != false
+            val outlineWidth = if (!pinned) PeekStripWidth else if (compact) 68.dp else 290.dp
+            // Éditeur et aperçu redimensionnables, chacun au-dessus d'une largeur minimale
+            val previewMax = maxWidth - outlineWidth - 8.dp - MinEditorWidth - SplitterWidth
+            val inline = previewMax >= MinPreviewWidth
+            SideEffect { ds.previewInline = inline }
+            val previewWidth = ds.previewWidth.coerceIn(MinPreviewWidth, previewMax.coerceAtLeast(MinPreviewWidth))
+            PinnableSide(
+                ds, "outline", if (compact) 68.dp else 290.dp, keepOpen = ds.outlineMenuOpen,
+                panel = { m, overlay -> Outline(model, ds, compact && !overlay, goTo, m) },
+            ) {
+                CenterPanel(core, model, profile, ds, goTo, Modifier.weight(1f).fillMaxHeight())
+                if (inline && !ds.previewHidden) {
+                    Splitter(
+                        onDrag = { d -> ds.previewWidth = (ds.previewWidth.coerceIn(MinPreviewWidth, previewMax) - d).coerceIn(MinPreviewWidth, previewMax) },
+                        onEnd = { ds.persist() },
+                        onReset = { ds.previewWidth = DefaultPreviewWidth; ds.persist() },
+                    )
+                    PreviewPanel(model, profile, Modifier.width(previewWidth).fillMaxHeight())
+                }
             }
             // fenêtre étroite : l'aperçu passe par-dessus, à la demande
-            if (narrow && ds.previewPeek) {
+            if (!inline && ds.previewPeek) {
                 PreviewPanel(
                     model, profile,
                     Modifier.align(Alignment.TopEnd).width(460.dp).fillMaxHeight().shadow(24.dp, Shapes.lg),
                 )
             }
+        }
+    }
+}
+
+/** Largeurs : aperçu par défaut, minimums de l'éditeur et de l'aperçu, poignée, bande du panneau masqué. */
+internal val DefaultPreviewWidth = 520.dp
+private val MinEditorWidth = 460.dp
+private val MinPreviewWidth = 360.dp
+private val SplitterWidth = 12.dp
+internal val PeekStripWidth = 38.dp
+
+/** Poignée entre l'éditeur et l'aperçu : glisser pour redimensionner, double-clic pour revenir à la largeur d'origine. */
+@Composable
+private fun Splitter(onDrag: (androidx.compose.ui.unit.Dp) -> Unit, onEnd: () -> Unit, onReset: () -> Unit) {
+    val dc = Dc.c
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val hover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    var dragging by remember { mutableStateOf(false) }
+    Tip("Glisser pour redimensionner · double-clic : largeur d'origine") {
+        Box(
+            Modifier.width(SplitterWidth).fillMaxHeight()
+                .hoverable(hover)
+                .cursor(app.fluxerhooks.ui.ResizeHorizontalCursor)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = { dragging = false; onEnd() },
+                        onDragCancel = { dragging = false; onEnd() },
+                    ) { change, dx -> change.consume(); onDrag(with(density) { dx.toDp() }) }
+                }
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onReset() }) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(4.dp, 48.dp).clip(CircleShape).background(
+                    when {
+                        dragging -> dc.brand
+                        hovered -> dc.interactive.copy(alpha = 0.7f)
+                        else -> dc.border
+                    },
+                ),
+            )
+        }
+    }
+}
+
+/** Le bouton qui garde un panneau de gauche affiché, ou le laisse n'apparaître qu'au survol. */
+@Composable
+internal fun PinButton(ds: DesktopState, key: String, size: androidx.compose.ui.unit.Dp = 32.dp) {
+    val pinned = ds.pinned[key] != false
+    TopIcon(
+        Ic.Sidebar, if (pinned) "Masquer le panneau (il s'affiche au survol)" else "Garder le panneau affiché",
+        selected = pinned, size = size,
+    ) {
+        ds.pinned[key] = !pinned
+        ds.persist()
+    }
+}
+
+/**
+ * Panneau de gauche épinglable ([key] : « outline », « library », « bot »). Épinglé, il reste à sa
+ * place ; sinon une fine bande garde son icône et le panneau glisse par-dessus au survol, jusqu'à ce
+ * que le pointeur le quitte ([keepOpen] : un menu ouvert depuis lui le garde affiché).
+ */
+@Composable
+internal fun PinnableSide(
+    ds: DesktopState, key: String, width: androidx.compose.ui.unit.Dp, keepOpen: Boolean = false,
+    panel: @Composable (Modifier, Boolean) -> Unit,
+    main: @Composable RowScope.() -> Unit,
+) {
+    val dc = Dc.c
+    val pinned = ds.pinned[key] != false
+    val stripHover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val panelHover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val stripHovered by stripHover.collectIsHoveredAsState()
+    val panelHovered by panelHover.collectIsHoveredAsState()
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(pinned, stripHovered, panelHovered, keepOpen) {
+        if (pinned) shown = false
+        else if (stripHovered || panelHovered || keepOpen) shown = true
+        else { kotlinx.coroutines.delay(350); shown = false }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize()) {
+            if (pinned) {
+                panel(Modifier.width(width).fillMaxHeight(), false)
+            } else {
+                // bande du panneau masqué : son icône pour le garder affiché, le survol pour l'ouvrir
+                Column(
+                    Modifier.width(PeekStripWidth).fillMaxHeight().island(snowKey = "peek-$key").hoverable(stripHover).padding(top = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    PinButton(ds, key)
+                    Spacer(Modifier.height(10.dp))
+                    Icon(Ic.ChevronRight, null, tint = dc.interactive.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            main()
+        }
+        if (!pinned && shown) {
+            panel(
+                Modifier.width(maxOf(width, 290.dp)).fillMaxHeight()
+                    .shadow(24.dp, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .hoverable(panelHover),
+                true,
+            )
         }
     }
 }
@@ -123,9 +262,10 @@ private fun Outline(model: EditorModel, ds: DesktopState, compact: Boolean, goTo
                 TopIcon(Ic.Templates, "Modèles", size = 32.dp) { ds.dialog = EditorDialog.Templates }
                 TopIcon(Ic.Import, "Importer JSON ou lien", size = 32.dp) { ds.dialog = EditorDialog.Import() }
                 TopIcon(Ic.Export, "Exporter", size = 32.dp) { ds.dialog = EditorDialog.Export }
+                PinButton(ds, "outline")
             }
         } else {
-            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { PinButton(ds, "outline") }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp)) {
             // destinations
@@ -237,6 +377,7 @@ private fun MessageRow(model: EditorModel, ds: DesktopState, i: Int, m: DraftMes
     val dc = Dc.c
     var menu by remember { mutableStateOf(false) }
     var confirmV2 by remember { mutableStateOf(false) }
+    LaunchedEffect(menu) { ds.outlineMenuOpen = menu }
     val label = model.messageLabel(i)
     val issue = model.issues.entries.filter { it.key == "/messages/$i" || it.key.startsWith("/messages/$i/") }.flatMap { it.value }
     val err = issue.any { it.severity == Severity.ERROR }
@@ -327,12 +468,14 @@ private fun MessageChildren(model: EditorModel, ds: DesktopState, i: Int, m: Dra
 /* ── panneau central ──────────────────────────────────────────────────── */
 
 @Composable
-private fun CenterPanel(core: CoreApi, model: EditorModel, profile: ProfileModel, ds: DesktopState, modifier: Modifier) {
+private fun CenterPanel(core: CoreApi, model: EditorModel, profile: ProfileModel, ds: DesktopState, goTo: (String) -> Unit, modifier: Modifier) {
     val dc = Dc.c
     Column(modifier.island(snowKey = "desk-center")) {
         if (ds.selection == DeskSelection.Destinations) {
             LaunchedEffect(Unit) { openBoxes("targets", "bots", "webhook-profile") }
-            IslandHeader("Destinations et profil", "Où partent les messages, avec quel nom et quel avatar, et le bot facultatif.")
+            IslandHeader("Destinations et profil", "Où partent les messages, avec quel nom et quel avatar, et le bot facultatif.") {
+                IssuesButton(model, goTo, short = false)
+            }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Column(
@@ -350,7 +493,9 @@ private fun CenterPanel(core: CoreApi, model: EditorModel, profile: ProfileModel
         val base = "/messages/$i"
         // en-tête : fil d'Ariane, titre, actions (panneau étroit : envoi en icône)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = maxWidth > 640.dp
+        // place du titre d'abord : libellés complets si la place le permet, sinon compteur et icônes
+        val wide = maxWidth > 820.dp
+        val roomy = maxWidth > 680.dp
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Messages"), color = dc.muted, fontSize = 13.sp)
@@ -375,6 +520,7 @@ private fun CenterPanel(core: CoreApi, model: EditorModel, profile: ProfileModel
                 TopIcon(Ic.ArrowUp, "Monter · Alt ↑", enabled = i > 0) { model.move("/messages", i, i - 1) }
                 TopIcon(Ic.ArrowDown, "Descendre · Alt ↓", enabled = i < count - 1) { model.move("/messages", i, i + 1) }
                 TopIcon(Ic.Delete, "Supprimer", enabled = count > 1) { model.remove(base) }
+                IssuesButton(model, goTo, short = !roomy)
                 Spacer(Modifier.width(4.dp))
                 val sendLabel = if (m.reference.isNotBlank()) "Mettre à jour ce message" else "Envoyer ce message"
                 if (wide) {
@@ -397,11 +543,68 @@ private fun CenterPanel(core: CoreApi, model: EditorModel, profile: ProfileModel
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Column(
-                        Modifier.widthIn(max = 860.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                        // problème sur le message entier : on remonte en haut et il s'entoure de rouge
+                        Modifier.widthIn(max = 860.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).issueAnchor(base).padding(4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         MessageForm(model, profile, i, m, showSend = false)
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Erreurs à corriger, comme la pastille du téléphone : la liste s'ouvre sous le bouton et chaque
+ * erreur mène au champ (message ouvert, boîtes dépliées, défilement, curseur).
+ */
+@Composable
+private fun IssuesButton(model: EditorModel, goTo: (String) -> Unit, short: Boolean) {
+    val dc = Dc.c
+    val errors = model.errorCount
+    val warnings = model.warningCount
+    if (errors + warnings == 0) return
+    var open by remember { mutableStateOf(false) }
+    val color = if (errors > 0) dc.danger else dc.warning
+    val issues = model.issues.values.flatten().sortedBy { if (it.severity == Severity.ERROR) 0 else 1 }
+    Box {
+        Tip(if (errors > 0) "Erreurs à corriger" else "Avertissements") {
+            Row(
+                Modifier.height(32.dp).clip(CircleShape).background(dc.solid(dc.bgFloating))
+                    .border(app.fluxerhooks.ui.theme.BorderWidth, color.copy(alpha = 0.6f), CircleShape)
+                    .hand().clickable { open = true }.padding(start = 10.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (errors > 0) Ic.Error else Ic.Warning, null, tint = color, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (short) "${errors + warnings}"
+                    else if (errors > 0) tr(if (errors > 1) "{0} erreurs à corriger" else "{0} erreur à corriger", "0" to errors)
+                    else tr(if (warnings > 1) "{0} avertissements" else "{0} avertissement", "0" to warnings),
+                    color = dc.header, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1,
+                )
+                Spacer(Modifier.width(2.dp))
+                Icon(Ic.Expand, null, tint = dc.interactive, modifier = Modifier.size(16.dp))
+            }
+        }
+        DMenu(open, { open = false }, title = if (errors > 0) "Fluxer refuserait ces messages en l'état" else null) {
+            for (issue in issues.take(60)) {
+                val err = issue.severity == Severity.ERROR
+                Row(
+                    Modifier.widthIn(min = 360.dp, max = 480.dp).padding(horizontal = 6.dp).clip(Shapes.sm)
+                        .hand().clickable { open = false; goTo(issue.path) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(if (err) Ic.Error else Ic.Warning, null, tint = if (err) dc.danger else dc.warning, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(describePath(issue.path), fontSize = 12.sp, color = dc.muted, maxLines = 1)
+                        Text(issue.message, fontSize = 14.sp, color = dc.text)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Corriger"), color = dc.link, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(Ic.ChevronRight, null, tint = dc.link, modifier = Modifier.size(15.dp))
                 }
             }
         }
