@@ -27,9 +27,17 @@ class UpdateModelTest {
 
     private class Host(dir: File) : AppHost {
         val installed = mutableListOf<String>()
+        /** Android : « Installer des applis inconnues » accordé. */
+        @Volatile var allowed = true
+        var asked = 0
         override val updateAsset = UpdateAsset.APK
         override val updateDir: String = dir.path
-        override fun installUpdate(path: String): String? { installed += path; return null }
+        override val canInstall get() = allowed
+        override fun installUpdate(path: String): String? {
+            if (!allowed) { asked++; return "Autorise l'installation d'applications pour FluxerHooks : l'installation reprendra à ton retour." }
+            installed += path
+            return null
+        }
         override fun openUrl(url: String) {}
     }
 
@@ -47,6 +55,12 @@ class UpdateModelTest {
             File(destPath).apply { parentFile.mkdirs() }.writeText("apk ok")
             return 6
         }
+    }
+
+    /** Premier plan / arrière-plan, notifié aux observateurs comme le ferait l'interface. */
+    private fun foreground(on: Boolean) {
+        AppLifecycle.foreground = on
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
     }
 
     private fun pollOnce(model: UpdateModel) = runBlocking {
@@ -112,5 +126,56 @@ class UpdateModelTest {
         val file = assertNotNull(model.downloaded)
         assertTrue(file.endsWith("/FluxerHooks-beta-9.0.apk"))
         assertEquals(listOf(file), host.installed)
+    }
+
+    /** Android : après l'autorisation d'installer, l'installation repart seule au retour dans l'app. */
+    @Test
+    fun installResumesAfterPermission() = runBlocking {
+        foreground(true)
+        val (core, dir) = setup()
+        val host = Host(dir.resolve("updates")).apply { allowed = false }
+        val model = UpdateModel(fake(core, BuildInfo.VERSION_NAME, next, mutableListOf()), host, CoroutineScope(Dispatchers.Default))
+        val loop = CoroutineScope(Dispatchers.Default).launch { model.run() }
+        model.checkForUpdates(manual = true)
+        withTimeout(5000) { while (model.update == null) delay(20) }
+        model.downloadUpdate()
+        withTimeout(5000) { while (host.asked == 0 || model.installing) delay(20) }
+        assertTrue(host.installed.isEmpty(), "pas d'installation sans l'autorisation")
+        // le réglage du système s'ouvre (app en arrière-plan), l'utilisateur autorise puis revient
+        foreground(false)
+        delay(100)
+        host.allowed = true
+        foreground(true)
+        withTimeout(5000) { while (host.installed.isEmpty()) delay(20) }
+        assertEquals(listOf(model.downloaded), host.installed)
+        assertEquals(1, host.asked)
+        // un autre retour dans l'app ne relance pas l'installation
+        foreground(false)
+        delay(100)
+        foreground(true)
+        delay(300)
+        assertEquals(1, host.installed.size)
+        loop.cancelAndJoin()
+    }
+
+    /** Après une mise à jour, le fichier installé est supprimé ; le reste du dossier n'est pas touché. */
+    @Test
+    fun updateFilesRemovedAfterAnUpdate() = runBlocking {
+        val (core, dir) = setup()
+        val updates = dir.resolve("updates").apply { mkdirs() }
+        val apk = updates.resolve("FluxerHooks-beta-0.1.apk").apply { writeText("apk") }
+        val part = updates.resolve("FluxerHooks-beta-0.1.apk.part").apply { writeText("p") }
+        val other = updates.resolve("notes.txt").apply { writeText("x") }
+        val scope = CoroutineScope(Dispatchers.Default)
+        // même version qu'au dernier lancement : rien n'est supprimé
+        core.set("fluxerhooks:updates:v1", "{\"lastSeenVersion\":\"${BuildInfo.VERSION_NAME}\"}")
+        UpdateModel(core, Host(updates), scope)
+        delay(300)
+        assertTrue(apk.exists() && part.exists())
+        // l'app vient d'être mise à jour
+        core.set("fluxerhooks:updates:v1", """{"lastSeenVersion":"beta-0.0.9"}""")
+        UpdateModel(core, Host(updates), scope)
+        withTimeout(5000) { while (apk.exists() || part.exists()) delay(20) }
+        assertTrue(other.exists())
     }
 }

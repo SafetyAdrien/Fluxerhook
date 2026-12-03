@@ -17,6 +17,7 @@ import app.fluxerhooks.ui.Native
 import app.fluxerhooks.ui.UpdateAsset
 import app.fluxerhooks.ui.UpdateInfo
 import app.fluxerhooks.ui.bool
+import app.fluxerhooks.ui.deleteUpdateFiles
 import app.fluxerhooks.ui.fileLength
 import app.fluxerhooks.ui.nowMs
 import app.fluxerhooks.ui.str
@@ -70,6 +71,8 @@ class UpdateModel(
     var autoCheck by mutableStateOf(state.bool("autoUpdateCheck") ?: true); private set
 
     private var lastUpdateCheck = 0L
+    /** Installation interrompue pour demander l'autorisation d'installer : reprise au retour dans l'app. */
+    private var resumeInstall = false
     private var announced: String? = null
     private var knownTag: String? = null
 
@@ -104,6 +107,9 @@ class UpdateModel(
                 // Mise à jour depuis le dernier lancement : ce qui a changé, une fois.
                 val fresh = changelog.filter { Native.app?.versionIsNewer(it.version, lastSeen) == true }
                 whatsNew = fresh.ifEmpty { changelog.take(1) }
+                // Le fichier qui vient d'être installé (APK, AppImage, .deb) ne sert plus.
+                val dir = host.updateDir
+                if (dir.isNotBlank()) scope.launch(Dispatchers.Default) { runCatching { deleteUpdateFiles(dir) } }
             }
             saveState("lastSeenVersion" to currentVersion)
         }
@@ -167,6 +173,11 @@ class UpdateModel(
     suspend fun run() {
         snapshotFlow { AppLifecycle.foreground }.collectLatest { foreground ->
             if (!foreground) return@collectLatest
+            // Retour du réglage « Installer des applis inconnues » : l'installation continue d'elle-même.
+            if (resumeInstall && downloaded != null && host.canInstall) {
+                resumeInstall = false
+                installUpdate()
+            }
             while (true) {
                 if (autoCheck && updateSource.isNotBlank() && downloadProgress == null && banner == null) pollUpdate()
                 delay(UPDATE_POLL_MS)
@@ -209,6 +220,7 @@ class UpdateModel(
         installing = true
         scope.launch {
             val message = withContext(Dispatchers.Default) { runCatching { host.installUpdate(file) }.getOrElse { describeUpdateError(it) } }
+            resumeInstall = message != null && !host.canInstall
             installing = false
             // messages de la plateforme écrits en français : traduits ici
             message?.let { toast(tr(it)) }

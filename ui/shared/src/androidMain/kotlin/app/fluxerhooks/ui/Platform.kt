@@ -4,6 +4,12 @@ actual val supportsBlur: Boolean = android.os.Build.VERSION.SDK_INT >= 31
 
 actual fun fileLength(path: String): Long = java.io.File(path).length()
 
+actual fun deleteUpdateFiles(dir: String) {
+    java.io.File(dir).listFiles()?.forEach { f ->
+        if (f.isFile && f.name.startsWith("fluxerhooks", ignoreCase = true)) f.delete()
+    }
+}
+
 /**
  * Android : sélecteur du système. Le contenu choisi est copié dans le cache de l'app (le cœur
  * lit un chemin de fichier), puis le cœur en garde sa propre copie.

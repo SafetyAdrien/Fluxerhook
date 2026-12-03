@@ -21,15 +21,18 @@ class AndroidHost(context: Context) : AppHost {
 
     override val updateDir: String get() = File(app.cacheDir, "updates").apply { mkdirs() }.path
 
+    override val canInstall: Boolean
+        get() = Build.VERSION.SDK_INT < 26 || app.packageManager.canRequestPackageInstalls()
+
     override fun installUpdate(path: String): String? {
         val apk = File(path)
         if (!apk.isFile) return "Le fichier téléchargé a disparu : télécharge-le à nouveau."
-        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+        if (!canInstall) {
             app.startActivity(
                 Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-            return "Autorise l'installation d'applications pour FluxerHooks, puis touche à nouveau Installer."
+            return "Autorise l'installation d'applications pour FluxerHooks : l'installation reprendra à ton retour."
         }
         val uri = FileProvider.getUriForFile(app, "${app.packageName}.files", apk)
         val intent = Intent(Intent.ACTION_VIEW)

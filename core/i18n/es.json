@@ -177,7 +177,7 @@
 "Automatisation": "Automatización",
 "Automatisation enregistrée": "Automatización guardada",
 "Automatisations": "Automatizaciones",
-"Autorise l'installation d'applications pour FluxerHooks, puis touche à nouveau Installer.": "Permite instalar aplicaciones a FluxerHooks y vuelve a tocar Instalar.",
+"Autorise l'installation d'applications pour FluxerHooks : l'installation reprendra à ton retour.": "Permite instalar aplicaciones a FluxerHooks: la instalación seguirá cuando vuelvas.",
 "Autorise l’appareil photo pour scanner le QR code affiché sur l’autre appareil.": "Permite la cámara para escanear el código QR del otro dispositivo.",
 "Autoriser l’appareil photo": "Permitir la cámara",
 "Autre webhook": "Otro webhook",

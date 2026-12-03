@@ -4,6 +4,12 @@ actual val supportsBlur: Boolean = true
 
 actual fun fileLength(path: String): Long = java.io.File(path).length()
 
+actual fun deleteUpdateFiles(dir: String) {
+    java.io.File(dir).listFiles()?.forEach { f ->
+        if (f.isFile && f.name.startsWith("fluxerhooks", ignoreCase = true)) f.delete()
+    }
+}
+
 /** Bureau : boîte de dialogue de fichiers (le fichier reste où il est ; le cœur en fait une copie). */
 @androidx.compose.runtime.Composable
 actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): (mimeFilter: String) -> Unit {

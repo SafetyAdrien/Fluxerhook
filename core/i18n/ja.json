@@ -177,7 +177,7 @@
 "Automatisation": "自動化",
 "Automatisation enregistrée": "自動化を保存しました",
 "Automatisations": "自動化",
-"Autorise l'installation d'applications pour FluxerHooks, puis touche à nouveau Installer.": "FluxerHooks にアプリのインストールを許可してから、もう一度［インストール］をタップしてください。",
+"Autorise l'installation d'applications pour FluxerHooks : l'installation reprendra à ton retour.": "FluxerHooks にアプリのインストールを許可してください。戻るとインストールが再開されます。",
 "Autorise l’appareil photo pour scanner le QR code affiché sur l’autre appareil.": "もう一方のデバイスの QR コードを読み取るため、カメラを許可してください。",
 "Autoriser l’appareil photo": "カメラを許可",
 "Autre webhook": "別の Webhook",

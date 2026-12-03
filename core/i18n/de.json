@@ -177,7 +177,7 @@
 "Automatisation": "Automatisierung",
 "Automatisation enregistrée": "Automatisierung gespeichert",
 "Automatisations": "Automatisierungen",
-"Autorise l'installation d'applications pour FluxerHooks, puis touche à nouveau Installer.": "Erlaube FluxerHooks, Apps zu installieren, und tippe dann erneut auf Installieren.",
+"Autorise l'installation d'applications pour FluxerHooks : l'installation reprendra à ton retour.": "Erlaube FluxerHooks, Apps zu installieren: Die Installation geht weiter, sobald du zurück bist.",
 "Autorise l’appareil photo pour scanner le QR code affiché sur l’autre appareil.": "Erlaube die Kamera, um den QR-Code auf dem anderen Gerät zu scannen.",
 "Autoriser l’appareil photo": "Kamera erlauben",
 "Autre webhook": "Weiterer Webhook",

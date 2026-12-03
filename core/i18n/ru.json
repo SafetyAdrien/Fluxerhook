@@ -177,7 +177,7 @@
 "Automatisation": "Автоматизация",
 "Automatisation enregistrée": "Автоматизация сохранена",
 "Automatisations": "Автоматизации",
-"Autorise l'installation d'applications pour FluxerHooks, puis touche à nouveau Installer.": "Разреши FluxerHooks устанавливать приложения, затем снова нажми «Установить».",
+"Autorise l'installation d'applications pour FluxerHooks : l'installation reprendra à ton retour.": "Разреши FluxerHooks устанавливать приложения: установка продолжится, когда ты вернёшься.",
 "Autorise l’appareil photo pour scanner le QR code affiché sur l’autre appareil.": "Разрешите доступ к камере, чтобы отсканировать QR-код на другом устройстве.",
 "Autoriser l’appareil photo": "Разрешить камеру",
 "Autre webhook": "Ещё вебхук",

@@ -18,6 +18,11 @@ interface AppHost {
      * afficher (permission à accorder, erreur) ou null quand l'installation est lancée.
      */
     fun installUpdate(path: String): String?
+    /**
+     * L'app a le droit de lancer l'installation (Android 8+ : « Installer des applis inconnues »).
+     * Tant que non, [installUpdate] ouvre le réglage, et l'installation reprend au retour dans l'app.
+     */
+    val canInstall: Boolean get() = true
     fun openUrl(url: String)
 }
 
@@ -39,3 +44,6 @@ object AppLifecycle {
 
 /** Taille actuelle d'un fichier (0 s'il n'existe pas) : progression d'un téléchargement. */
 expect fun fileLength(path: String): Long
+
+/** Supprime les mises à jour téléchargées (fichiers `FluxerHooks-…`, `fluxerhooks_…`, `.part`) de [dir]. */
+expect fun deleteUpdateFiles(dir: String)
