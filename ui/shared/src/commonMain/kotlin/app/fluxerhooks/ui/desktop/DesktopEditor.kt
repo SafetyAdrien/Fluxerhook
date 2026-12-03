@@ -492,12 +492,6 @@ private fun CenterPanel(core: CoreApi, model: EditorModel, profile: ProfileModel
         val wide = maxWidth > 820.dp
         val roomy = maxWidth > 680.dp
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Messages"), color = dc.muted, fontSize = 13.sp)
-                Icon(Ic.ChevronRight, null, tint = dc.muted, modifier = Modifier.padding(horizontal = 4.dp).size(14.dp))
-                Text(label, color = dc.muted, fontSize = 13.sp, maxLines = 1)
-            }
-            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(label, color = dc.header, fontWeight = FontWeight.Bold, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))

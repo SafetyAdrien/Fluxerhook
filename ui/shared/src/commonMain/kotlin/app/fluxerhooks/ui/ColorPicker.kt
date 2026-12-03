@@ -26,6 +26,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -132,6 +136,9 @@ fun ColorPickerContent(
     val dc = Dc.c
     val settings = LocalSettings.current
     val toast = LocalToast.current
+    // bureau : Appliquer / Annuler en icônes dans l'en-tête, aperçu carré, « aucune couleur » dans le
+    // champ hexadécimal, favoris modifiables ; le téléphone garde sa disposition
+    val desktop = LocalDesktop.current
     @Suppress("DEPRECATION")
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val start = (initial ?: 0x4641D9L).let { if (withAlpha) it else 0xFF000000L or it }
@@ -162,9 +169,17 @@ fun ColorPickerContent(
         ) {
             // ── en-tête : avant / après, valeur, favori
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.clip(Shapes.md).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
-                    Box(Modifier.size(44.dp).drawBehind { checker(); drawRect(start.toColor()) })
-                    Box(Modifier.size(44.dp).drawBehind { checker(); drawRect(argb.toColor()) })
+                if (desktop) {
+                    // aperçu carré (avant à gauche, après à droite), même arrondi
+                    Row(Modifier.size(48.dp).clip(Shapes.md).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
+                        Box(Modifier.weight(1f).fillMaxHeight().drawBehind { checker(); drawRect(start.toColor()) })
+                        Box(Modifier.weight(1f).fillMaxHeight().drawBehind { checker(); drawRect(argb.toColor()) })
+                    }
+                } else {
+                    Row(Modifier.clip(Shapes.md).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)) {
+                        Box(Modifier.size(44.dp).drawBehind { checker(); drawRect(start.toColor()) })
+                        Box(Modifier.size(44.dp).drawBehind { checker(); drawRect(argb.toColor()) })
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -180,6 +195,15 @@ fun ColorPickerContent(
                 }
                 Spacer(Modifier.width(6.dp))
                 IconAction(Ic.Duplicate, "Copier", { clipboard.setText(AnnotatedString(info.hex)); toast(tr("{0} copié", "0" to (info.hex))) }, background = dc.bgSecondary)
+                if (desktop) {
+                    // séparateur, puis Annuler et Appliquer en icônes
+                    Box(Modifier.padding(horizontal = 10.dp).size(1.dp, 26.dp).background(dc.interactive.copy(alpha = 0.35f)))
+                    RoundIconButton(Ic.Close, "Annuler", background = Color(0xFFBEC1C8), tint = Color(0xFFA34B4B), onClick = onDismiss)
+                    Spacer(Modifier.width(8.dp))
+                    RoundIconButton(Ic.Check, "Appliquer", background = dc.btnSuccess, tint = Color.White) {
+                        settings?.pushRecentColor(argb); onPick(outValue)
+                    }
+                }
             }
 
             // ── carré saturation / luminosité
@@ -191,7 +215,7 @@ fun ColorPickerContent(
             // ── saisie précise
             Segmented(Mode.entries.map { it to it.label }, mode, { mode = it })
             when (mode) {
-                Mode.HEX -> HexEditor(info.hex, withAlpha) { colors.parse(it)?.let { c -> setArgb(c) } }
+                Mode.HEX -> HexEditor(info.hex, withAlpha, onNone = if (desktop && allowNone) ({ onPick(null) }) else null) { colors.parse(it)?.let { c -> setArgb(c) } }
                 Mode.RGB -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     fun rgb(r: Int, g: Int, bl: Int) = setArgb((a.toLong() shl 24) or (r.toLong() shl 16) or (g.toLong() shl 8) or bl.toLong())
                     val r = info.red; val g = info.green; val bl = info.blue
@@ -215,7 +239,11 @@ fun ColorPickerContent(
             }
 
             // ── palettes
-            if (settings != null) {
+            if (settings != null && desktop) {
+                FavoriteRow(settings, argb, copy = { hex -> clipboard.setText(AnnotatedString(hex)); toast(tr("{0} copié", "0" to hex)) }) { setArgb(it) }
+                val recents = settings.recentColors
+                if (recents.isNotEmpty()) SwatchRow("Récentes", recents, argb) { setArgb(it) }
+            } else if (settings != null) {
                 SwatchRow(
                     "Favoris", settings.favoriteColors, argb, emptyHint = "Touche ☆ pour garder une couleur ici. Appui long pour retirer.",
                     onLong = { settings.toggleFavoriteColor(it) },
@@ -224,10 +252,10 @@ fun ColorPickerContent(
                 if (recents.isNotEmpty()) SwatchRow("Récentes", recents, argb) { setArgb(it) }
             }
             SwatchRow("Fluxer", fluxerSwatches, argb) { setArgb(it) }
-            SwatchRow("Rôles", roleSwatches, argb) { setArgb(it) }
+            if (!desktop) SwatchRow("Rôles", roleSwatches, argb) { setArgb(it) }
 
-            // ── actions
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // ── actions (bureau : dans l'en-tête)
+            if (!desktop) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (allowNone) DButton("Aucune", { onPick(null) }, kind = BtnKind.GHOST, small = true)
                 Spacer(Modifier.weight(1f))
                 DButton("Annuler", onDismiss, kind = BtnKind.SECONDARY)
@@ -323,7 +351,8 @@ private fun ChannelRow(label: String, value: Float, range: ClosedFloatingPointRa
 }
 
 @Composable
-private fun HexEditor(hex: String, withAlpha: Boolean, onParsed: (String) -> Unit) {
+private fun HexEditor(hex: String, withAlpha: Boolean, onNone: (() -> Unit)? = null, onParsed: (String) -> Unit) {
+    val dc = Dc.c
     DField(
         hex,
         { t ->
@@ -334,7 +363,98 @@ private fun HexEditor(hex: String, withAlpha: Boolean, onParsed: (String) -> Uni
         },
         "Hexadécimal", monospace = true,
         placeholder = if (withAlpha) "#RRGGBBAA" else "#RRGGBB",
+        // bureau : retirer la couleur (couleur par défaut des embeds de Fluxer), à droite du champ
+        trailing = onNone?.let { none ->
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(1.dp, 20.dp).background(dc.divider))
+                    Spacer(Modifier.width(4.dp))
+                    IconAction(Ic.NoColor, "Retirer la couleur (couleur par défaut des embeds)", none, size = 36.dp)
+                }
+            }
+        },
     )
+}
+
+/** Bouton rond plein (Appliquer / Annuler du sélecteur sur bureau). */
+@Composable
+private fun RoundIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, background: Color, tint: Color, onClick: () -> Unit) {
+    app.fluxerhooks.ui.desktop.Tip(label) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(background).hand().clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, tr(label), tint = tint, modifier = Modifier.size(20.dp)) }
+    }
+}
+
+/**
+ * Favoris (bureau) : « + » ajoute la couleur actuelle ; un clic droit sur une couleur l'utilise, la
+ * remplace par la couleur actuelle, la copie, la déplace ou la retire.
+ */
+@Composable
+private fun FavoriteRow(settings: SettingsModel, current: Long, copy: (String) -> Unit, onPick: (Long) -> Unit) {
+    val dc = Dc.c
+    val favs = settings.favoriteColors
+    val cur = current and 0xFFFFFFFFL
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tr("Favoris"), color = dc.headerSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (favs.isEmpty()) Hint("Ajoute la couleur actuelle avec +. Clic droit sur une couleur pour la modifier ou la retirer.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            favs.forEachIndexed { i, c ->
+                var menu by remember { mutableStateOf(false) }
+                val sel = (c and 0xFFFFFFFFL) == cur
+                val hex = colors.describe(c and 0xFFFFFFFFL).hex
+                Box {
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .drawBehind { checker(); drawRect(c.toColor()) }
+                            .border(if (sel) 3.dp else 1.dp, if (sel) dc.header else dc.divider, CircleShape)
+                            .pointerInput(c) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val e = awaitPointerEvent()
+                                        if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                                            menu = true
+                                            e.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                }
+                            }
+                            .hand().clickable { onPick(c) },
+                    )
+                    DMenu(menu, { menu = false }, title = hex) {
+                        DMenuItem("Utiliser cette couleur", Ic.Check, { menu = false; onPick(c) })
+                        DMenuItem("Remplacer par la couleur actuelle", Ic.Edit, {
+                            menu = false
+                            settings.setFavoriteColors(favs.mapIndexed { k, v -> if (k == i) cur else v }.filterIndexed { k, v -> k == i || v != cur })
+                        }, enabled = !sel && cur !in favs)
+                        DMenuItem(tr("Copier {0}", "0" to hex), Ic.Duplicate, { menu = false; copy(hex) })
+                        DMenuItem("Déplacer vers la gauche", Ic.ChevronLeft, {
+                            menu = false
+                            settings.setFavoriteColors(favs.toMutableList().apply { add(i - 1, removeAt(i)) })
+                        }, enabled = i > 0)
+                        DMenuItem("Déplacer vers la droite", Ic.ChevronRight, {
+                            menu = false
+                            settings.setFavoriteColors(favs.toMutableList().apply { add(i + 1, removeAt(i)) })
+                        }, enabled = i < favs.size - 1)
+                        DMenuItem("Retirer des favoris", Ic.Delete, { menu = false; settings.setFavoriteColors(favs.filterIndexed { k, _ -> k != i }) }, danger = true)
+                    }
+                }
+            }
+            // ajouter la couleur actuelle
+            // toujours là ; grisé quand la couleur actuelle est déjà un favori
+            val canAdd = cur !in favs
+            app.fluxerhooks.ui.desktop.Tip(if (canAdd) "Ajouter la couleur actuelle aux favoris" else "La couleur actuelle est déjà dans les favoris") {
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).border(1.dp, dc.interactive.copy(alpha = if (canAdd) 0.6f else 0.25f), CircleShape)
+                        .hand(canAdd).clickable(enabled = canAdd) { settings.toggleFavoriteColor(cur) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Ic.Add, tr("Ajouter la couleur actuelle aux favoris"), tint = dc.interactive.copy(alpha = if (canAdd) 1f else 0.35f), modifier = Modifier.size(18.dp)) }
+            }
+        }
+    }
 }
 
 @Composable

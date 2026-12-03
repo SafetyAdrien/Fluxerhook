@@ -5,6 +5,7 @@ package app.fluxerhooks.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -172,6 +173,34 @@ class RenderDesktopTest {
             },
             check = { _, m -> assertTrue(m.state.messages[1].id == firstBefore, "le 2ᵉ message est passé en premier") },
         )
+    }
+
+    /** Sélecteur de couleur sur bureau : Annuler / Appliquer en icônes, aperçu carré, « aucune couleur » dans le champ, favoris. */
+    @Test fun colorPicker() {
+        Native.text = RustText
+        Native.colors = RustColors
+        Native.app = RustApp
+        val dir = kotlin.io.path.createTempDirectory("fh-color").toFile()
+        val core = RustCore(dir.resolve("data").path, dir.resolve("cache").path, "linux", "test", MemorySecretStorage())
+        val settings = SettingsModel(core)
+        settings.setFavoriteColors(listOf(0xFF4641D9L, 0xFFE0479AL, 0xFF14A877L))
+        assertTrue(settings.favoriteColors == listOf(0xFF4641D9L, 0xFFE0479AL, 0xFF14A877L), "favoris enregistrés dans l'ordre")
+        settings.setFavoriteColors(settings.favoriteColors.toMutableList().apply { add(0, removeAt(2)) })
+        assertTrue(settings.favoriteColors.first() == 0xFF14A877L, "favori déplacé")
+        val out = File("build/previews").apply { mkdirs() }.resolve("desktop-color-picker.png")
+        ImageComposeScene(width = 640, height = 900, density = Density(DESKTOP_SCALE)) {
+            FluxerTheme(fluxerDark()) {
+                CompositionLocalProvider(LocalSettings provides settings, LocalDesktop provides true) {
+                    Box(Modifier.fillMaxSize().background(Dc.c.bgFloating)) {
+                        ColorPickerContent(0x4641D9L, {}, {}, modifier = Modifier.padding(top = 20.dp))
+                    }
+                }
+            }
+        }.use { scene ->
+            scene.render()
+            out.writeBytes(scene.render(500_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        assertTrue(out.length() > 10_000)
     }
 
     /** Disposition gardée sur l'appareil : largeur de l'aperçu et panneaux épinglés. */

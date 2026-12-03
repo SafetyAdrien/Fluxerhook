@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "beta-0.9",
+      "date": "2026-12-03",
+      "title": "Icônes plus lisibles et sélecteur de couleur repensé",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "visual", "text": "Icônes plus lisibles partout (Android et Linux) : traits plus épais (Phosphor « Bold »), et des icônes plus logiques : modèles, réinitialiser, actualiser, importer, exporter, icône de l'app, menus déroulants et alertes Markdown ne partagent plus la même image." },
+        { "kind": "visual", "text": "Linux : les boîtes à l'intérieur des embeds (Auteur, Corps…) sont un ton plus clair ; la ligne « Messages › Message 1 » disparaît de l'en-tête de l'éditeur." },
+        { "kind": "feature", "text": "Linux : sélecteur de couleur repensé : Annuler et Appliquer en icônes en haut, aperçu carré, « aucune couleur » dans le champ hexadécimal, plus de section Rôles ; favoris avec un bouton « + » et un clic droit pour utiliser, remplacer, copier, déplacer ou retirer une couleur." }
+      ]
+    },
+    {
       "version": "beta-0.8",
       "date": "2026-12-03",
       "title": "Panneaux redimensionnables et erreurs qui mènent au bon endroit",

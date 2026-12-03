@@ -39,6 +39,10 @@ class SettingsModel(private val core: CoreApi) {
 
     fun pushRecentColor(argb: Long) = adopt { core.pushRecentColor(argb) }
     fun toggleFavoriteColor(argb: Long) = adopt { core.toggleFavoriteColor(argb) }
+
+    /** Favoris dans un ordre choisi (bureau : remplacer, déplacer, retirer depuis le clic droit). */
+    fun setFavoriteColors(list: List<Long>) =
+        patch("favoriteColors" to kotlinx.serialization.json.JsonArray(list.distinct().map { JsonPrimitive(it and 0xFFFFFFFFL) }))
 }
 
 /** Paramètres, pour les widgets au fond de l'arbre (couleurs favorites…). */

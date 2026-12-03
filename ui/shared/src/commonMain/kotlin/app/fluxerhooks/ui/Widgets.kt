@@ -407,7 +407,8 @@ fun DBox(
     val severity = issuePath?.let { severityUnder(it) }
     // Cartes de Fluxer : rayon --radius-lg (8 px), 6 px une fois imbriquées.
     val shape: Shape = if (level == 0) Shapes.md else Shapes.sm
-    val bg = if (level % 2 == 0) dc.bgSecondary else dc.bgPrimary
+    // bureau : les boîtes internes (Auteur, Corps…) un ton au-dessus du panneau, pas un ton plus sombre
+    val bg = if (level % 2 == 0) dc.bgSecondary else if (LocalDesktop.current) dc.bgSecondaryAlt else dc.bgPrimary
     val borderColor = when (severity) {
         Severity.ERROR -> dc.danger
         Severity.WARNING -> dc.warning.copy(alpha = 0.7f)
