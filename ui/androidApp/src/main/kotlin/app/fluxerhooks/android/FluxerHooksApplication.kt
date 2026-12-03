@@ -36,7 +36,9 @@ object CoreHolder {
             deviceName = listOf(Build.MANUFACTURER, Build.MODEL).filter { it.isNotBlank() }.joinToString(" "),
             secrets = KeystoreSecrets(app),
         )
-        // Premier lancement après l'ancienne app (même identifiant, même clé) : reprise de ses données.
+        // Reprise des fichiers de l'ancienne app quand elle a été remplacée sur place (même identifiant,
+        // même clé). Sans effet pour app.fluxerhook, installée à côté : la migration passe alors par la
+        // sauvegarde complète.
         runCatching { c.raw.importLegacyData(app.getDatabasePath("RKStorage").path) }
         c.startBackground()
         return c

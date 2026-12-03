@@ -16,7 +16,7 @@ import java.io.File
 class AndroidHost(context: Context) : AppHost {
     private val app = context.applicationContext
 
-    /** La version de test (app.fluxerhooks.dev) n'installe pas l'APK de l'app : page de la version seulement. */
+    /** La version de test (app.fluxerhook.dev) n'installe pas l'APK de l'app : page de la version seulement. */
     override val updateAsset: UpdateAsset = if (app.packageName.endsWith(".dev")) UpdateAsset.NONE else UpdateAsset.APK
 
     override val updateDir: String get() = File(app.cacheDir, "updates").apply { mkdirs() }.path

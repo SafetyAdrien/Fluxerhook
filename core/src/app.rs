@@ -767,9 +767,10 @@ impl App {
     /* ---------- Migration de l'ancienne app ---------- */
 
     /// Reprend les données de l'ancienne app Android (AsyncStorage : base SQLite `RKStorage`),
-    /// une seule fois. Possible parce que la nouvelle app la remplace (même identifiant, même clé
-    /// de signature) et hérite donc de ses fichiers. Les données gardent leurs dates : un appareil
-    /// lié plus à jour reste prioritaire. Renvoie le nombre de clés reprises.
+    /// une seule fois, quand l'app a remplacé l'ancienne sur place (même identifiant, même clé de
+    /// signature) et hérité de ses fichiers ; sans base `RKStorage`, ne fait que poser le repère.
+    /// Les données gardent leurs dates : un appareil lié plus à jour reste prioritaire. Renvoie le
+    /// nombre de clés reprises.
     pub fn import_legacy_async_storage(&self, db_path: &std::path::Path) -> Result<usize> {
         if self.store.get(LEGACY_MARKER)?.is_some() {
             return Ok(0);

@@ -44,7 +44,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.fluxerhooks"
+        // Identifiant propre à la version Rust : elle s'installe à côté de l'ancienne app (app.fluxerhooks),
+        // qui reste en place ; les données passent par une sauvegarde complète.
+        applicationId = "app.fluxerhook"
         minSdk = 24
         targetSdk = 36
         versionCode = appVersionCode
@@ -57,8 +59,8 @@ android {
         compose = true
     }
 
-    // Même clé que l'ancienne app : la nouvelle la remplace comme une mise à jour et reprend ses
-    // données (voir importLegacyData). Fournie par gradle.properties ou les secrets de la CI.
+    // Clé dédiée à la version Rust (distincte de celle de l'ancienne app), fournie par
+    // ~/.gradle/gradle.properties ou les secrets de la CI. Sans elle, l'APK release est signé en debug.
     val storeFile = providers.gradleProperty("FLUXERHOOKS_STORE_FILE").orNull
     signingConfigs {
         if (storeFile != null) {
@@ -72,7 +74,7 @@ android {
     }
 
     buildTypes {
-        // Version d'essai : identifiant à part, installée à côté de l'ancienne app sans la toucher.
+        // Version d'essai : identifiant à part (app.fluxerhook.dev), installée à côté de la release.
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"

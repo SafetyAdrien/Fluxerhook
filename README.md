@@ -13,7 +13,7 @@ core/            Rust : toute la logique, commune aux deux plateformes
 bridge/          Rust : pont UniFFI (libfluxerhooks.so) exposé à Kotlin
 ui/shared/       Compose Multiplatform : écrans communs + accès au cœur (bindings générés)
 ui/desktopApp/   app Linux (fenêtre, paquets .deb / AppImage)
-ui/androidApp/   app Android : Keystore, service du bot, WorkManager, reprise de l'ancienne app
+ui/androidApp/   app Android (app.fluxerhook) : Keystore, service du bot, WorkManager, mises à jour
 tools/           génération des bindings, vecteurs de compatibilité
 ```
 
@@ -162,8 +162,8 @@ Android et Linux :
   `beta-0.1` → 1001, au-dessus des 18 de l'ancienne app), pour le paquet Linux (`0.1.0`, `.deb` `0.1.0~beta`)
   et pour `BuildInfo.kt` (généré : version, source, dépôt, commit).
 - **Source** : `fluxerhooks.updateSource` dans `gradle.properties` (`owner/repo` des releases GitHub, ou URL
-  d'un manifeste). Les anciennes releases du même dépôt (`mobile-b0.0.N`, `desktop-b0.0.N`) ne sont jamais
-  proposées.
+  d'un manifeste) : `SafetyAdrien/Fluxerhook`. Les étiquettes de l'ancienne app (`mobile-b0.0.N`,
+  `desktop-b0.0.N`) ne sont jamais proposées.
 - **Vérification en direct** : au démarrage puis toutes les 30 secondes tant que l'app est à l'écran
   (Android : entre `onStart` et `onStop` ; bureau : fenêtre non réduite), par le flux Atom de GitHub
   (sans cache ni limite d'appels) ; la release complète n'est demandée qu'à l'apparition d'une nouvelle
@@ -209,16 +209,20 @@ près, si bien qu'un toucher ou une boîte qui s'ouvre ne la recalcule pas.
 Paramètres › Thème et couleur › **Thèmes saisonniers** : aperçu et désactivation (`seasonalThemes`).
 `./gradlew :ui:shared:jvmTest` dessine les écrans d'hiver dans `ui/shared/build/previews/winter-*.png`.
 
-## Remplacement de l'ancienne app Android
+## À côté de l'ancienne app Android
 
-La nouvelle app garde l'identifiant `app.fluxerhooks` et doit être signée avec **la même clé** que
-l'ancienne : Android l'installe alors comme une mise à jour, et au premier lancement elle reprend
-toutes les données de l'ancienne (sauvegardes, modèles, dossiers, automatisations, systèmes du bot,
-brouillon, appareils liés), avec leurs dates. Seuls les tokens ne sont pas repris (chiffrés par
-Expo) : il faut se reconnecter une fois. La clé se donne à Gradle par les propriétés
-`FLUXERHOOKS_STORE_FILE`, `FLUXERHOOKS_STORE_PASSWORD`, `FLUXERHOOKS_KEY_ALIAS`, `FLUXERHOOKS_KEY_PASSWORD`
-(mêmes noms que les secrets de la CI de l'ancienne app), par exemple dans `~/.gradle/gradle.properties`.
-Sans elles, l'APK release est signé avec la clé de debug.
+La version Rust a son propre identifiant, **`app.fluxerhook`** (l'ancienne app reste `app.fluxerhooks`), et
+sa **propre clé de signature** : les deux s'installent côte à côte, l'ancienne app reste utilisable. Ses
+données passent par Paramètres › **Restaurer une sauvegarde complète** (sauvegarde exportée depuis
+l'ancienne app) ; les deux peuvent aussi rester liées et se synchroniser (même protocole de liaison). Les
+tokens ne sont jamais repris : il faut se reconnecter une fois.
+
+La clé se donne à Gradle par les propriétés `FLUXERHOOKS_STORE_FILE`, `FLUXERHOOKS_STORE_PASSWORD`,
+`FLUXERHOOKS_KEY_ALIAS`, `FLUXERHOOKS_KEY_PASSWORD`, dans `~/.gradle/gradle.properties` (jamais dans le dépôt).
+Sans elles, l'APK release est signé avec la clé de debug et `scripts/release.sh` refuse de publier.
+**Toutes les versions doivent être signées avec la même clé** : sans elle, Android refuse la mise à jour
+et il faudrait désinstaller l'app. Garder une copie du fichier `.jks` et de ses mots de passe hors de
+l'ordinateur.
 
 ## Commandes
 

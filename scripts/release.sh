@@ -2,7 +2,7 @@
 # Publie une nouvelle version de FluxerHooks sur GitHub Releases, là où l'app cherche ses mises à
 # jour (gradle.properties → fluxerhooks.updateSource). Repris de DiscoAppHooks (scripts/release.sh),
 # pour Android et Linux dans la même release :
-#   FluxerHooks-<version>.apk                Android (signé avec la clé de l'ancienne app)
+#   FluxerHooks-<version>.apk                Android (signé avec la clé de la version Rust)
 #   FluxerHooks-<version>-x86_64.AppImage    Linux, se remplace et se relance tout seul
 #   fluxerhooks_<version deb>_amd64.deb      Linux, installé par apt (si dpkg-deb est présent)
 #   SHA256SUMS.txt                           empreintes, vérifiées par l'app avant d'installer
@@ -31,7 +31,7 @@ export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk}"
 echo "== FluxerHooks $VERSION ($REPO) =="
 [ -n "$REPO" ] || { echo "fluxerhooks.updateSource est vide dans gradle.properties." >&2; exit 1; }
 
-# Clé de signature : celle de l'ancienne app, sinon Android refuse d'installer par-dessus.
+# Clé de signature de la version Rust : toujours la même, sinon Android refuse d'installer par-dessus.
 has_key() {
   [ -n "${ORG_GRADLE_PROJECT_FLUXERHOOKS_STORE_FILE:-}" ] && return 0
   grep -qs '^FLUXERHOOKS_STORE_FILE=' "$ROOT/gradle.properties" "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
