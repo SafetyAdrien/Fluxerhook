@@ -89,6 +89,9 @@ pub fn assign_ids(doc: &mut Value) {
     }
     for m in root.get_mut("messages").and_then(Value::as_array_mut).into_iter().flatten() {
         ensure(m);
+        if let Some(c) = m.get_mut("components") {
+            crate::components::assign_keys(c);
+        }
         for e in m.get_mut("embeds").and_then(Value::as_array_mut).into_iter().flatten() {
             ensure(e);
             for f in e.get_mut("fields").and_then(Value::as_array_mut).into_iter().flatten() {
@@ -104,6 +107,10 @@ fn regenerate_ids(v: &mut Value) {
         Value::Object(map) => {
             if map.contains_key("id") {
                 map.insert("id".into(), uid().into());
+            }
+            // clés des composants (`_key`), leur `id` numérique de l'API n'existant pas toujours
+            if map.contains_key("_key") {
+                map.insert("_key".into(), uid().into());
             }
             for child in map.values_mut() {
                 regenerate_ids(child);
@@ -129,7 +136,7 @@ pub fn template(kind: &str) -> Result<Value> {
             "suppressEmbeds": false, "suppressNotifications": false, "mentions": "none", "threadMode": "channel",
             "thread_id": "", "thread_name": "", "applied_tags": [], "reference": "", "reply_to": "",
         }),
-        other => return Err(invalid(format!("modèle inconnu : {other}"))),
+        other => return crate::components::template(other).ok_or_else(|| invalid(format!("modèle inconnu : {other}"))),
     })
 }
 
@@ -447,8 +454,20 @@ pub fn validate(doc: &Value) -> Vec<Issue> {
         max(format!("{p}/thread_name"), s(m, "thread_name"), limits::THREAD_NAME);
         let embeds = m.get("embeds").and_then(Value::as_array).cloned().unwrap_or_default();
         let files = m.get("attachments").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
-        if s(m, "content").trim().is_empty() && embeds.is_empty() && !files {
+        let v2 = m.get("componentsV2").and_then(Value::as_bool) == Some(true);
+        let has_components = m.get("components").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+        if v2 {
+            // Components V2 : bientôt sur Fluxer, le message ne peut pas encore partir
+            issues.push(Issue { path: p.clone(), code: "components_v2_coming_soon", severity: Severity::Error, len: None, max: None });
+        } else if s(m, "content").trim().is_empty() && embeds.is_empty() && !files {
             issues.push(Issue { path: p.clone(), code: "empty_message", severity: Severity::Error, len: None, max: None });
+        }
+        if has_components {
+            if !v2 {
+                // boutons et menus : gardés pour plus tard, le reste du message part
+                issues.push(Issue { path: format!("{p}/components"), code: "components_coming_soon", severity: Severity::Warning, len: None, max: None });
+            }
+            crate::components::validate(&p, m, &mut issues);
         }
         if let Some(t) = m.get("_thread").filter(|t| t.is_object()) {
             max(format!("{p}/_thread/name"), s(t, "name"), limits::THREAD_NAME);

@@ -85,6 +85,10 @@ data class DraftMessage(
     val reference: String = "",
     @SerialName("reply_to") val replyTo: String = "",
     val lastSent: LastSent? = null,
+    /** Composants (format de l'API) : rangées de boutons et menus, ou arbre Components V2. */
+    val components: List<JsonElement> = emptyList(),
+    /** Message Components V2 : ses composants remplacent le contenu et les embeds. */
+    val componentsV2: Boolean = false,
 )
 
 /** Fil à créer sous le message envoyé : nom, archivage après inactivité (minutes). */

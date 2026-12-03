@@ -49,6 +49,14 @@ interface CoreApi {
     fun docAttachFile(index: Int, sourcePath: String, name: String, mime: String): DocState
     /** Ajoute à la suite les messages lus dans un texte. */
     fun docAppend(text: String): DocState
+    /** Ajoute un message standard ou Components V2, avec le profil commun. */
+    fun docAddMessage(componentsV2: Boolean): DocState
+    /** Convertit le message en Components V2 (contenu et embeds deviennent des composants). */
+    fun docConvertToV2(index: Int): DocState
+    /** Enveloppe un composant dans un nouveau conteneur, à sa place. */
+    fun docWrapInContainer(path: String): DocState
+    /** Déplace un composant dans une autre liste (entrer dans un conteneur, en sortir ; -1 : à la fin). */
+    fun docRelocate(from: String, toArray: String, index: Long): DocState
     /** Recharge un message envoyé (lien ou ID) dans le message `index`. */
     suspend fun docRestoreMessage(index: Int, targetUrl: String, messageRef: String): DocState
     /** Supprime sur Fluxer un message envoyé. */
@@ -130,7 +138,40 @@ interface CoreApi {
     fun hasBotToken(): Boolean
     suspend fun startBot()
     suspend fun stopBot()
+
+    /* Mises à jour de l'app (source : BuildInfo.UPDATE_SOURCE, voir core/src/update.rs). */
+    /** Version plus récente que [currentVersion], avec le fichier [asset] de cette plateforme ; null : à jour. */
+    suspend fun checkForUpdate(source: String, currentVersion: String, asset: UpdateAsset): UpdateInfo?
+    /** Étiquette de la release la plus récente (sources GitHub ; null sinon) : sondage léger. */
+    suspend fun latestReleaseTag(source: String): String?
+    /** Télécharge vers [destPath] (progression : taille de `destPath.part`), taille et empreinte vérifiées. */
+    suspend fun downloadUpdate(url: String, destPath: String, expectedSize: Long, checksumsUrl: String?, assetName: String?): Long
 }
+
+/** Fichier de mise à jour que la plateforme sait installer. */
+enum class UpdateAsset { APK, APP_IMAGE, DEB, NONE }
+
+/** Version publiée plus récente que celle de l'app. */
+data class UpdateInfo(
+    val version: String,
+    val title: String,
+    val date: String,
+    /** Notes de version (markdown). */
+    val notes: String,
+    val assetUrl: String?,
+    val assetName: String?,
+    val assetSize: Long,
+    val checksumsUrl: String?,
+    val pageUrl: String?,
+    val prerelease: Boolean,
+)
+
+enum class ChangeKind { FEATURE, VISUAL, CHANGE, FIX, TECHNICAL }
+
+data class ChangeItem(val kind: ChangeKind, val text: String)
+
+/** Version du journal des modifications embarqué (core/data/changelog.json). */
+data class ChangelogEntry(val version: String, val date: String, val title: String, val authors: List<String>, val changes: List<ChangeItem>)
 
 data class Endpoints(val api: String, val media: String, val webapp: String, val gateway: String)
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import app.fluxerhooks.ui.*
 import app.fluxerhooks.ui.theme.Dc
 import app.fluxerhooks.ui.theme.Shapes
+import app.fluxerhooks.ui.theme.snowInset
 import app.fluxerhooks.ui.theme.themeColors
 import app.fluxerhooks.ui.theme.varColor
 import kotlinx.coroutines.launch
@@ -61,8 +62,12 @@ private fun hexColor(hex: String): Color? = hex.removePrefix("#").takeIf { it.le
 
 private fun pct(v: Double) = "${(v * 100).toInt()} %"
 
+/**
+ * [jump] : partie à montrer en arrivant (`about` depuis la popup de mise à jour), avec un compteur
+ * pour pouvoir y revenir deux fois de suite.
+ */
 @Composable
-fun SettingsScreen(core: CoreApi, onBack: () -> Unit) {
+fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () -> Unit) {
     val dc = Dc.c
     val s = LocalSettings.current ?: return
     fun set(key: String, v: JsonElement) = s.patch(key to v)
@@ -71,9 +76,23 @@ fun SettingsScreen(core: CoreApi, onBack: () -> Unit) {
         s.patch("messageStyle" to JsonObject(ms + (key to v)))
     }
     val style = (s.json["messageStyle"] as? JsonObject) ?: EmptyObj
+    val updates = app.fluxerhooks.ui.updates.LocalUpdates.current
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var highlight by remember { mutableStateOf<String?>(null) }
+    // « À propos » demandé d'ailleurs (popup de mise à jour), comme DiscoAppHooks.
+    LaunchedEffect(jump) {
+        val target = jump?.first ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(120)
+        val index = listState.layoutInfo.totalItemsCount - 2 // « À propos », juste avant le pied de page
+        if (index >= 0) listState.animateScrollToItem(index)
+        highlight = target
+        kotlinx.coroutines.delay(1600)
+        highlight = null
+    }
     SubScreen("Paramètres", onBack) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
+            state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = LocalBottomInset.current + 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -89,6 +108,9 @@ fun SettingsScreen(core: CoreApi, onBack: () -> Unit) {
                         FieldLabel("Couleur d'accent")
                         AccentRow(s.str("accent", "#4641D9")) { set("accent", JsonPrimitive(it)) }
                     }
+                    // ── second en-tête : thèmes saisonniers, prioritaires pendant leur période
+                    MenuDivider()
+                    SeasonalThemes()
                 }
             }
             item(key = "wallpaper") { WallpaperGroup(core) }
@@ -139,11 +161,51 @@ fun SettingsScreen(core: CoreApi, onBack: () -> Unit) {
             item(key = "instance") { InstanceGroup(core) }
             item(key = "data") { DataGroup(core) }
             item(key = "about") {
-                SettingsGroup("À propos") {
+                val coreInfo = @Composable {
+                    MenuDivider()
                     SettingsRow("FluxerHooks", icon = Ic.About, subtitle = tr("Cœur Rust {0} · appareil {1}", "0" to (core.version), "1" to (core.deviceId.take(8))))
                 }
+                if (updates != null) {
+                    app.fluxerhooks.ui.updates.AboutGroup(updates, highlight == "about", footer = coreInfo)
+                } else {
+                    SettingsGroup("À propos") { coreInfo() }
+                }
+            }
+            item(key = "footer") { app.fluxerhooks.ui.updates.AppFooter(full = true) }
+        }
+    }
+}
+
+/**
+ * Second en-tête de « Thème et couleur » : les thèmes saisonniers. Pendant sa période, le thème
+ * d'hiver passe avant le thème choisi (couleurs d'une nuit d'hiver et neige sur l'interface).
+ */
+@Composable
+private fun SeasonalThemes() {
+    val dc = Dc.c
+    val s = LocalSettings.current ?: return
+    val enabled = s.bool(app.fluxerhooks.ui.theme.SEASONAL_SETTING, true)
+    val season = app.fluxerhooks.ui.theme.rememberSeason()
+    val active = season == "winter" && enabled
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Thèmes saisonniers"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = dc.headerSecondary, modifier = Modifier.weight(1f))
+            if (active) app.fluxerhooks.ui.Badge(tr("Actif"), dc.positive)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ThemeCard("winter", "Hiver", active, Modifier.width(116.dp)) { s.patch(app.fluxerhooks.ui.theme.SEASONAL_SETTING to JsonPrimitive(!enabled)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Hiver"), color = dc.header, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Hint(
+                    if (season == "winter") "Du 1er décembre au 15 janvier : nuit d'hiver, neige sur les messages et les fenêtres, glaçons sous la liste des erreurs. Il passe avant le thème choisi."
+                    else "Revient chaque année du 1er décembre au 15 janvier, avant le thème choisi.",
+                )
             }
         }
+        DSwitch(
+            "Thèmes saisonniers automatiques", enabled, { s.patch(app.fluxerhooks.ui.theme.SEASONAL_SETTING to JsonPrimitive(it)) },
+            subtitle = "Désactivé : ton thème reste le même toute l'année",
+        )
     }
 }
 
@@ -166,6 +228,9 @@ private fun ThemeCard(id: String, label: String, selected: Boolean, modifier: Mo
             Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.size(40.dp, 8.dp).clip(CircleShape).background(colors.bgTertiary))
                 Box(Modifier.size(28.dp, 8.dp).clip(CircleShape).background(colors.brand))
+            }
+            if (id == "winter") {
+                Icon(Ic.SnowflakeFilled, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(16.dp))
             }
             if (selected) Icon(Ic.CheckCircle, null, tint = dc.brand, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(18.dp))
         }

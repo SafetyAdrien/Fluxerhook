@@ -2,6 +2,8 @@ package app.fluxerhooks.ui
 
 actual val supportsBlur: Boolean = android.os.Build.VERSION.SDK_INT >= 31
 
+actual fun fileLength(path: String): Long = java.io.File(path).length()
+
 /**
  * Android : sélecteur du système. Le contenu choisi est copié dans le cache de l'app (le cœur
  * lit un chemin de fichier), puis le cœur en garde sa propre copie.

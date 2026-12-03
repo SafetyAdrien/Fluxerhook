@@ -2,6 +2,8 @@
 
 package app.fluxerhooks.ui
 
+import app.fluxerhooks.ui.theme.sheetSnow
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -116,19 +118,31 @@ private fun Wallpaper(uri: String, w: kotlinx.serialization.json.JsonObject, dc:
 /** Hauteur occupée par la barre d'onglets flottante (les listes en tiennent compte). */
 val LocalBottomInset = staticCompositionLocalOf { 0.dp }
 
+/**
+ * [host] : ce que fournit la plateforme (installation des mises à jour, liens) ; les aperçus et
+ * les tests s'en passent.
+ */
 @Composable
-fun FluxerHooksApp(core: CoreApi) {
+fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
     val scope = rememberCoroutineScope()
     val model = remember { EditorModel(core, scope) }
     val settings = remember { SettingsModel(core) }
+    val updates = remember { app.fluxerhooks.ui.updates.UpdateModel(core, host, scope) { model.notice = app.fluxerhooks.ui.editor.Notice(true, it) } }
+    // Valeurs des CompositionLocal gardées : une nouvelle lambda à chaque passage redessinerait toute l'app.
+    val toast = remember(model) { { text: String -> model.notice = app.fluxerhooks.ui.editor.Notice(true, text) } }
+    // Vérification des mises à jour tant que l'app est à l'écran (DiscoAppHooks : onForeground).
+    LaunchedEffect(updates) { updates.run() }
     // Langue de l'interface (comme l'ancienne app : l'anglais tant qu'aucune langue n'est choisie).
     val language = settings.str("language", "en")
     remember(language) { I18n.setLanguage(language); language }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val wallpaper = settings.json["wallpaper"] as? kotlinx.serialization.json.JsonObject
     val wallpaperUri = wallpaper?.str("uri")?.takeIf { it.isNotBlank() }
-    val colors = remember(settings.json, systemDark) {
-        var c = app.fluxerhooks.ui.theme.themeColors(settings.str("theme", "dark"), systemDark, settings.str("accent", "#4641D9"))
+    // Thème saisonnier (hiver : 1er décembre – 15 janvier) : passe avant le thème choisi.
+    val season = app.fluxerhooks.ui.theme.rememberSeason()
+    val winter = season == "winter" && settings.bool(app.fluxerhooks.ui.theme.SEASONAL_SETTING, true)
+    val colors = remember(settings.json, systemDark, winter) {
+        var c = app.fluxerhooks.ui.theme.themeColors(if (winter) "winter" else settings.str("theme", "dark"), systemDark, settings.str("accent", "#4641D9"))
         // « Couleurs et styles » : variables de couleur personnalisées (ancienne app : themeVars).
         if (settings.bool("customCssEnabled", true)) {
             val vars = (settings.json["themeVars"] as? kotlinx.serialization.json.JsonObject)
@@ -151,7 +165,9 @@ fun FluxerHooksApp(core: CoreApi) {
         val dc = Dc.c
         CompositionLocalProvider(
             LocalSettings provides settings,
-            LocalToast provides { text: String -> model.notice = app.fluxerhooks.ui.editor.Notice(true, text) },
+            LocalToast provides toast,
+            app.fluxerhooks.ui.updates.LocalUpdates provides updates,
+            app.fluxerhooks.ui.theme.LocalSnow provides winter,
         ) {
             Box(Modifier.fillMaxSize().background(dc.solid(dc.bgPrimary))) {
                 if (wallpaperUri != null && wallpaper != null) Wallpaper(wallpaperUri, wallpaper, dc)
@@ -168,7 +184,7 @@ fun FluxerHooksApp(core: CoreApi) {
                         }
                         .onPreviewKeyEvent { UserInput.started = true; false },
                 ) {
-                    MainScreen(core, model)
+                    MainScreen(core, model, updates)
                 }
             }
         }
@@ -177,7 +193,7 @@ fun FluxerHooksApp(core: CoreApi) {
 }
 
 @Composable
-private fun MainScreen(core: CoreApi, model: EditorModel) {
+private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhooks.ui.updates.UpdateModel) {
     val dc = Dc.c
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(model.notice) {
@@ -188,9 +204,13 @@ private fun MainScreen(core: CoreApi, model: EditorModel) {
     var menu by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<EditorDialog?>(null) }
+    val openDialog = remember { { d: EditorDialog -> dialog = d } }
     val scope = rememberCoroutineScope()
     val profile = remember { app.fluxerhooks.ui.profile.ProfileModel(core, scope) }
     var settingsOpen by remember { mutableStateOf(false) }
+    // « À propos » demandé d'ailleurs (popup de mise à jour) : cible et compteur (même cible deux fois).
+    var settingsJump by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val goToAbout = { settingsOpen = true; settingsJump = "about" to ((settingsJump?.second ?: 0) + 1) }
     /** Feuille des outils d'écriture ouverte (« mentions », « emojis », « files ») et son champ. */
     var richSheet by remember { mutableStateOf<Pair<String, ActiveField>?>(null) }
     val toast = LocalToast.current
@@ -217,7 +237,7 @@ private fun MainScreen(core: CoreApi, model: EditorModel) {
         ) { pad ->
             CompositionLocalProvider(
                 LocalBottomInset provides bottomInset,
-                LocalDialogs provides { dialog = it },
+                LocalDialogs provides openDialog,
                 LocalRichActions provides richActions,
                 LocalGuild provides model.guild,
             ) {
@@ -238,8 +258,19 @@ private fun MainScreen(core: CoreApi, model: EditorModel) {
     }
 
     if (settingsOpen) {
-        Box(Modifier.fillMaxSize()) { app.fluxerhooks.ui.settings.SettingsScreen(core) { settingsOpen = false } }
+        Box(Modifier.fillMaxSize()) {
+            app.fluxerhooks.ui.settings.SettingsScreen(core, jump = settingsJump) { settingsOpen = false; settingsJump = null }
+        }
     }
+    // Popup « Mise à jour disponible », au-dessus de tout (écran des paramètres compris).
+    Box(Modifier.fillMaxSize()) {
+        app.fluxerhooks.ui.updates.UpdateBanner(updates, onOpen = goToAbout, modifier = Modifier.align(Alignment.TopCenter))
+    }
+    // Une feuille affichée dès la première image ne s'anime pas (sa fenêtre n'est pas encore
+    // mesurée) : les notes de version attendent que l'écran soit posé.
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(700); settled = true }
+    if (settled) updates.whatsNew?.let { app.fluxerhooks.ui.updates.WhatsNewSheet(updates, it) { updates.whatsNew = null } }
     if (previewOpen) CompositionLocalProvider(LocalGuild provides model.guild) { PreviewSheet(model, profile) { previewOpen = false } }
     richSheet?.let { (kind, field) ->
         val close = { richSheet = null }
@@ -259,6 +290,7 @@ private fun MainScreen(core: CoreApi, model: EditorModel) {
         EditorDialog.Send -> app.fluxerhooks.ui.editor.SendSheet(model) { dialog = null }
         EditorDialog.Templates -> app.fluxerhooks.ui.editor.TemplatesSheet(model, core) { dialog = null }
         EditorDialog.History -> app.fluxerhooks.ui.editor.HistorySheet(model) { dialog = null }
+        EditorDialog.AddMessage -> app.fluxerhooks.ui.editor.AddMessageDialog(model) { dialog = null }
     }
     DMenu(menu, { menu = false }) {
         DMenuItem("Modèles", Ic.Templates, { menu = false; dialog = EditorDialog.Templates })
@@ -464,12 +496,14 @@ private fun previewProfile(model: EditorModel, profile: app.fluxerhooks.ui.profi
 @Composable
 private fun PreviewSheet(model: EditorModel, profile: app.fluxerhooks.ui.profile.ProfileModel, onDismiss: () -> Unit) {
     val dc = Dc.c
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
         // fond de la liste des messages de Fluxer (--background-secondary-lighter)
         containerColor = dc.solid(dc.chat),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        modifier = Modifier.sheetSnow(sheetState),
         dragHandle = {
             Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(36.dp, 4.dp).clip(CircleShape).background(dc.interactive.copy(alpha = 0.4f)))
         },

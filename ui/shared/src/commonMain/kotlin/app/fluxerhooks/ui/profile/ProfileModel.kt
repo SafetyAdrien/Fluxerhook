@@ -36,7 +36,8 @@ data class SavedAccountRow(val id: String, val name: String, val username: Strin
 data class BackupRow(val id: String, val name: String, val messageCount: Int, val updatedMs: Long, val preview: String, val pinned: Boolean)
 
 private fun parseProfile(json: String): ProfileInfo {
-    val o = Lenient.parseToJsonElement(json) as JsonObject
+    // profil inattendu (champ manquant, autre forme) : profil vide plutôt qu'un plantage
+    val o = runCatching { Lenient.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
     return ProfileInfo(
         o.str("id").orEmpty(), o.str("name").orEmpty(), o.str("username").orEmpty(), o.str("avatarUrl"), o.str("bannerUrl"),
         o.long("accentColor"), o.str("bio"), o.str("pronouns"), o.bool("premium") == true,

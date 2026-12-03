@@ -5,6 +5,7 @@
 package app.fluxerhooks.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -202,7 +203,7 @@ fun SendSheetContent(model: EditorModel, modifier: Modifier = Modifier) {
         SectionTitle("Messages")
         messages.forEachIndexed { i, m ->
             val editing = m.reference.isNotBlank()
-            val errors = model.issues.filterKeys { it == "/messages/$i" || it.startsWith("/messages/$i/") }.values.flatten().count { it.severity == Severity.ERROR }
+            val errors = model.allIssues.filterKeys { it == "/messages/$i" || it.startsWith("/messages/$i/") }.values.flatten().count { it.severity == Severity.ERROR }
             CheckRow(m.id in selectedMessages, { selectedMessages = if (it) selectedMessages + m.id else selectedMessages - m.id }) {
                 Column(Modifier.weight(1f)) {
                     Text(model.messageLabel(i), color = dc.text, fontWeight = FontWeight.Medium)
@@ -293,5 +294,45 @@ private fun SendResults(model: EditorModel) {
     }
     if (!model.sending) {
         DButton("Terminé", { model.clearSendRows() }, kind = BtnKind.SECONDARY, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * « Ajouter un message », comme DiscoAppHooks : message standard (contenu, embeds, boutons) ou
+ * Components V2 (mise en page libre, que Fluxer prépare : badge « BIENTÔT »).
+ */
+@Composable
+fun AddMessageDialog(model: EditorModel, onDismiss: () -> Unit) {
+    val dc = Dc.c
+    DDialog("Ajouter un message", onDismiss) {
+        @Composable
+        fun choice(title: String, desc: String, icon: androidx.compose.ui.graphics.vector.ImageVector, badge: String?, onClick: () -> Unit) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(Shapes.md)
+                    .background(dc.bgSecondary)
+                    .border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
+                    .clickable(onClick = onClick)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(icon, null, tint = dc.header, modifier = Modifier.size(32.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(title), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = dc.header)
+                        if (badge != null) { Spacer(Modifier.width(6.dp)); Badge(badge, dc.warning) }
+                    }
+                    Text(tr(desc), color = dc.muted, fontSize = 13.sp)
+                }
+            }
+        }
+        choice("Message standard", "Contenu, jusqu'à 10 embeds et des rangées de boutons.", Ic.Editor, null) {
+            model.addMessage(false); onDismiss()
+        }
+        choice("Components V2", "Conteneurs, sections, galeries, séparateurs, fichiers : mise en page libre.", Ic.CompV2, "BIENTÔT") {
+            model.addMessage(true); onDismiss()
+        }
     }
 }

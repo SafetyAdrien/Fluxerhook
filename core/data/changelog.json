@@ -1,0 +1,27 @@
+{
+  "versions": [
+    {
+      "version": "beta-0.1",
+      "date": "2026-12-03",
+      "title": "FluxerHooks réécrit en Rust, mises à jour automatiques et thème d'hiver",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "feature", "text": "Système de mise à jour : l'app regarde toutes les 30 secondes (et dès que tu y reviens) si une nouvelle version est sortie, l'annonce dans une popup, la télécharge, vérifie son empreinte et l'installe : APK sur Android, AppImage remplacé puis relancé tout seul sur Linux, paquet .deb installé par le système." },
+        { "kind": "feature", "text": "Journal complet des modifications dans Paramètres › À propos, et notes de la version affichées une fois après chaque mise à jour." },
+        { "kind": "feature", "text": "Thème d'hiver, du 1er décembre au 15 janvier : couleurs d'une nuit d'hiver, couche de neige en relief sur les messages et les fenêtres, et glaçons sous la liste des erreurs à corriger. Il passe avant le thème choisi et se désactive dans Paramètres › Thème et couleur › Thèmes saisonniers." },
+        { "kind": "feature", "text": "Composants que Fluxer prépare : rangées de boutons, menus déroulants et Components V2 (conteneurs, sections, textes, galeries, séparateurs, fichiers) s'ajoutent à la même place que dans DiscoAppHooks, avec « Convertir en Components V2 » dans le menu ⋯ du message. Ils s'affichent dans l'aperçu et s'exportent ; leur édition et leur envoi arrivent avec Fluxer (« Coming Soon »)." },
+        { "kind": "feature", "text": "« Ajouter un message » propose, comme DiscoAppHooks, un message standard ou un message Components V2 ; le nouveau message reprend le profil commun (nom et avatar), et un élément tout juste ajouté (message, embed, champ, composant) n'est plus encadré en rouge tant que tu n'y as pas touché." },
+        { "kind": "technical", "text": "Une seule app pour Android et Linux : cœur en Rust (messages, chiffrement, synchro, bot, automatisations) et interface Compose Multiplatform, qui remplacent FluxerHooks Mobile (Expo) et FluxerHooks Desktop (Electron)." },
+        { "kind": "feature", "text": "Reprise automatique des données de l'ancienne app Android au premier lancement : sauvegardes, modèles, dossiers, automatisations, systèmes du bot, brouillon et appareils liés." },
+        { "kind": "visual", "text": "Nouvelle interface : disposition de DiscoAppHooks (grand titre, actions rondes, barre d'onglets flottante, bulle d'aperçu déplaçable, boîtes repliables) avec l'apparence de Fluxer (couleurs, police Radio Canada Big, icônes Phosphor)." },
+        { "kind": "feature", "text": "Éditeur sur un moteur de document : annuler / rétablir, historique d'édition restaurable, glisser-déposer, validation aux limites de Fluxer et pastille flottante qui mène au champ à corriger." },
+        { "kind": "feature", "text": "Markdown identique à Fluxer, avec son propre analyseur : aperçu fidèle (titres, citations, listes, code, alertes, tableaux, divulgâchages, mentions, horodatages, émojis) et mise en forme en direct dans les champs." },
+        { "kind": "feature", "text": "Fils de discussion et posts de forum avec leurs tags, fichiers joints, mentions, émojis du serveur, sélecteurs de couleur et de date." },
+        { "kind": "feature", "text": "Vous : compte Fluxer (double authentification, plusieurs comptes), sauvegardes, bot en ligne avec ses systèmes (rôles par réaction, bienvenue, départ), automatisations et modèles." },
+        { "kind": "feature", "text": "Paramètres : thèmes de Fluxer, couleur d'accent, fond d'écran, couleurs de l'interface, zoom, appareils liés, instance auto-hébergée, sauvegarde complète, 10 langues." },
+        { "kind": "fix", "text": "Automatisations envoyées en double par deux appareils liés, modifications écrasées pendant une synchro, repli silencieux sur fluxer.app quand une instance auto-hébergée ne répond pas : corrigés dès la conception." },
+        { "kind": "fix", "text": "Gateway du bot : reprise de session, connexions mortes détectées et arrêt sur les erreurs définitives." }
+      ]
+    }
+  ]
+}

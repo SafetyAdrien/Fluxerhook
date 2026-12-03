@@ -153,7 +153,8 @@ fun MessagePreview(
     // Chaque message de l'éditeur est un nouveau message : il a toujours son avatar et son nom,
     // même s'il suit un message au même profil (pas de regroupement).
     val showHeader = true
-    val v2 = false
+    // Components V2 : les composants remplacent le contenu et les embeds
+    val v2 = data.bool("componentsV2") == true
     val resolver = remember(data) { MediaResolver(data) }
     val edited = m.s("reference") != null
     val bodyStyle = TextStyle(fontSize = (16 * scale).sp, lineHeight = (22 * scale).sp)
@@ -204,7 +205,13 @@ fun MessagePreview(
                 }
                 if (edited) Text(tr("(modifié)"), color = dc.muted, fontSize = (10 * scale).sp)
                 MessageAttachments(data, resolver, v2)
-                EmbedList(data.arr("embeds"), resolver, scale)
+                if (!v2) {
+                    EmbedList(data.arr("embeds"), resolver, scale)
+                    // rangées de boutons et menus déroulants, sous les embeds
+                    for (row in data.arr("components")) ActionRowPreview(row, scale)
+                } else {
+                    for (c in data.arr("components")) V2Component(c, resolver, scale)
+                }
                 // Fil public ouvert depuis ce message : sa pastille est dessous
                 val threadOf = (if (!isForum) threadName else null)
                     ?: data.child("_thread")?.str("name")?.trim()?.takeIf { it.isNotEmpty() && threadName == null }
@@ -337,7 +344,7 @@ fun FileCard(name: String, size: Long?, spoiler: Boolean = false) {
 data class MosaicItem(val model: Any?, val spoiler: Boolean = false, val description: String? = null)
 
 @Composable
-private fun Spoilerable(spoiler: Boolean, modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+internal fun Spoilerable(spoiler: Boolean, modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
     var revealed by remember { mutableStateOf(!spoiler) }
     Box(modifier) {
         content(if (!revealed && supportsBlur) Modifier.blur(32.dp) else Modifier)

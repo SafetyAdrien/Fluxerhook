@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import app.fluxerhooks.ui.AppLifecycle
 import app.fluxerhooks.ui.CoreApi
 import app.fluxerhooks.ui.FluxerHooksApp
 
@@ -31,6 +32,17 @@ class MainActivity : ComponentActivity() {
             }
             override suspend fun stopBot() = BotService.stop(app)
         }
-        setContent { FluxerHooksApp(api) }
+        val host = AndroidHost(this)
+        setContent { FluxerHooksApp(api, host) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppLifecycle.foreground = true // mises à jour recherchées tant que l'app est visible
+    }
+
+    override fun onStop() {
+        AppLifecycle.foreground = false
+        super.onStop()
     }
 }

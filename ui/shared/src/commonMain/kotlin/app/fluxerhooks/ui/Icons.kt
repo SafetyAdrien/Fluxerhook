@@ -103,6 +103,31 @@ import com.adamglin.phosphoricons.regular.Warning as WarningRegular
 import com.adamglin.phosphoricons.regular.WarningCircle as WarningCircleRegular
 import com.adamglin.phosphoricons.regular.WarningOctagon
 import com.adamglin.phosphoricons.regular.X
+import com.adamglin.phosphoricons.regular.Layout
+import com.adamglin.phosphoricons.regular.TextT
+import com.adamglin.phosphoricons.regular.Rows
+import com.adamglin.phosphoricons.regular.Minus
+import com.adamglin.phosphoricons.regular.Paperclip
+import com.adamglin.phosphoricons.regular.CursorClick
+import com.adamglin.phosphoricons.regular.ListBullets
+import com.adamglin.phosphoricons.regular.HandTap
+import com.adamglin.phosphoricons.regular.ArrowSquareIn
+import com.adamglin.phosphoricons.regular.HourglassMedium
+import com.adamglin.phosphoricons.fill.Snowflake as SnowflakeFill
+import com.adamglin.phosphoricons.regular.ArrowCircleUp
+import com.adamglin.phosphoricons.regular.ArrowSquareOut
+import com.adamglin.phosphoricons.regular.ArrowsClockwise
+import com.adamglin.phosphoricons.regular.Bug
+import com.adamglin.phosphoricons.regular.Code
+import com.adamglin.phosphoricons.regular.Cpu
+import com.adamglin.phosphoricons.regular.GithubLogo
+import com.adamglin.phosphoricons.regular.Package
+import com.adamglin.phosphoricons.regular.Rocket
+import com.adamglin.phosphoricons.regular.SealCheck
+import com.adamglin.phosphoricons.regular.SlidersHorizontal
+import com.adamglin.phosphoricons.regular.Snowflake
+import com.adamglin.phosphoricons.regular.Tag
+import com.adamglin.phosphoricons.fill.Lightning as LightningFill
 
 /**
  * Icônes de l'app : celles de la vraie interface de Fluxer (Phosphor), aux rôles des icônes
@@ -211,6 +236,42 @@ object Ic {
     val Language: ImageVector get() = PhosphorIcons.Regular.Translate
     val Star: ImageVector get() = PhosphorIcons.Regular.Star
     val StarFilled: ImageVector get() = PhosphorIcons.Fill.StarFill
+
+    /* Mises à jour, journal des modifications, thèmes saisonniers. */
+    val Update: ImageVector get() = PhosphorIcons.Regular.ArrowCircleUp
+    val Download: ImageVector get() = PhosphorIcons.Regular.DownloadSimple
+    val Install: ImageVector get() = PhosphorIcons.Regular.Package
+    val Relaunch: ImageVector get() = PhosphorIcons.Regular.ArrowsClockwise
+    val OpenPage: ImageVector get() = PhosphorIcons.Regular.ArrowSquareOut
+    val Verified: ImageVector get() = PhosphorIcons.Regular.SealCheck
+    val History: ImageVector get() = PhosphorIcons.Regular.ClockCounterClockwise
+    val NewReleases: ImageVector get() = PhosphorIcons.Regular.Rocket
+    val Tag: ImageVector get() = PhosphorIcons.Regular.Tag
+    val Github: ImageVector get() = PhosphorIcons.Regular.GithubLogo
+    val Code: ImageVector get() = PhosphorIcons.Regular.Code
+    val KindFeature: ImageVector get() = PhosphorIcons.Regular.Sparkle
+    val KindVisual: ImageVector get() = PhosphorIcons.Regular.Palette
+    val KindChange: ImageVector get() = PhosphorIcons.Regular.SlidersHorizontal
+    val KindFix: ImageVector get() = PhosphorIcons.Regular.Bug
+    val KindTechnical: ImageVector get() = PhosphorIcons.Regular.Cpu
+    /** Icône de FluxerHooks : l'éclair blanc sur fond indigo. */
+    val App: ImageVector get() = PhosphorIcons.Fill.LightningFill
+    val Snowflake: ImageVector get() = PhosphorIcons.Regular.Snowflake
+    val SnowflakeFilled: ImageVector get() = PhosphorIcons.Fill.SnowflakeFill
+
+    /* Composants (Components V2, boutons et menus) */
+    val CompContainer: ImageVector get() = PhosphorIcons.Regular.Layout
+    val CompText: ImageVector get() = PhosphorIcons.Regular.TextT
+    val CompSection: ImageVector get() = PhosphorIcons.Regular.Rows
+    val CompGallery: ImageVector get() = PhosphorIcons.Regular.Images
+    val CompSeparator: ImageVector get() = PhosphorIcons.Regular.Minus
+    val CompFile: ImageVector get() = PhosphorIcons.Regular.Paperclip
+    val CompButtons: ImageVector get() = PhosphorIcons.Regular.CursorClick
+    val CompSelect: ImageVector get() = PhosphorIcons.Regular.ListBullets
+    val CompInteractive: ImageVector get() = PhosphorIcons.Regular.HandTap
+    val CompEnter: ImageVector get() = PhosphorIcons.Regular.ArrowSquareIn
+    val CompV2: ImageVector get() = PhosphorIcons.Regular.SquaresFour
+    val ComingSoon: ImageVector get() = PhosphorIcons.Regular.HourglassMedium
 
     /* Alertes du markdown (`> [!NOTE]`…), comme AlertRenderer de Fluxer. */
     val AlertNote: ImageVector get() = PhosphorIcons.Regular.Info

@@ -2,6 +2,7 @@
 
 package app.fluxerhooks.ui.editor
 
+import app.fluxerhooks.ui.theme.icicles
 import app.fluxerhooks.ui.tr
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
@@ -129,7 +130,7 @@ fun EditorPane(
                 state = listState,
                 // en haut : place pour la pastille des problèmes ; en bas : barre d'onglets et bulle d'aperçu
                 contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = if (issueCount > 0) 60.dp else 4.dp, bottom = LocalBottomInset.current + 24.dp,
+                    start = 16.dp, end = 16.dp, top = (if (issueCount > 0) 60.dp else 4.dp) + app.fluxerhooks.ui.theme.snowInset(), bottom = LocalBottomInset.current + 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -140,11 +141,14 @@ fun EditorPane(
                     }
                 }
                 item(key = "add") {
+                    // DiscoAppHooks : un choix entre message standard et Components V2
+                    val dialogs = app.fluxerhooks.ui.LocalDialogs.current
                     DButton(
-                        "Ajouter un message", { model.insert("/messages", "message") }, icon = Ic.Add, modifier = Modifier.fillMaxWidth(),
+                        "Ajouter un message", { dialogs(app.fluxerhooks.ui.EditorDialog.AddMessage) }, icon = Ic.Add, modifier = Modifier.fillMaxWidth(),
                         enabled = s.messages.size < 10,
                     )
                 }
+                item(key = "footer") { app.fluxerhooks.ui.updates.AppFooter(full = false) }
             }
             if (issueCount > 0) IssuesPopup(model, ::goTo)
         }
@@ -215,6 +219,8 @@ private fun BoxScope.IssuesPopup(model: EditorModel, goTo: (String) -> Unit) {
     ) {
         Row(
             Modifier
+                // thème d'hiver : glaçons sous la pastille, tant que la liste est repliée
+                .then(if (!open) Modifier.icicles(androidx.compose.foundation.shape.CircleShape, key = "issues-pill", maxLength = 14.dp) else Modifier)
                 .shadow(8.dp, androidx.compose.foundation.shape.CircleShape)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(dc.solid(dc.bgFloating))
@@ -245,8 +251,10 @@ private fun BoxScope.IssuesPopup(model: EditorModel, goTo: (String) -> Unit) {
         ) {
             Column(
                 Modifier
-                    .padding(top = 8.dp)
+                    // place sous la liste pour ses glaçons (l'animation d'ouverture coupe ce qui dépasse)
+                    .padding(top = 8.dp, bottom = if (app.fluxerhooks.ui.theme.LocalSnow.current) 30.dp else 0.dp)
                     .fillMaxWidth()
+                    .icicles(app.fluxerhooks.ui.theme.Shapes.lg, key = "issues", maxLength = 24.dp)
                     .shadow(12.dp, app.fluxerhooks.ui.theme.Shapes.lg)
                     .clip(app.fluxerhooks.ui.theme.Shapes.lg)
                     .background(dc.solid(dc.bgFloating))
@@ -655,18 +663,22 @@ private fun messageSubtitle(m: DraftMessage): String {
     if (m.threadName.isNotBlank()) return tr("Post : {0}", "0" to (m.threadName))
     m.content.takeIf { it.isNotBlank() }?.let { return it.lineSequence().first() }
     m.embeds.firstOrNull()?.let { e -> (e.title.ifBlank { e.description }).takeIf { it.isNotBlank() }?.let { return tr("Embed : {0}", "0" to (it)) } }
+    if (m.components.isNotEmpty()) return tr("{0} composant(s)", "0" to m.components.size)
     return "Vide"
 }
 
 @Composable
 private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int, m: DraftMessage, count: Int, handle: Modifier?, dragging: Boolean) {
     val base = "/messages/$index"
+    val v2 = m.componentsV2
     val badge = when {
         m.reference.isNotBlank() -> "MODIF"
         m.threadName.isNotBlank() -> "POST"
+        v2 -> "V2"
         else -> null
     }
     val dialogs = app.fluxerhooks.ui.LocalDialogs.current
+    var confirmV2 by remember { mutableStateOf(false) }
     DBox(
         m.id, model.messageLabel(index), subtitle = messageSubtitle(m),
         issuePath = base, badge = badge, dragHandle = handle, dragging = dragging, initiallyOpen = count == 1,
@@ -682,16 +694,25 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
                     app.fluxerhooks.ui.MenuDivider()
                     app.fluxerhooks.ui.DMenuItem("Renommer", Ic.Rename, { dismiss(); dialogs(app.fluxerhooks.ui.EditorDialog.Rename(index)) })
                     app.fluxerhooks.ui.DMenuItem("Charger un message envoyé", Ic.Restore, { dismiss(); dialogs(app.fluxerhooks.ui.EditorDialog.Restore(index)) })
+                    if (!v2) app.fluxerhooks.ui.DMenuItem("Convertir en Components V2", Ic.CompV2, { dismiss(); confirmV2 = true })
                 },
             )
         },
     ) {
-        PathField(
-            model, "$base/content", m.content, "Contenu",
-            singleLine = false, minLines = 3, maxLength = Limits.CONTENT, placeholder = "Écris ton message… (markdown Fluxer)", tools = true, markdown = MdLevel.FULL,
-        )
+        if (!v2) {
+            PathField(
+                model, "$base/content", m.content, "Contenu",
+                singleLine = false, minLines = 3, maxLength = Limits.CONTENT, placeholder = "Écris ton message… (markdown Fluxer)", tools = true, markdown = MdLevel.FULL,
+            )
+        }
         ThreadBox(model, profile, m, index)
-        EmbedsSection(model, m, base)
+        if (!v2) {
+            EmbedsSection(model, m, base)
+            // boutons et menus déroulants, sous les embeds (DiscoAppHooks)
+            ActionRowsSection(model, m, base)
+        } else {
+            ComponentsV2Section(model, m, base)
+        }
         OptionsBox(model, m, base)
         Row(verticalAlignment = Alignment.CenterVertically) {
             DButton(
@@ -703,6 +724,12 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
                 Hint(if (it.edited) "Mis à jour" else tr("Envoyé · {0}", "0" to (it.messageId)))
             }
         }
+    }
+    if (confirmV2) {
+        app.fluxerhooks.ui.ConfirmDialog(
+            "Convertir en Components V2 ?", "Le contenu et les embeds deviennent des conteneurs et des textes. Annulable avec ↶.",
+            confirm = "Convertir", danger = false, onConfirm = { model.convertToV2(index) }, onDismiss = { confirmV2 = false },
+        )
     }
 }
 

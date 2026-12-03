@@ -173,6 +173,13 @@ pub struct DraftMessage {
     /// Résultat du dernier envoi.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
     pub last_sent: Option<LastSent>,
+    /// Composants (format de l'API) : rangées de boutons et menus, ou arbre Components V2. Fluxer les
+    /// prépare : gardés, affichés dans l'aperçu et exportés, pas encore envoyés (voir `components`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub components: Vec<Value>,
+    /// Message Components V2 : ses composants remplacent le contenu et les embeds.
+    #[serde(rename = "componentsV2", skip_serializing_if = "std::ops::Not::not")]
+    pub components_v2: bool,
 }
 
 impl Default for DraftMessage {
@@ -196,6 +203,8 @@ impl Default for DraftMessage {
             reference: String::new(),
             reply_to: String::new(),
             last_sent: None,
+            components: Vec::new(),
+            components_v2: false,
         }
     }
 }

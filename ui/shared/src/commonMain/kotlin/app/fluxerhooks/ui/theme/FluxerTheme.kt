@@ -286,6 +286,24 @@ fun fluxerDarkFamily(h: Float, s: Float, lo: Float, hi: Float, hover: Float = 0.
     )
 }
 
+/**
+ * Thème d'hiver (saisonnier, du 1er décembre au 15 janvier) : nuit d'hiver bleu profond calculée
+ * comme les thèmes de Fluxer, accent bleu glacier, liens et mentions givrés. La neige posée sur
+ * les conteneurs (voir Snow.kt) ressort sur ces surfaces sombres.
+ */
+fun fluxerWinter(): DColors {
+    val base = fluxerDarkFamily(214f, 38f, 6.5f, 25f)
+    val ice = hsl(199f, 95f, 74f)
+    return base.copy(
+        brand = hsl(207f, 80f, 50f),
+        brandBorder = hsl(203f, 85f, 62f),
+        link = ice,
+        mentionBg = hsl(199f, 95f, 74f, 0.15f),
+        mentionText = ice,
+        md = base.md.copy(note = ice, mentionFill = hsl(199f, 95f, 74f, 0.2f), quoteBar = hsl(208f, 30f, 45f)),
+    )
+}
+
 /** Couleur CSS `#rgb`, `#rgba`, `#rrggbb` ou `#rrggbbaa` (`transparent` aussi). */
 fun cssColor(v: String): Color? {
     val t = v.trim()
@@ -382,6 +400,8 @@ fun themeColors(name: String, systemDark: Boolean, accentHex: String?): DColors 
         "fluxer" -> fluxerDarkFamily(242f, 38f, 7f, 26f)
         "midnight" -> fluxerDarkFamily(220f, 42f, 6f, 24f)
         "system" -> if (systemDark) fluxerDark() else fluxerLight()
+        // saisonnier : ses propres couleurs, sans la couleur d'accent choisie
+        "winter" -> return fluxerWinter()
         else -> fluxerDark()
     }
     val accent = accentHex?.trim()?.removePrefix("#")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) }

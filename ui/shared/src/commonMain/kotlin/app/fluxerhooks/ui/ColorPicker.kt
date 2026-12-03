@@ -3,6 +3,9 @@
 
 package app.fluxerhooks.ui
 
+import app.fluxerhooks.ui.theme.sheetSnow
+
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -81,11 +84,13 @@ private fun DrawScope.checker(cell: Float = 6.dp.toPx()) {
 @Composable
 fun DSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val dc = Dc.c
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
         containerColor = dc.solid(dc.bgSecondaryAlt),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        modifier = Modifier.sheetSnow(sheetState),
         dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(36.dp, 4.dp).clip(CircleShape).background(dc.interactive.copy(alpha = 0.4f))) },
         content = content,
     )

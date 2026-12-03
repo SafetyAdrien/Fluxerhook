@@ -496,6 +496,63 @@ impl App {
         })
     }
 
+    /// Ajoute un message (DiscoAppHooks : « Ajouter un message » › standard ou Components V2), avec
+    /// le profil commun (nom et avatar du premier message), en une étape d'annulation.
+    pub fn doc_add_message(&self, components_v2: bool) -> Result<DocSnapshot> {
+        self.doc_edit(|d| {
+            d.transform(|doc| {
+                let mut m = crate::document::template("message")?;
+                let messages = doc.get_mut("messages").and_then(Value::as_array_mut).ok_or(CoreError::Invalid("no_messages"))?;
+                if messages.len() >= 10 {
+                    return Err(CoreError::Invalid("too_many_messages"));
+                }
+                // le profil est commun à tous les messages (Intégrations › Webhooks › Profil)
+                if let Some(first) = messages.first() {
+                    for key in ["username", "avatar_url"] {
+                        if let Some(v) = first.get(key).and_then(Value::as_str).filter(|v| !v.is_empty()) {
+                            m[key] = v.into();
+                        }
+                    }
+                }
+                if components_v2 {
+                    m["componentsV2"] = true.into();
+                    m["components"] = Value::Array(vec![]);
+                }
+                messages.push(m);
+                Ok(())
+            })
+        })
+    }
+
+    /// Convertit le message en Components V2 (contenu et embeds deviennent des composants), annulable.
+    pub fn doc_convert_to_v2(&self, index: usize) -> Result<DocSnapshot> {
+        self.doc_edit(|d| {
+            d.transform(|doc| {
+                let m = doc.pointer_mut(&format!("/messages/{index}")).ok_or(CoreError::Invalid("bad_message_index"))?;
+                *m = crate::components::to_v2(m);
+                Ok(())
+            })
+        })
+    }
+
+    /// Enveloppe un composant dans un nouveau conteneur, à sa place.
+    pub fn doc_wrap_in_container(&self, path: &str) -> Result<DocSnapshot> {
+        let path = path.to_string();
+        self.doc_edit(|d| {
+            d.transform(|doc| {
+                let item = doc.pointer_mut(&path).ok_or(CoreError::Invalid("bad_path"))?;
+                *item = crate::components::wrap_in_container(item.take());
+                Ok(())
+            })
+        })
+    }
+
+    /// Déplace un composant dans une autre liste (entrer dans un conteneur, en sortir).
+    pub fn doc_relocate(&self, from: &str, to_array: &str, index: i64) -> Result<DocSnapshot> {
+        let (from, to) = (from.to_string(), to_array.to_string());
+        self.doc_edit(|d| d.transform(|doc| crate::components::relocate(doc, &from, &to, index).map_err(CoreError::Invalid)))
+    }
+
     /// Importe un JSON (FluxerHooks, Discohook, message brut) dans le brouillon, annulable.
     pub fn doc_import(&self, text: &str) -> Result<DocSnapshot> {
         let current: crate::model::EditorState = self.with_doc(|d| serde_json::from_value(d.doc.clone()).unwrap_or_default());
@@ -995,6 +1052,28 @@ mod tests {
         assert_eq!(a.store.edit_times().unwrap()[BACKUPS_KEY], 1_700_000_000_000);
         assert_eq!(a.import_legacy_async_storage(&db).unwrap(), 0, "une seule fois");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn add_message_shares_profile_and_kind() {
+        let dir = std::env::temp_dir().join(format!("fh-add-{}", std::process::id()));
+        let cfg = AppConfig { data_dir: dir.join("data"), cache_dir: dir.join("cache"), platform: "linux".into(), device_name: "test".into(), can_host: true };
+        let app = App::open(cfg, Arc::new(crate::secrets::MemorySecrets::default())).unwrap();
+        app.doc_set_profile("username", "Annonces").unwrap();
+        let s = app.doc_add_message(true).unwrap();
+        let doc: Value = serde_json::from_str(&s.doc_json).unwrap();
+        let m = &doc["messages"][1];
+        assert_eq!(m["username"], "Annonces");
+        assert_eq!(m["componentsV2"], true);
+        assert!(m["components"].as_array().unwrap().is_empty());
+        let s = app.doc_add_message(false).unwrap();
+        let doc: Value = serde_json::from_str(&s.doc_json).unwrap();
+        assert!(doc["messages"][2].get("componentsV2").is_none());
+        for _ in 0..7 {
+            app.doc_add_message(false).unwrap();
+        }
+        assert!(matches!(app.doc_add_message(false), Err(CoreError::Invalid("too_many_messages"))));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

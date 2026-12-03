@@ -32,6 +32,8 @@ sealed interface EditorDialog {
     data object Send : EditorDialog
     data object Templates : EditorDialog
     data object History : EditorDialog
+    /** « Ajouter un message » : standard ou Components V2. */
+    data object AddMessage : EditorDialog
 }
 
 val LocalDialogs = staticCompositionLocalOf<(EditorDialog) -> Unit> { {} }

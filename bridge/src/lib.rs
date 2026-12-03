@@ -348,6 +348,147 @@ pub fn markdown_highlight(text: String, full: bool) -> Vec<MdSpan> {
     fluxerhooks_core::markdown::highlight(&text, md_features(full)).into_iter().map(|s| MdSpan { start: s.start, end: s.end, kind: s.kind }).collect()
 }
 
+/* ---------- Mises à jour et journal des modifications ---------- */
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ChangeKind {
+    Feature,
+    Visual,
+    Change,
+    Fix,
+    Technical,
+}
+
+#[derive(uniffi::Record)]
+pub struct ChangeItem {
+    pub kind: ChangeKind,
+    pub text: String,
+}
+
+#[derive(uniffi::Record)]
+pub struct ChangelogEntry {
+    pub version: String,
+    pub date: String,
+    pub title: String,
+    /// Comptes GitHub crédités pour cette version.
+    pub authors: Vec<String>,
+    pub changes: Vec<ChangeItem>,
+}
+
+/// Fichier de mise à jour que la plateforme sait installer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum UpdateAsset {
+    Apk,
+    AppImage,
+    Deb,
+    /// Pas d'installation possible : page de la version seulement.
+    None,
+}
+
+#[derive(uniffi::Record)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub title: String,
+    pub date: String,
+    /// Notes de version (markdown).
+    pub notes: String,
+    pub asset_url: Option<String>,
+    pub asset_name: Option<String>,
+    pub asset_size: u64,
+    pub checksums_url: Option<String>,
+    pub page_url: Option<String>,
+    pub prerelease: bool,
+}
+
+impl From<fluxerhooks_core::update::UpdateInfo> for UpdateInfo {
+    fn from(u: fluxerhooks_core::update::UpdateInfo) -> Self {
+        Self {
+            version: u.version, title: u.title, date: u.date, notes: u.notes, asset_url: u.asset_url, asset_name: u.asset_name,
+            asset_size: u.asset_size, checksums_url: u.checksums_url, page_url: u.page_url, prerelease: u.prerelease,
+        }
+    }
+}
+
+fn asset_kind(a: UpdateAsset) -> fluxerhooks_core::update::AssetKind {
+    use fluxerhooks_core::update::AssetKind;
+    match a {
+        UpdateAsset::Apk => AssetKind::Apk,
+        UpdateAsset::AppImage => AssetKind::AppImage,
+        UpdateAsset::Deb => AssetKind::Deb,
+        UpdateAsset::None => AssetKind::None,
+    }
+}
+
+/// Journal complet embarqué, version la plus récente en tête.
+#[uniffi::export]
+pub fn changelog() -> Vec<ChangelogEntry> {
+    use fluxerhooks_core::update::ChangeKind as K;
+    fluxerhooks_core::update::changelog()
+        .into_iter()
+        .map(|e| ChangelogEntry {
+            version: e.version,
+            date: e.date,
+            title: e.title,
+            authors: e.authors,
+            changes: e
+                .changes
+                .into_iter()
+                .map(|c| ChangeItem {
+                    kind: match c.kind {
+                        K::Feature => ChangeKind::Feature,
+                        K::Visual => ChangeKind::Visual,
+                        K::Change => ChangeKind::Change,
+                        K::Fix => ChangeKind::Fix,
+                        K::Technical => ChangeKind::Technical,
+                    },
+                    text: c.text,
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// Version de l'app (la plus récente du journal, la même que Gradle).
+#[uniffi::export]
+pub fn app_version() -> String {
+    fluxerhooks_core::update::app_version()
+}
+
+#[uniffi::export]
+pub fn app_version_code(version: String) -> u64 {
+    fluxerhooks_core::update::version_code(&version)
+}
+
+#[uniffi::export]
+pub fn version_is_newer(candidate: String, current: String) -> bool {
+    fluxerhooks_core::update::is_newer(&candidate, &current)
+}
+
+/// Modèle JSON d'un nouveau composant (`button`, `container`…), avec ses clés ; None : type inconnu.
+#[uniffi::export]
+pub fn component_template(kind: String) -> Option<String> {
+    fluxerhooks_core::components::template(&kind).map(|v| v.to_string())
+}
+
+/// Nombre de composants d'une liste (limite des 40 de Components V2).
+#[uniffi::export]
+pub fn count_components(components_json: String) -> u32 {
+    let list: Vec<serde_json::Value> = serde_json::from_str(&components_json).unwrap_or_default();
+    fluxerhooks_core::components::count(&list) as u32
+}
+
+/// Remplace l'AppImage en cours d'exécution par celui téléchargé (même chemin, exécutable).
+#[uniffi::export]
+pub fn install_appimage(downloaded_path: String, appimage_path: String) -> R<()> {
+    Ok(fluxerhooks_core::update::install_appimage(std::path::Path::new(&downloaded_path), std::path::Path::new(&appimage_path))?)
+}
+
+/// Thème saisonnier d'une date locale (mois 1 à 12) : `winter` du 1er décembre au 15 janvier.
+#[uniffi::export]
+pub fn seasonal_theme(month: u32, day: u32) -> Option<String> {
+    fluxerhooks_core::season::seasonal_theme(month, day).map(String::from)
+}
+
 #[derive(uniffi::Record)]
 pub struct BotStateInfo {
     /// offline, connecting, online, reconnecting ou error.
@@ -469,6 +610,7 @@ pub struct FluxerCore {
     secure_storage: bool,
     rt: tokio::runtime::Runtime,
     login_cancel: Arc<AtomicBool>,
+    updater: fluxerhooks_core::update::Updater,
 }
 
 impl FluxerCore {
@@ -486,13 +628,40 @@ impl FluxerCore {
     pub fn new(config: CoreConfig, secrets: Option<Arc<dyn SecretStorage>>) -> R<Arc<Self>> {
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("fluxerhooks").enable_all().build().map_err(|e| FfiError::Other { reason: e.to_string() })?;
         let can_host = config.platform != "android";
+        let updater = fluxerhooks_core::update::Updater::new(if config.platform == "android" { "Android" } else { "Linux" })?;
         let cfg = AppConfig { data_dir: config.data_dir.into(), cache_dir: config.cache_dir.into(), platform: config.platform, device_name: config.device_name, can_host };
         let (store, secure_storage): (Arc<dyn SecretStore>, bool) = match secrets {
             Some(s) => (Arc::new(Secrets(s)), true),
             None => platform_secrets(),
         };
         let app = App::open(cfg, store)?;
-        Ok(Arc::new(Self { app, secure_storage, rt, login_cancel: Arc::new(AtomicBool::new(false)) }))
+        Ok(Arc::new(Self { app, secure_storage, rt, login_cancel: Arc::new(AtomicBool::new(false)), updater }))
+    }
+
+    /* ---------- Mises à jour de l'app ---------- */
+
+    /// Version plus récente que `current_version` publiée par `source`, avec le fichier `asset`
+    /// de cette plateforme ; None : à jour.
+    pub async fn check_for_update(&self, source: String, current_version: String, asset: UpdateAsset) -> R<Option<UpdateInfo>> {
+        let up = self.updater.clone();
+        let info = self.run(async move { up.check(&source, &current_version, asset_kind(asset)).await }).await??;
+        Ok(info.map(Into::into))
+    }
+
+    /// Étiquette de la release la plus récente (sources GitHub ; None sinon) : assez léger pour
+    /// être consulté toutes les 30 secondes pendant que l'app est ouverte.
+    pub async fn latest_release_tag(&self, source: String) -> R<Option<String>> {
+        let up = self.updater.clone();
+        Ok(self.run(async move { up.latest_tag(&source).await }).await??)
+    }
+
+    /// Télécharge la mise à jour vers `dest_path` (progression : taille de `dest_path.part`),
+    /// vérifie sa taille et son empreinte SHA-256 publiée. Renvoie la taille téléchargée.
+    pub async fn download_update(&self, url: String, dest_path: String, expected_size: u64, checksums_url: Option<String>, asset_name: Option<String>) -> R<u64> {
+        let up = self.updater.clone();
+        Ok(self
+            .run(async move { up.download(&url, std::path::Path::new(&dest_path), expected_size, checksums_url.as_deref(), asset_name.as_deref()).await })
+            .await??)
     }
 
     /// false : aucun trousseau disponible, les tokens ne survivent pas à la fermeture de l'app.
@@ -789,6 +958,26 @@ impl FluxerCore {
 
     pub fn doc_import(&self, text: String) -> R<DocSnapshot> {
         Ok(self.app.doc_import(&text)?.into())
+    }
+
+    /// Ajoute un message standard ou Components V2, avec le profil commun.
+    pub fn doc_add_message(&self, components_v2: bool) -> R<DocSnapshot> {
+        Ok(self.app.doc_add_message(components_v2)?.into())
+    }
+
+    /// Convertit le message en Components V2 (contenu et embeds deviennent des composants).
+    pub fn doc_convert_to_v2(&self, index: u32) -> R<DocSnapshot> {
+        Ok(self.app.doc_convert_to_v2(index as usize)?.into())
+    }
+
+    /// Enveloppe un composant dans un nouveau conteneur, à sa place.
+    pub fn doc_wrap_in_container(&self, path: String) -> R<DocSnapshot> {
+        Ok(self.app.doc_wrap_in_container(&path)?.into())
+    }
+
+    /// Déplace un composant dans une autre liste (entrer dans un conteneur, en sortir).
+    pub fn doc_relocate(&self, from: String, to_array: String, index: i64) -> R<DocSnapshot> {
+        Ok(self.app.doc_relocate(&from, &to_array, index)?.into())
     }
 
     pub fn doc_export(&self, include_targets: bool) -> String {

@@ -35,6 +35,35 @@ data class SendRow(
 
 val PrettyJson = kotlinx.serialization.json.Json { prettyPrint = true; prettyPrintIndent = "  " }
 
+private val EmptyRoot = kotlinx.serialization.json.JsonObject(emptyMap())
+
+/**
+ * Nouvel état dont les éléments égaux à ceux de [old] (même id) sont les objets de [old] : Compose
+ * compare les paramètres par identité, il saute ainsi les messages, embeds et destinations inchangés.
+ */
+internal fun share(old: EditorState, new: EditorState): EditorState {
+    if (old == new) return old
+    val oldMessages = old.messages.associateBy { it.id }
+    val messages = new.messages.map { m ->
+        val o = oldMessages[m.id]
+        when {
+            o == null -> m
+            o == m -> o
+            else -> {
+                val oldEmbeds = o.embeds.associateBy { it.id }
+                m.copy(embeds = m.embeds.map { e -> oldEmbeds[e.id]?.takeIf { it == e } ?: e })
+            }
+        }
+    }
+    val oldTargets = old.targets.associateBy { it.id }
+    val targets = new.targets.map { t -> oldTargets[t.id]?.takeIf { it == t } ?: t }
+    fun <T> same(a: List<T>, b: List<T>) = a.size == b.size && a.indices.all { a[it] === b[it] }
+    return EditorState(
+        targets = if (same(targets, old.targets)) old.targets else targets,
+        messages = if (same(messages, old.messages)) old.messages else messages,
+    )
+}
+
 /**
  * Profils de webhooks lus en arrière-plan, par adresse : ceux des destinations ajoutées sans profil
  * (anciennes versions, import), sans toucher au document ni à l'historique.
@@ -63,28 +92,49 @@ fun targetName(t: WebhookTarget): String {
  * Toute la logique d'édition (chemins JSON Pointer, historique, validation) est dans le cœur.
  */
 class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : DocumentOps {
-    private var doc by mutableStateOf(core.doc())
+    /*
+     * Performances : chaque frappe renvoie tout le document. Il n'est lu qu'une fois (un seul
+     * analyse JSON), et ce qui n'a pas changé garde le même objet (messages, embeds, destinations,
+     * noms, problèmes) : Compose ne redessine que la partie modifiée, au lieu de tout l'éditeur.
+     */
+    private var doc: DocState = core.doc()
 
-    /** Document décodé (relu seulement quand la révision change). */
-    var state by mutableStateOf(decode(doc))
+    /** Document décodé ; les éléments inchangés restent les mêmes objets d'une frappe à l'autre. */
+    var state by mutableStateOf(EditorState())
         private set
 
-    /** Messages du document en JSON (aperçu). */
-    var messagesJson by mutableStateOf(messagesOf(doc))
+    /** JSON du document (relu seulement quand la révision change). */
+    private var root by mutableStateOf(EmptyRoot)
+
+    /** Noms donnés aux messages (`_name`) : ne change pas quand on tape dans un message. */
+    private var names by mutableStateOf<List<String>>(emptyList())
+
+    private var sharedMessages: List<kotlinx.serialization.json.JsonObject> = emptyList()
+    private var sharedFrom: kotlinx.serialization.json.JsonObject? = null
+
+    /** Messages du document en JSON (aperçu) ; ceux qui n'ont pas changé gardent le même objet. */
+    val messagesJson: List<kotlinx.serialization.json.JsonObject>
+        get() {
+            val r = root
+            if (r !== sharedFrom) {
+                val next = r.arr("messages")
+                val old = sharedMessages
+                sharedMessages = next.mapIndexed { i, m -> old.getOrNull(i)?.takeIf { it == m } ?: m }
+                sharedFrom = r
+            }
+            return sharedMessages
+        }
+
+    var canUndo by mutableStateOf(doc.canUndo)
         private set
-
-    private fun messagesOf(d: DocState): List<kotlinx.serialization.json.JsonObject> = runCatching {
-        (app.fluxerhooks.ui.Lenient.parseToJsonElement(d.json) as kotlinx.serialization.json.JsonObject).arr("messages")
-    }.getOrDefault(emptyList())
-
-    val canUndo get() = doc.canUndo
-    val canRedo get() = doc.canRedo
+    var canRedo by mutableStateOf(doc.canRedo)
+        private set
 
     /** Problèmes par chemin (`/messages/0/embeds/1/title`). */
     var issues by mutableStateOf(group(doc.issues))
         private set
-    val errorCount get() = doc.issues.count { it.severity == Severity.ERROR }
-    val warningCount get() = doc.issues.count { it.severity == Severity.WARNING }
+    val errorCount get() = issues.values.sumOf { l -> l.count { it.severity == Severity.ERROR } }
+    val warningCount get() = issues.values.sumOf { l -> l.count { it.severity == Severity.WARNING } }
 
     /** Message en cours d'envoi (« all » : tous). */
     var busy by mutableStateOf<String?>(null)
@@ -96,8 +146,62 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
 
     var notice by mutableStateOf<Notice?>(null)
 
-    private fun decode(d: DocState): EditorState =
-        runCatching { EditorJson.decodeFromString(EditorState.serializer(), d.json) }.getOrDefault(EditorState())
+    /** Lit le document (une seule analyse JSON) et garde les éléments inchangés. */
+    private fun read(d: DocState) {
+        val r = runCatching { app.fluxerhooks.ui.Lenient.parseToJsonElement(d.json) as kotlinx.serialization.json.JsonObject }.getOrNull()
+        val decoded = r?.let { runCatching { EditorJson.decodeFromJsonElement(EditorState.serializer(), it) }.getOrNull() } ?: EditorState()
+        state = share(state, decoded)
+        root = r ?: EmptyRoot
+        names = r?.arr("messages").orEmpty().map { it.str("_name").orEmpty() }
+        setIssues(d.issues)
+    }
+
+    /*
+     * Éléments tout juste ajoutés (message, embed, champ, composant…), comme DiscoAppHooks : ils
+     * arrivent vides, leurs erreurs n'apparaissent qu'une fois qu'on y touche. Message : par id ;
+     * élément : par chemin, tant que son JSON n'a pas changé. L'envoi, lui, voit tous les problèmes.
+     */
+    private val freshMessages = mutableMapOf<String, kotlinx.serialization.json.JsonObject>()
+    private val freshItems = mutableMapOf<String, kotlinx.serialization.json.JsonElement>()
+    private var rawIssues: List<Issue> = doc.issues
+
+    /** Tous les problèmes, éléments neufs compris (feuille d'envoi). */
+    var allIssues by mutableStateOf(group(doc.issues))
+        private set
+
+    // après toutes les propriétés que la lecture du document remplit
+    init {
+        read(doc)
+    }
+
+    private fun setIssues(list: List<Issue>) {
+        rawIssues = list
+        allIssues = group(list)
+        refilter()
+    }
+
+    /** Élément du document à un chemin JSON Pointer. */
+    private fun at(path: String): kotlinx.serialization.json.JsonElement? {
+        var e: kotlinx.serialization.json.JsonElement = root
+        for (t in path.trim('/').split('/').filter { it.isNotEmpty() }) {
+            val k = t.replace("~1", "/").replace("~0", "~")
+            e = when (e) {
+                is kotlinx.serialization.json.JsonObject -> e[k] ?: return null
+                is kotlinx.serialization.json.JsonArray -> e.getOrNull(k.toIntOrNull() ?: return null) ?: return null
+                else -> return null
+            }
+        }
+        return e
+    }
+
+    private fun refilter() {
+        val msgs = root.arr("messages")
+        freshMessages.entries.removeAll { (id, json) -> msgs.firstOrNull { it.str("id") == id } != json }
+        freshItems.entries.removeAll { (path, json) -> at(path) != json }
+        val hidden = msgs.mapIndexedNotNull { i, m -> if (m.str("id") in freshMessages) "/messages/$i" else null } + freshItems.keys
+        val shown = if (hidden.isEmpty()) rawIssues else rawIssues.filter { iss -> hidden.none { iss.path == it || iss.path.startsWith("$it/") } }
+        issues = group(shown)
+    }
 
     private fun group(list: List<Issue>) = list.groupBy { it.path }
 
@@ -118,12 +222,10 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     }
 
     private fun adopt(next: DocState) {
-        if (next.revision != doc.revision) {
-            state = decode(next)
-            messagesJson = messagesOf(next)
-            issues = group(next.issues)
-        }
+        if (next.revision != doc.revision) read(next) else setIssues(next.issues)
         doc = next
+        canUndo = next.canUndo
+        canRedo = next.canRedo
     }
 
     /* ---------- Opérations par chemin (DocumentOps) ---------- */
@@ -135,7 +237,24 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     fun setNumber(path: String, value: Long?) = apply { core.docSetJson(path, value?.toString() ?: "null") }
     fun setJson(path: String, json: String) = apply { core.docSetJson(path, json) }
     fun remove(path: String) = apply { core.docRemove(path) }
-    fun insert(arrayPath: String, kind: String, index: Long = -1) = apply { core.docInsert(arrayPath, kind, index) }
+    fun insert(arrayPath: String, kind: String, index: Long = -1) {
+        apply { core.docInsert(arrayPath, kind, index) }
+        // élément neuf : ses erreurs attendent qu'on y touche
+        val list = at(arrayPath) as? kotlinx.serialization.json.JsonArray ?: return
+        val i = if (index < 0) list.size - 1 else index.toInt().coerceAtMost(list.size - 1)
+        list.getOrNull(i)?.let { freshItems["$arrayPath/$i"] = it; refilter() }
+    }
+
+    /** « Ajouter un message » : standard ou Components V2 (DiscoAppHooks), avec le profil commun. */
+    fun addMessage(componentsV2: Boolean) {
+        val before = state.messages.map { it.id }.toSet()
+        apply { core.docAddMessage(componentsV2) }
+        for (m in root.arr("messages")) {
+            val id = m.str("id") ?: continue
+            if (id !in before) freshMessages[id] = m
+        }
+        refilter()
+    }
     fun duplicate(path: String) = apply { core.docDuplicate(path) }
     fun reorder(arrayPath: String, ids: List<String>) = apply { core.docReorder(arrayPath, ids) }
     fun undo() = apply { core.docUndo() }
@@ -148,6 +267,20 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     /** Titre du post (`thread_name`) ou fil existant (`thread_id`) : le mode d'envoi suit les champs. */
     fun setThreadText(index: Int, key: String, text: String) = apply { core.docSetThreadText(index, key, text) }
     fun import(text: String) = apply { core.docImport(text) }
+
+    /* ---------- Composants (Components V2, boutons et menus) ---------- */
+
+    /** Convertit le message en Components V2 (annulable). */
+    fun convertToV2(index: Int) = apply { core.docConvertToV2(index) }
+    fun wrapInContainer(path: String) = apply { core.docWrapInContainer(path) }
+    /** Déplace un composant dans une autre liste (-1 : à la fin). */
+    fun relocate(from: String, toArray: String, index: Long) = apply { core.docRelocate(from, toArray, index) }
+    /** Remplace l'élément par un composant neuf (`thumbnail`, `button_link`…). */
+    fun setTemplate(path: String, kind: String) {
+        val json = app.fluxerhooks.ui.Native.app?.componentTemplate(kind) ?: return
+        apply { core.docSetJson(path, json) }
+    }
+    fun setObject(path: String, o: kotlinx.serialization.json.JsonObject) = apply { core.docSetJson(path, o.toString()) }
     fun export(includeTargets: Boolean) = core.docExport(includeTargets)
 
     /* ---------- Dialogues (import, JSON, nom, message envoyé) ---------- */
@@ -174,7 +307,7 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     fun replaceJson(path: String, text: String): String? = tryApply { core.docSetJson(path, text) }
 
     /** Nom d'un message dans l'éditeur (jamais envoyé). */
-    fun messageName(index: Int): String = messagesJson.getOrNull(index)?.str("_name").orEmpty()
+    fun messageName(index: Int): String = names.getOrNull(index).orEmpty()
     fun messageLabel(index: Int): String = messageName(index).ifBlank { tr("Message {0}", "0" to (index + 1)) }
 
     /** Opération réseau d'un dialogue en cours. */

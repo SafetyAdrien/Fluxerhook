@@ -33,6 +33,42 @@ val generateBindings = tasks.register<Exec>("generateBindings") {
     )
 }
 
+// Version de l'app : la plus récente du journal embarqué (core/data/changelog.json), seule source
+// du numéro de version (comme DiscoAppHooks) ; source des mises à jour lue dans gradle.properties.
+@Suppress("UNCHECKED_CAST")
+val appVersion: String = run {
+    val json = groovy.json.JsonSlurper().parse(cargoRoot.resolve("core/data/changelog.json")) as Map<String, Any>
+    ((json["versions"] as List<Map<String, Any>>).first()["version"]) as String
+}
+// Où les nouvelles versions sont annoncées : « owner/repo » (releases GitHub) ou l'URL d'un manifeste.
+// Vide : pas de vérification des mises à jour.
+val updateSource: String = providers.gradleProperty("fluxerhooks.updateSource").orNull?.trim() ?: ""
+// Dépôt GitHub (« owner/repo ») des liens des notes de version et du pied de page.
+val githubRepo: String = updateSource.takeIf { Regex("^[\\w.-]+/[\\w.-]+$").matches(it) } ?: ""
+// Commit de cette version (« (abc1234) » dans les notes de version).
+val gitSha: String = providers.exec {
+    commandLine("git", "rev-parse", "--short=7", "HEAD")
+    workingDir = cargoRoot
+    isIgnoreExitValue = true
+}.standardOutput.asText.get().trim()
+
+val generatedBuildInfo = layout.buildDirectory.dir("generated/buildinfo")
+val generateBuildInfo = tasks.register("generateBuildInfo") {
+    description = "Écrit BuildInfo.kt : version (journal), source des mises à jour, dépôt et commit."
+    val out = generatedBuildInfo
+    val values = mapOf("VERSION_NAME" to appVersion, "UPDATE_SOURCE" to updateSource, "GITHUB_REPO" to githubRepo, "GIT_SHA" to gitSha)
+    inputs.properties(values)
+    outputs.dir(out)
+    doLast {
+        val dir = out.get().asFile.resolve("app/fluxerhooks/ui").apply { mkdirs() }
+        val fields = values.entries.joinToString("\n") { (k, v) -> "    const val $k: String = \"${v.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
+        dir.resolve("BuildInfo.kt").writeText(
+            "// Généré par ui/shared/build.gradle.kts (generateBuildInfo) : ne pas modifier.\n" +
+                "package app.fluxerhooks.ui\n\n/** Informations de la version, fixées à la compilation. */\nobject BuildInfo {\n$fields\n}\n",
+        )
+    }
+}
+
 val copyNativeDesktop = tasks.register<Copy>("copyNativeDesktop") {
     description = "Embarque libfluxerhooks.so (linux-x86-64) dans les ressources JVM."
     dependsOn(buildRustDesktop)
@@ -69,6 +105,7 @@ kotlin {
                 implementation(libs.activity.compose)
             }
         }
+        commonMain.get().kotlin.srcDir(generateBuildInfo)
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
@@ -104,4 +141,9 @@ kotlin {
 compose.resources {
     packageOfResClass = "app.fluxerhooks.ui.res"
     publicResClass = false
+}
+
+// Profilage des tests (-Pjfr=<fichier>) : enregistrement Java Flight Recorder.
+providers.gradleProperty("jfr").orNull?.let { out ->
+    tasks.withType<Test>().configureEach { jvmArgs("-XX:StartFlightRecording=filename=$out,settings=profile") }
 }

@@ -4,6 +4,9 @@
 
 package app.fluxerhooks.ui
 
+import app.fluxerhooks.ui.theme.sheetSnow
+import app.fluxerhooks.ui.theme.snowCap
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -68,8 +71,10 @@ import app.fluxerhooks.ui.res.fluxer_avatar_5
 import app.fluxerhooks.ui.theme.BorderWidth
 import app.fluxerhooks.ui.theme.accent
 import app.fluxerhooks.ui.theme.accentFocus
+import app.fluxerhooks.ui.theme.snowInset
 
-val LocalIssues = staticCompositionLocalOf<Map<String, List<Issue>>> { emptyMap() }
+// Dynamique : seuls les champs qui lisent les problèmes se redessinent quand ils changent.
+val LocalIssues = compositionLocalOf<Map<String, List<Issue>>> { emptyMap() }
 private val LocalBoxLevel = compositionLocalOf { 0 }
 /** Where a writing field lives, so files / mentions can be placed there. */
 data class RichTarget(val messageIndex: Int, val anchorPath: String)
@@ -236,10 +241,13 @@ fun DMenu(
 ) {
     if (!expanded) return
     val dc = Dc.c
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
         containerColor = dc.solid(dc.bgSecondaryAlt),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        modifier = Modifier.sheetSnow(sheetState),
         dragHandle = {
             Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(dc.interactive.copy(alpha = 0.4f)))
         },
@@ -394,6 +402,8 @@ fun DBox(
                 scaleX = 1f + 0.02f * lift
                 scaleY = 1f + 0.02f * lift
             }
+            // thème d'hiver : neige sur les conteneurs principaux seulement (messages, intégrations)
+            .then(if (level == 0) Modifier.snowCap(shape, key = stateKey) else Modifier)
             .shadow((10 * lift).dp, shape, clip = false)
             .clip(shape)
             .background(bg)
@@ -498,6 +508,7 @@ fun <T> ReorderBoxes(
     val spacingPx = with(androidx.compose.ui.platform.LocalDensity.current) { spacing.toPx() }
     val keys = items.map(itemKey)
     val latestKeys by rememberUpdatedState(keys)
+    val latestOnMove by rememberUpdatedState(onMove)
     // Layout of every item in the column: key → (top, height)
     val bounds = remember { mutableMapOf<String, Pair<Float, Int>>() }
     var draggingKey by remember { mutableStateOf<String?>(null) }
@@ -549,7 +560,9 @@ fun <T> ReorderBoxes(
                     animationSpec = if (from < 0) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(stiffness = 600f),
                     label = "shift",
                 )
-                val handle = Modifier.pointerInput(k) {
+                // Gardée d'un affichage à l'autre : le contenu (un message entier) n'est pas redessiné
+                // à chaque frappe ailleurs dans l'éditeur.
+                val handle = remember(k) { Modifier.pointerInput(k) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             draggingKey = k; dragOffset = 0f
@@ -567,7 +580,7 @@ fun <T> ReorderBoxes(
                                 draggingKey = null; dragOffset = 0f
                                 settlingKey = k
                                 scope.launch { settle.snapTo(start); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
-                                onMove(f, t)
+                                latestOnMove(f, t)
                             } else {
                                 settlingKey = k
                                 val start = dragOffset
@@ -580,7 +593,7 @@ fun <T> ReorderBoxes(
                         change.consume()
                         dragOffset += amount.y
                     }
-                }
+                } }
                 Box(
                     Modifier
                         .onGloballyPositioned { bounds[k] = it.positionInParent().y to it.size.height }
@@ -725,6 +738,7 @@ fun DField(
     }
     val count = remember(tfv.text) { tfv.text.fluxerLength() }
     val over = maxLength != null && count > maxLength
+    val locked = LocalLocked.current
     var focused by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Without a label, the counter goes inside the field (no empty line above it).
@@ -757,11 +771,12 @@ fun DField(
                         }
                     }
                 }
-                .focusProperties { canFocus = UserInput.started }
+                .focusProperties { canFocus = UserInput.started && !locked }
                 .focusRequester(focusRequester)
                 .onFocusChanged { focused = it.isFocused }
                 .bringIntoViewRequester(bringIntoView),
             singleLine = singleLine,
+            readOnly = locked,
             minLines = minLines,
             maxLines = if (singleLine) 1 else 30,
             keyboardOptions = KeyboardOptions(
@@ -833,6 +848,12 @@ fun DField(
         }
     }
 }
+
+/**
+ * Contenu verrouillé (fonction pas encore disponible sur Fluxer, sous « Coming Soon ») : les champs
+ * ne prennent ni le focus ni la saisie.
+ */
+val LocalLocked = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Writing tools (file, mention, emoji) on the left of text inputs (setting). */
 val LocalToolsLeft = androidx.compose.runtime.staticCompositionLocalOf { false }
@@ -1070,6 +1091,8 @@ fun DDialog(
     val dc = Dc.c
     AlertDialog(
         onDismissRequest = onDismiss,
+        // la neige dépasse au-dessus de la fenêtre : place réservée dans la fenêtre du dialogue
+        modifier = Modifier.padding(top = snowInset()).snowCap(Shapes.xl, key = "dialog"),
         containerColor = dc.bgFloating,
         titleContentColor = dc.header,
         textContentColor = dc.text,

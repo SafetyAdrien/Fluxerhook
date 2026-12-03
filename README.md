@@ -40,6 +40,8 @@ existaient en JavaScript **et** en Kotlin), et une mémoire maîtrisée par Rust
 | `gateway`, `bot_runtime` | Bot en ligne (WebSocket), et exécution de ses systèmes |
 | `storage`, `secrets` | Base SQLite (révisions, heures de modification, notifications), secrets fournis par la plateforme |
 | `sync` | Protocole de liaison v1 : entrées et empreintes, liaison par code, synchro, serveur et client du réseau local |
+| `update` | Journal des modifications embarqué, versions, flux des releases, téléchargement vérifié, remplacement de l'AppImage |
+| `season` | Thèmes saisonniers (hiver : 1er décembre – 15 janvier) |
 
 ### Compatibilité avec l'ancienne app
 
@@ -150,6 +152,63 @@ Fait :
 Non repris : les sélecteurs CSS par composant de l'ancienne app (sans
 équivalent en Compose ; les feuilles enregistrées sont conservées) et les branches de l'historique.
 
+## Mises à jour
+
+Système repris de DiscoAppHooks (cœur `core/src/update.rs`, interface `ui/shared/…/updates/`), pour
+Android et Linux :
+
+- **Une seule source du numéro de version** : la première entrée de `core/data/changelog.json`, embarqué
+  dans l'app. Gradle la lit pour l'APK (`versionName`, `versionCode` = `(maj*10000 + min*100 + corr)*10 + étape`,
+  `beta-0.1` → 1001, au-dessus des 18 de l'ancienne app), pour le paquet Linux (`0.1.0`, `.deb` `0.1.0~beta`)
+  et pour `BuildInfo.kt` (généré : version, source, dépôt, commit).
+- **Source** : `fluxerhooks.updateSource` dans `gradle.properties` (`owner/repo` des releases GitHub, ou URL
+  d'un manifeste). Les anciennes releases du même dépôt (`mobile-b0.0.N`, `desktop-b0.0.N`) ne sont jamais
+  proposées.
+- **Vérification en direct** : au démarrage puis toutes les 30 secondes tant que l'app est à l'écran
+  (Android : entre `onStart` et `onStop` ; bureau : fenêtre non réduite), par le flux Atom de GitHub
+  (sans cache ni limite d'appels) ; la release complète n'est demandée qu'à l'apparition d'une nouvelle
+  étiquette (repli : vérification complète toutes les 10 minutes). Réglage « Vérifier automatiquement ».
+- **Popup** « Mise à jour disponible » en haut de l'écran, une fois par version (glisser vers le haut ou ✕ :
+  plus annoncée), qui mène à Paramètres › À propos : carte de la version (notes, taille), téléchargement
+  avec progression, installation. Une release dont le fichier de la plateforme est encore en cours d'envoi
+  est redemandée au sondage suivant.
+- **Téléchargement vérifié** : taille annoncée et empreinte SHA-256 de `SHA256SUMS.txt` contrôlées par le
+  cœur avant l'installation (fichier partiel supprimé sinon).
+- **Installation** : Android → installateur du système (`REQUEST_INSTALL_PACKAGES`, `FileProvider`) ;
+  AppImage (`$APPIMAGE`) → fichier remplacé sur place (renommage atomique, même chemin) puis relance ;
+  `.deb` (lanceur dans `/opt`) → `pkexec apt-get install` puis relance, ou l'installateur du bureau ;
+  lancée depuis les sources ou version de test `.dev` → page de la version.
+- **Nouveautés** : après une mise à jour, les notes des versions installées s'affichent une fois, comme une
+  release GitHub (Quoi de neuf, Changements détaillés, Contributeurs) ; journal complet dans À propos,
+  lien « Nouveautés » dans le pied de page de l'éditeur et des paramètres.
+- État propre à l'appareil (dernière version vue, popup fermée) hors des paramètres synchronisés.
+
+### Publier une version
+
+1. Ajouter la version en tête de `core/data/changelog.json` (`feature`, `visual`, `change`, `fix`, `technical`).
+2. Commiter et pousser.
+3. `scripts/release.sh` (ou `--dry-run` pour seulement construire dans `build/release/<version>/`) : APK
+   signé, AppImage (outil `appimagetool`, téléchargé au premier usage s'il manque), `.deb` si `dpkg-deb`
+   est installé, `SHA256SUMS.txt`, notes de version tirées du journal ; release créée en brouillon,
+   fichiers envoyés, puis publiée d'un coup (préversion pour alpha / beta / rc).
+
+## Thème d'hiver
+
+Du **1er décembre au 15 janvier** (`core/src/season.rs`, date locale, revue toutes les 10 minutes), le thème
+d'hiver passe avant le thème choisi : couleurs d'une nuit d'hiver (`fluxerWinter`), **couche de neige** de
+15 dp (`ui/shared/…/theme/Snow.kt`, `Modifier.snowCap`) sur les conteneurs principaux seulement (messages,
+intégrations : boîtes de premier niveau) et sur les fenêtres (feuilles du bas — la neige suit la feuille
+quand on la tire —, dialogues, popup de mise à jour), et **glaçons** (`Modifier.icicles`) sous la liste des
+erreurs à corriger. Neige en relief : dégradé doux du blanc au bleu glacier, dessous ombré, ombre portée,
+bouts arrondis qui retombent, coulures arrondies ; glaçons translucides avec reflet et pellicule de givre.
+
+Légèreté : la décoration est dessinée une seule fois dans une image (nœud de modificateur, sans
+`composed`), puis recopiée ; sa forme ne dépend que de la largeur, d'une clé stable et de l'épaisseur au dp
+près, si bien qu'un toucher ou une boîte qui s'ouvre ne la recalcule pas.
+
+Paramètres › Thème et couleur › **Thèmes saisonniers** : aperçu et désactivation (`seasonalThemes`).
+`./gradlew :ui:shared:jvmTest` dessine les écrans d'hiver dans `ui/shared/build/previews/winter-*.png`.
+
 ## Remplacement de l'ancienne app Android
 
 La nouvelle app garde l'identifiant `app.fluxerhooks` et doit être signée avec **la même clé** que
@@ -169,9 +228,28 @@ cargo test                              # cœur Rust (unitaires, compatibilité,
 ./gradlew :ui:desktopApp:run            # lance l'app Linux
 ./gradlew :ui:desktopApp:packageAppImage
 ./gradlew :ui:androidApp:assembleDebug  # APK (compile aussi le Rust pour arm64, armv7, x86_64)
+./gradlew :ui:androidApp:assembleStaging  # APK optimisé (R8, non débogable) installé à la place de « FluxerHooks Dev »
+scripts/release.sh --dry-run            # fichiers d'une version (APK, AppImage, .deb, empreintes, notes)
+scripts/release.sh                      # les publie sur GitHub Releases (mises à jour de l'app)
 ```
 
 Gradle compile lui-même le pont Rust et régénère les bindings Kotlin (`ui/shared/build/generated`).
+
+## Performances et stabilité
+
+- **R8** en release (et en `staging`) : code compacté et optimisé, règles dans `ui/androidApp/proguard-rules.pro`
+  (JNA, bindings UniFFI, rappels Kotlin appelés par Rust). La variante `staging` reprend la release avec
+  l'identifiant et la clé de « FluxerHooks Dev » : c'est elle qu'il faut juger, une version debug est
+  plusieurs fois plus lente. Sur un NX669J, pendant la frappe : 2 à 3 % d'images en retard (contre 30 à 42 %
+  en debug), 8 à 9 ms par image en médiane.
+- **Éditeur** : chaque frappe renvoie tout le document ; il est analysé une seule fois, et ce qui n'a pas
+  changé (messages, embeds, destinations, noms, problèmes) garde le même objet, si bien que Compose ne
+  redessine que la partie modifiée (`share` dans `EditorModel.kt`, test `EditorPerfTest`). Les problèmes
+  passent par un `compositionLocalOf` (seuls les champs qui les lisent se redessinent), la poignée de
+  glisser-déposer et les valeurs des CompositionLocal de la racine sont gardées d'un affichage à l'autre.
+- **Paniques du cœur** : une panique Rust arrive en Kotlin comme une `CoreException` (affichée comme une
+  erreur) au lieu de fermer l'app ; les lectures sans erreur prévue rendent une valeur vide.
+- `./gradlew :ui:shared:jvmTest -Pjfr=/tmp/x.jfr` enregistre un profil Java Flight Recorder des tests.
 
 ## Prérequis
 

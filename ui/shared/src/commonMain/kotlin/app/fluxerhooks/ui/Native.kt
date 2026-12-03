@@ -75,10 +75,26 @@ interface NativeColors {
     fun hsl(h: Float, s: Float, l: Float, alpha: Int): Long
 }
 
+/** Version, journal des modifications et saisons (cœur Rust, sans état). */
+interface NativeApp {
+    /** Journal embarqué, version la plus récente en tête. */
+    fun changelog(): List<ChangelogEntry>
+    fun versionIsNewer(candidate: String, current: String): Boolean
+    /** Thème saisonnier d'une date locale (mois 1 à 12) : `winter` du 1er décembre au 15 janvier. */
+    fun seasonalTheme(month: Int, day: Int): String?
+    /** Remplace l'AppImage en cours d'exécution par celui téléchargé (même chemin). */
+    fun installAppImage(downloadedPath: String, appImagePath: String)
+    /** Modèle JSON d'un nouveau composant (`button`, `container`…) ; null : type inconnu. */
+    fun componentTemplate(kind: String): String?
+    /** Nombre de composants d'une liste JSON (limite des 40 de Components V2). */
+    fun countComponents(componentsJson: String): Int
+}
+
 /** Fourni par la plateforme au démarrage (voir RustCore). */
 object Native {
     var text: NativeText? = null
     var colors: NativeColors? = null
+    var app: NativeApp? = null
 }
 
 /** Serveur de médias de l'instance (émojis, avatars). */

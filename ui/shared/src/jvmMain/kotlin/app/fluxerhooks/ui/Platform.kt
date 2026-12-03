@@ -2,6 +2,8 @@ package app.fluxerhooks.ui
 
 actual val supportsBlur: Boolean = true
 
+actual fun fileLength(path: String): Long = java.io.File(path).length()
+
 /** Bureau : boîte de dialogue de fichiers (le fichier reste où il est ; le cœur en fait une copie). */
 @androidx.compose.runtime.Composable
 actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): (mimeFilter: String) -> Unit {

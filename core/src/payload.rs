@@ -277,6 +277,14 @@ pub fn message_from_api(raw: &Value) -> DraftMessage {
         m.thread_mode = ThreadMode::Thread;
         m.thread_id = id;
     }
+    // composants (rangées de boutons et menus, ou Components V2)
+    let (components, v2) = crate::components::from_api(raw);
+    m.components = components;
+    m.components_v2 = v2;
+    if v2 {
+        m.content.clear();
+        m.embeds.clear();
+    }
     // fil à ouvrir sous le message à l'envoi (export FluxerHooks / DiscoAppHooks)
     if let Some(t) = raw.get("_thread").filter(|t| t.is_object()) {
         let minutes = t.get("auto_archive_duration").and_then(Value::as_u64).map(|v| v as u32);
@@ -308,6 +316,15 @@ pub fn export_state(state: &EditorState, include_targets: bool) -> String {
             }
             if let Some(t) = &m.new_thread {
                 data.insert("_thread".into(), json!({ "name": t.name, "auto_archive_duration": t.auto_archive_duration }));
+            }
+            if !m.components.is_empty() || m.components_v2 {
+                data.insert("components".into(), crate::components::strip_keys(&Value::Array(m.components.clone())));
+            }
+            if m.components_v2 {
+                let flags = data.get("flags").and_then(Value::as_u64).unwrap_or(0) | crate::components::FLAG_IS_COMPONENTS_V2;
+                data.insert("flags".into(), flags.into());
+                data.shift_remove("content");
+                data.shift_remove("embeds");
             }
             let mut item = Map::new();
             item.insert("data".into(), data.into());

@@ -6,6 +6,27 @@ plugins {
 
 val jniLibsDir = layout.projectDirectory.dir("src/main/jniLibs")
 
+// Version : la plus récente du journal embarqué (core/data/changelog.json), comme DiscoAppHooks.
+@Suppress("UNCHECKED_CAST")
+val appVersion: String = run {
+    val json = groovy.json.JsonSlurper().parse(rootDir.resolve("core/data/changelog.json")) as Map<String, Any>
+    ((json["versions"] as List<Map<String, Any>>).first()["version"]) as String
+}
+// « beta-0.1 » → (0*10000 + 1*100 + 0) * 10 + étape, étape : alpha 0, beta 1, rc 2, finale 3
+// (même formule que core/src/update.rs `version_code`) ; l'ancienne app s'arrêtait à 18.
+val appVersionCode: Int = run {
+    val n = Regex("\\d+").findAll(appVersion).map { it.value.toInt() }.take(3).toList() + listOf(0, 0, 0)
+    val label = appVersion.filter { it.isLetter() }.lowercase().removePrefix("v")
+    val stage = when {
+        label.isEmpty() -> 3
+        "alpha" in label -> 0
+        "beta" in label || "bêta" in label -> 1
+        "rc" in label || "pre" in label -> 2
+        else -> 3
+    }
+    (n[0] * 10000 + n[1] * 100 + n[2]) * 10 + stage
+}
+
 val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
     description = "Compile libfluxerhooks.so pour arm64-v8a, armeabi-v7a et x86_64 (cargo-ndk)."
     workingDir = rootDir
@@ -26,8 +47,8 @@ android {
         applicationId = "app.fluxerhooks"
         minSdk = 24
         targetSdk = 36
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersion
         // Seules les architectures pour lesquelles le cœur Rust est compilé (l'AAR de JNA en apporte d'autres).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
@@ -59,8 +80,20 @@ android {
         }
         release {
             manifestPlaceholders["appLabel"] = "@string/app_name"
-            isMinifyEnabled = false
+            // R8 : code compacté et optimisé (Compose est nettement plus fluide qu'en debug).
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+        // Release à l'essai : mêmes réglages que la release (R8, non débogable), mais installée à la
+        // place de « FluxerHooks Dev » (même identifiant, clé de debug) pour la tester sur un téléphone.
+        create("staging") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "FluxerHooks Dev"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
 }
@@ -71,5 +104,7 @@ dependencies {
     implementation(project(":ui:shared"))
     implementation(libs.activity.compose)
     implementation(libs.work.runtime)
+    // FileProvider : l'APK de mise à jour est confié à l'installateur du système.
+    implementation(libs.androidx.core)
     implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
 }
