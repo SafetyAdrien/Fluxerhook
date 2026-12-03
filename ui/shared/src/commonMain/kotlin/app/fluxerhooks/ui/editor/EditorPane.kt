@@ -109,18 +109,7 @@ fun EditorPane(
                 else -> "connections"
             }
             listState.animateScrollToItem(items.indexOf(item).coerceAtLeast(0))
-            // Le champ du chemin le prend, sinon la boîte la plus proche (chemin parent).
-            var candidate = path
-            while (true) {
-                app.fluxerhooks.ui.IssueNav.target = candidate
-                kotlinx.coroutines.delay(900)
-                if (app.fluxerhooks.ui.IssueNav.target == null) break
-                candidate = candidate.substringBeforeLast('/', "")
-                if (candidate.isEmpty() || candidate == "/messages") {
-                    app.fluxerhooks.ui.IssueNav.target = null
-                    break
-                }
-            }
+            focusPath(path)
         }
     }
     CompositionLocalProvider(LocalIssues provides model.issues) {
@@ -155,6 +144,29 @@ fun EditorPane(
     }
 }
 
+/** Le champ du chemin prend le curseur, sinon la boîte la plus proche (chemin parent). */
+internal suspend fun focusPath(path: String) {
+    var candidate = path
+    while (true) {
+        app.fluxerhooks.ui.IssueNav.target = candidate
+        kotlinx.coroutines.delay(900)
+        if (app.fluxerhooks.ui.IssueNav.target == null) break
+        candidate = candidate.substringBeforeLast('/', "")
+        if (candidate.isEmpty() || candidate == "/messages") {
+            app.fluxerhooks.ui.IssueNav.target = null
+            break
+        }
+    }
+}
+
+/** Chemin où écrire pour corriger un problème (message vide : son contenu ; embed vide : sa description). */
+internal fun editablePath(rawPath: String, hasProfile: Boolean): String = when {
+    Regex("^/messages/\\d+/username$").matches(rawPath) && hasProfile -> "/messages/0/username"
+    Regex("^/messages/\\d+$").matches(rawPath) -> "$rawPath/content"
+    Regex("^/messages/\\d+/embeds/\\d+$").matches(rawPath) -> "$rawPath/description"
+    else -> rawPath
+}
+
 /** Bot et compte (Intégrations) quand l'écran n'en fournit pas (tests, aperçus). */
 @Composable
 private fun rememberProfile(model: EditorModel): ProfileModel {
@@ -163,7 +175,7 @@ private fun rememberProfile(model: EditorModel): ProfileModel {
 }
 
 /** Boîtes à ouvrir pour atteindre un chemin (clés d'état des DBox). */
-private fun boxKeysFor(path: String, s: EditorState): List<String> {
+internal fun boxKeysFor(path: String, s: EditorState): List<String> {
     val parts = path.trim('/').split('/')
     if (parts.firstOrNull() != "messages") return listOf("connections", "targets")
     val m = parts.getOrNull(1)?.toIntOrNull()?.let { s.messages.getOrNull(it) } ?: return emptyList()
@@ -334,9 +346,15 @@ private fun ConnectionsCard(model: EditorModel, profile: ProfileModel) {
         ).joinToString(" · ")
     }
     DBox("connections", "Intégrations", subtitle = summary) {
-        TargetsBox(model)
-        BotsBox(model, profile)
+        ConnectionsContent(model, profile)
     }
+}
+
+/** Webhooks, profil de publication et bot : la carte Intégrations, ou la page Destinations du bureau. */
+@Composable
+internal fun ConnectionsContent(model: EditorModel, profile: ProfileModel) {
+    TargetsBox(model)
+    BotsBox(model, profile)
 }
 
 @Composable
@@ -659,7 +677,7 @@ private fun WebhookProfileBox(model: EditorModel) {
 
 /* ── messages ──────────────────────────────────────────────────────────── */
 
-private fun messageSubtitle(m: DraftMessage): String {
+internal fun messageSubtitle(m: DraftMessage): String {
     if (m.threadName.isNotBlank()) return tr("Post : {0}", "0" to (m.threadName))
     m.content.takeIf { it.isNotBlank() }?.let { return it.lineSequence().first() }
     m.embeds.firstOrNull()?.let { e -> (e.title.ifBlank { e.description }).takeIf { it.isNotBlank() }?.let { return tr("Embed : {0}", "0" to (it)) } }
@@ -699,21 +717,40 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
             )
         },
     ) {
-        if (!v2) {
-            PathField(
-                model, "$base/content", m.content, "Contenu",
-                singleLine = false, minLines = 3, maxLength = Limits.CONTENT, placeholder = "Écris ton message… (markdown Fluxer)", tools = true, markdown = MdLevel.FULL,
-            )
-        }
-        ThreadBox(model, profile, m, index)
-        if (!v2) {
-            EmbedsSection(model, m, base)
-            // boutons et menus déroulants, sous les embeds (DiscoAppHooks)
-            ActionRowsSection(model, m, base)
-        } else {
-            ComponentsV2Section(model, m, base)
-        }
-        OptionsBox(model, m, base)
+        MessageForm(model, profile, index, m)
+    }
+    if (confirmV2) {
+        app.fluxerhooks.ui.ConfirmDialog(
+            "Convertir en Components V2 ?", "Le contenu et les embeds deviennent des conteneurs et des textes. Annulable avec ↶.",
+            confirm = "Convertir", danger = false, onConfirm = { model.convertToV2(index) }, onDismiss = { confirmV2 = false },
+        )
+    }
+}
+
+/**
+ * Tout ce qu'on écrit dans un message : contenu, fil ou post, embeds, composants, options et envoi.
+ * Dans la boîte du message sur téléphone, dans le panneau central sur bureau.
+ */
+@Composable
+internal fun MessageForm(model: EditorModel, profile: ProfileModel, index: Int, m: DraftMessage, showSend: Boolean = true) {
+    val base = "/messages/$index"
+    val v2 = m.componentsV2
+    if (!v2) {
+        PathField(
+            model, "$base/content", m.content, "Contenu",
+            singleLine = false, minLines = 3, maxLength = Limits.CONTENT, placeholder = "Écris ton message… (markdown Fluxer)", tools = true, markdown = MdLevel.FULL,
+        )
+    }
+    ThreadBox(model, profile, m, index)
+    if (!v2) {
+        EmbedsSection(model, m, base)
+        // boutons et menus déroulants, sous les embeds (DiscoAppHooks)
+        ActionRowsSection(model, m, base)
+    } else {
+        ComponentsV2Section(model, m, base)
+    }
+    OptionsBox(model, m, base)
+    if (showSend) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DButton(
                 if (m.reference.isNotBlank()) "Mettre à jour ce message" else "Envoyer ce message", { model.send(m.id) },
@@ -724,12 +761,6 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
                 Hint(if (it.edited) "Mis à jour" else tr("Envoyé · {0}", "0" to (it.messageId)))
             }
         }
-    }
-    if (confirmV2) {
-        app.fluxerhooks.ui.ConfirmDialog(
-            "Convertir en Components V2 ?", "Le contenu et les embeds deviennent des conteneurs et des textes. Annulable avec ↶.",
-            confirm = "Convertir", danger = false, onConfirm = { model.convertToV2(index) }, onDismiss = { confirmV2 = false },
-        )
     }
 }
 

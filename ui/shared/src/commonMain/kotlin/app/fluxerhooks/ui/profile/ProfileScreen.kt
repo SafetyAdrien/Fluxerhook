@@ -36,7 +36,7 @@ import coil3.compose.AsyncImage
 
 /* ── présence (vocabulaire de Fluxer) ───────────────────────────────────── */
 
-private val statuses = listOf("online" to "En ligne", "idle" to "Inactif", "dnd" to "Ne pas déranger", "invisible" to "Invisible")
+internal val statuses = listOf("online" to "En ligne", "idle" to "Inactif", "dnd" to "Ne pas déranger", "invisible" to "Invisible")
 
 /** Couleurs des statuts de Fluxer (--status-online, idle, dnd, offline). */
 fun statusColor(status: String): Color = when (status) {
@@ -152,7 +152,7 @@ private fun ProfileTabs(titles: List<String>, selected: Int, onSelect: (Int) -> 
 }
 
 @Composable
-private fun Card(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Card(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(Shapes.md).background(Dc.c.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, Dc.c.divider, Shapes.md)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -162,7 +162,7 @@ private fun Card(onClick: (() -> Unit)? = null, content: @Composable ColumnScope
 }
 
 @Composable
-private fun GuildIcon(name: String, url: String?) {
+internal fun GuildIcon(name: String, url: String?) {
     if (url != null) AsyncImage(url, null, Modifier.size(40.dp).clip(Shapes.lg))
     else Box(Modifier.size(40.dp).clip(Shapes.lg).background(Dc.c.brand), contentAlignment = Alignment.Center) {
         Text(name.split(' ').mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = Dc.c.brandText, fontWeight = FontWeight.Bold)
@@ -170,7 +170,7 @@ private fun GuildIcon(name: String, url: String?) {
 }
 
 @Composable
-private fun GuildList(guilds: List<GuildRow>?, empty: String, badge: (GuildRow) -> String? = { null }) {
+internal fun GuildList(guilds: List<GuildRow>?, empty: String, badge: (GuildRow) -> String? = { null }) {
     val dc = Dc.c
     when {
         guilds == null -> Hint("Chargement des serveurs…")
@@ -276,7 +276,7 @@ private fun AccountProfileView(
 }
 
 @Composable
-private fun AccountMainTab(model: ProfileModel) {
+internal fun AccountMainTab(model: ProfileModel) {
     val dc = Dc.c
     val account = model.account
     if (account == null) {
@@ -306,7 +306,7 @@ private fun AccountMainTab(model: ProfileModel) {
 
 /** Connexion à Fluxer : identifiant et mot de passe, puis code de double authentification si demandé. */
 @Composable
-private fun LoginSheet(model: ProfileModel, reauth: SavedAccountRow?, onDismiss: () -> Unit) {
+internal fun LoginSheet(model: ProfileModel, reauth: SavedAccountRow?, onDismiss: () -> Unit) {
     var login by remember { mutableStateOf(reauth?.username.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var ticket by remember { mutableStateOf<String?>(null) }
@@ -456,7 +456,7 @@ private fun BotProfileView(model: ProfileModel, onBack: () -> Unit) {
 
 /** Statut en ligne et statut personnalisé du bot. */
 @Composable
-private fun PresenceSheet(model: ProfileModel, current: String, currentText: String, online: Boolean, onDismiss: () -> Unit) {
+internal fun PresenceSheet(model: ProfileModel, current: String, currentText: String, online: Boolean, onDismiss: () -> Unit) {
     val dc = Dc.c
     val settings = LocalSettings.current
     var status by remember { mutableStateOf(current) }
@@ -488,7 +488,7 @@ private fun PresenceSheet(model: ProfileModel, current: String, currentText: Str
 
 /** Connecter un bot : son token (portail développeur de Fluxer), vérifié avant d'être gardé. */
 @Composable
-private fun BotTokenSheet(model: ProfileModel, onDismiss: () -> Unit) {
+internal fun BotTokenSheet(model: ProfileModel, onDismiss: () -> Unit) {
     var token by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     DSheet(onDismiss) {

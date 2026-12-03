@@ -81,6 +81,21 @@ private fun isPrerelease(v: String) = Regex("alpha|beta|bêta|rc|pre", RegexOpti
 @Composable
 fun WhatsNewSheet(updates: UpdateModel, versions: List<ChangelogEntry>, onDismiss: () -> Unit) {
     val dc = Dc.c
+    if (app.fluxerhooks.ui.LocalDesktop.current) {
+        // bureau : fenêtre centrée, la même mise en page qu'une release GitHub
+        app.fluxerhooks.ui.DesktopDialog(onDismiss, width = 720.dp) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                    for (v in versions) ReleaseBody(updates, v)
+                    Spacer(Modifier.height(4.dp))
+                }
+                Spacer(Modifier.height(14.dp))
+                Row { Spacer(Modifier.weight(1f)); DButton("Compris", onDismiss, icon = Ic.Check) }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,

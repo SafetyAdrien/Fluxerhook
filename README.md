@@ -200,6 +200,34 @@ Android et Linux :
    est installé, `SHA256SUMS.txt`, notes de version tirées du journal ; release créée en brouillon,
    fichiers envoyés, puis publiée d'un coup (préversion pour alpha / beta / rc).
 
+## Interface de bureau (Linux)
+
+Validée sur la maquette `design/bureau/index.html` (regénérée par `design/bureau/build.py`). Android garde
+l'interface du téléphone : tout ce qui est propre au bureau est dans `ui/shared/…/ui/desktop/`, et les
+widgets communs ne changent que sous `LocalDesktop` (vrai seulement quand `AppHost.desktopLayout`, donc
+sous Linux).
+
+- **Fenêtre** (`DesktopShell.kt`) : barre du haut (brouillon, recherche / palette, annuler, rétablir,
+  historique, compte, Envoyer et son menu), barre de navigation à gauche (Éditeur, Bibliothèque,
+  Automatisations, Bot et serveurs, Comptes, nouveau message, Nouveautés, Paramètres), barre d'état,
+  notification de mise à jour en bas à droite. Échelle de bureau `DESKTOP_SCALE` (0,9) sous le zoom choisi.
+- **Éditeur** (`DesktopEditor.kt`) : plan du document (destinations, messages et leurs parties, erreurs à
+  corriger, clic droit pour les actions), message ouvert au centre (`MessageForm`, le même formulaire que
+  sur téléphone), aperçu en direct à droite (bureau / téléphone, confort / compact).
+- **Écrans** (`DesktopScreens.kt`) : Bibliothèque (sauvegardes, épinglées, modèles, en vignettes avec
+  aperçu et actions), Automatisations, Bot et serveurs, Comptes.
+- **Paramètres** (`DesktopSettings.kt`) : plein écran par catégories ; les parties sont celles du téléphone
+  (`SettingsSection`), plus « Icône de l'app » et « Raccourcis clavier ».
+- **Fenêtres et menus** : `DSheet` devient une fenêtre centrée (`DesktopDialog`), `DMenu` un menu ancré à
+  son bouton ; palette de commandes `Ctrl K`.
+- **Raccourcis** (`DesktopKeys`, branchés dans `Main.kt`) : `Ctrl K` palette, `Ctrl ↵` envoyer, `Ctrl Z` /
+  `Ctrl Maj Z` annuler / rétablir, `Ctrl N` nouveau message, `Ctrl E` embed, `Ctrl D` dupliquer, `Alt ↑ ↓`
+  déplacer, `Ctrl S` sauvegarder, `Ctrl P` aperçu, `Ctrl ,` paramètres, `Échap`.
+- **Largeur** : plan réduit en icônes sous 1250 dp (~1125 px), aperçu à la demande sous 1100 dp (~990 px) ;
+  fenêtre de 1440 × 900 au départ, jamais moins de 960 × 640.
+- `./gradlew :ui:shared:jvmTest` dessine chaque écran dans `ui/shared/build/previews/desktop-*.png`
+  (`RenderDesktopTest`, raccourcis compris).
+
 ## Icône de l'app
 
 Icône par défaut : la forme « cookie » de Material 3 Expressive (violette ; orange pour FluxerHooks Dev).

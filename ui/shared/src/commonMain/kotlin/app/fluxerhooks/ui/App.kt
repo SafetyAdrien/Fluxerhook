@@ -164,7 +164,9 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val zoom = settings.num("zoom", 1.0).toFloat().coerceIn(0.8f, 1.4f)
     val fontScale = settings.num("fontScale", 1.0).toFloat().coerceIn(0.85f, 1.3f)
-    val scaled = androidx.compose.ui.unit.Density(density.density * zoom, density.fontScale * fontScale)
+    // bureau : densité de bureau (16 sp ≈ 14 px) sous le zoom choisi
+    val base = if (host.desktopLayout) DESKTOP_SCALE else 1f
+    val scaled = androidx.compose.ui.unit.Density(density.density * zoom * base, density.fontScale * fontScale)
     CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaled) {
     FluxerTheme(colors) {
         val dc = Dc.c
@@ -174,6 +176,7 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
             app.fluxerhooks.ui.updates.LocalUpdates provides updates,
             app.fluxerhooks.ui.theme.LocalSnow provides winter,
             app.fluxerhooks.ui.settings.LocalAppIcons provides icons,
+            LocalDesktop provides host.desktopLayout,
         ) {
             Box(Modifier.fillMaxSize().background(dc.solid(dc.bgPrimary))) {
                 if (wallpaperUri != null && wallpaper != null) Wallpaper(wallpaperUri, wallpaper, dc)
@@ -190,7 +193,8 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
                         }
                         .onPreviewKeyEvent { UserInput.started = true; false },
                 ) {
-                    MainScreen(core, model, updates)
+                    if (host.desktopLayout) app.fluxerhooks.ui.desktop.DesktopShell(core, model, updates)
+                    else MainScreen(core, model, updates)
                 }
             }
         }
@@ -285,26 +289,7 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(700); settled = true }
     if (settled) updates.whatsNew?.let { app.fluxerhooks.ui.updates.WhatsNewSheet(updates, it) { updates.whatsNew = null } }
     if (previewOpen) CompositionLocalProvider(LocalGuild provides model.guild) { PreviewSheet(model, profile) { previewOpen = false } }
-    richSheet?.let { (kind, field) ->
-        val close = { richSheet = null }
-        when (kind) {
-            "mentions" -> app.fluxerhooks.ui.editor.MentionSheet(model, field, close)
-            "emojis" -> app.fluxerhooks.ui.editor.EmojiSheet(model, field, close)
-            else -> app.fluxerhooks.ui.editor.FilesSheet(model, field, close)
-        }
-    }
-    when (val d = dialog) {
-        null -> {}
-        is EditorDialog.ElementJson -> app.fluxerhooks.ui.editor.ElementJsonDialog(model, d.path, d.title) { dialog = null }
-        is EditorDialog.Import -> app.fluxerhooks.ui.editor.ImportDialog(model, d.initial) { dialog = null }
-        EditorDialog.Export -> app.fluxerhooks.ui.editor.ExportDialog(model) { dialog = null }
-        is EditorDialog.Rename -> app.fluxerhooks.ui.editor.RenameMessageDialog(model, d.index) { dialog = null }
-        is EditorDialog.Restore -> app.fluxerhooks.ui.editor.RestoreDialog(model, d.index) { dialog = null }
-        EditorDialog.Send -> app.fluxerhooks.ui.editor.SendSheet(model) { dialog = null }
-        EditorDialog.Templates -> app.fluxerhooks.ui.editor.TemplatesSheet(model, core) { dialog = null }
-        EditorDialog.History -> app.fluxerhooks.ui.editor.HistorySheet(model) { dialog = null }
-        EditorDialog.AddMessage -> app.fluxerhooks.ui.editor.AddMessageDialog(model) { dialog = null }
-    }
+    EditorOverlays(core, model, richSheet, { richSheet = null }, dialog) { dialog = null }
     DMenu(menu, { menu = false }) {
         DMenuItem("Modèles", Ic.Templates, { menu = false; dialog = EditorDialog.Templates })
         MenuDivider()
@@ -322,6 +307,34 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
             "Réinitialiser l'éditeur ?", "Tous les messages seront remplacés par un message vide. Annulable avec ↶.",
             confirm = "Réinitialiser", onConfirm = { model.reset() }, onDismiss = { confirmReset = false },
         )
+    }
+}
+
+/** Outils d'écriture (mentions, émojis, fichiers) et fenêtres de l'éditeur, communs au téléphone et au bureau. */
+@Composable
+internal fun EditorOverlays(
+    core: CoreApi, model: EditorModel,
+    richSheet: Pair<String, ActiveField>?, closeRich: () -> Unit,
+    dialog: EditorDialog?, closeDialog: () -> Unit,
+) {
+    richSheet?.let { (kind, field) ->
+        when (kind) {
+            "mentions" -> app.fluxerhooks.ui.editor.MentionSheet(model, field, closeRich)
+            "emojis" -> app.fluxerhooks.ui.editor.EmojiSheet(model, field, closeRich)
+            else -> app.fluxerhooks.ui.editor.FilesSheet(model, field, closeRich)
+        }
+    }
+    when (val d = dialog) {
+        null -> {}
+        is EditorDialog.ElementJson -> app.fluxerhooks.ui.editor.ElementJsonDialog(model, d.path, d.title, closeDialog)
+        is EditorDialog.Import -> app.fluxerhooks.ui.editor.ImportDialog(model, d.initial, closeDialog)
+        EditorDialog.Export -> app.fluxerhooks.ui.editor.ExportDialog(model, closeDialog)
+        is EditorDialog.Rename -> app.fluxerhooks.ui.editor.RenameMessageDialog(model, d.index, closeDialog)
+        is EditorDialog.Restore -> app.fluxerhooks.ui.editor.RestoreDialog(model, d.index, closeDialog)
+        EditorDialog.Send -> app.fluxerhooks.ui.editor.SendSheet(model, closeDialog)
+        EditorDialog.Templates -> app.fluxerhooks.ui.editor.TemplatesSheet(model, core, closeDialog)
+        EditorDialog.History -> app.fluxerhooks.ui.editor.HistorySheet(model, closeDialog)
+        EditorDialog.AddMessage -> app.fluxerhooks.ui.editor.AddMessageDialog(model, closeDialog)
     }
 }
 
@@ -490,7 +503,7 @@ private fun PreviewBubble(onOpen: () -> Unit) {
  * profil, Fluxer ignore alors le nom et l'avatar du message).
  */
 @Composable
-private fun previewProfile(model: EditorModel, profile: app.fluxerhooks.ui.profile.ProfileModel): app.fluxerhooks.ui.preview.PreviewProfile {
+internal fun previewProfile(model: EditorModel, profile: app.fluxerhooks.ui.profile.ProfileModel): app.fluxerhooks.ui.preview.PreviewProfile {
     val first = model.activeTargets().firstOrNull() ?: model.webhookTargets.firstOrNull()?.value
     return when {
         first == null -> app.fluxerhooks.ui.preview.PreviewProfile("Webhook", null)

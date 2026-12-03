@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
  * Android, AppImage ou paquet .deb sur Linux) et ouverture des liens.
  */
 interface AppHost {
+    /** Interface de bureau (panneaux, fenêtres centrées, raccourcis) ; Android : celle du téléphone. */
+    val desktopLayout: Boolean get() = false
     /** Fichier de mise à jour que cette installation sait appliquer. */
     val updateAsset: UpdateAsset
     /** Dossier où les mises à jour sont téléchargées. */

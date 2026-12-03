@@ -175,24 +175,30 @@ fun AppIconScreen(model: AppIconModel, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp).padding(top = 4.dp, bottom = LocalBottomInset.current + 96.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Hint(
-                if (model.needsRestart) {
-                    "L'icône change sur l'écran d'accueil et l'app redémarre 3 secondes après ton choix. Tu peux quitter cette page : le changement se fera quand même. « Défaut » remet l'icône d'origine."
-                } else {
-                    "L'icône change tout de suite : fenêtre, barre des tâches et menu des applications. « Défaut » remet l'icône d'origine."
-                },
-            )
-            for ((group, icons) in APP_ICONS.groupBy { it.group }) {
-                SettingsGroup(group) {
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        val selected = model.pending?.key ?: model.current
-                        for (icon in icons) IconTile(model, icon, selected == icon.key) { model.choose(icon) }
-                    }
-                }
+            AppIconGrid(model)
+        }
+    }
+}
+
+/** Les icônes par familles, avec leur explication : page du téléphone ou catégorie du bureau. */
+@Composable
+fun AppIconGrid(model: AppIconModel) {
+    Hint(
+        if (model.needsRestart) {
+            "L'icône change sur l'écran d'accueil et l'app redémarre 3 secondes après ton choix. Tu peux quitter cette page : le changement se fera quand même. « Défaut » remet l'icône d'origine."
+        } else {
+            "L'icône change tout de suite : fenêtre, barre des tâches et menu des applications. « Défaut » remet l'icône d'origine."
+        },
+    )
+    for ((group, icons) in APP_ICONS.groupBy { it.group }) {
+        SettingsGroup(group) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val selected = model.pending?.key ?: model.current
+                for (icon in icons) IconTile(model, icon, selected == icon.key) { model.choose(icon) }
             }
         }
     }

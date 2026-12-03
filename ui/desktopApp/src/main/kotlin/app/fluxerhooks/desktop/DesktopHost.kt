@@ -85,6 +85,8 @@ class DesktopHost(
     )
         private set
 
+    override val desktopLayout: Boolean get() = true
+
     override fun currentAppIcon(): String = iconKey
 
     override fun setAppIcon(key: String) {

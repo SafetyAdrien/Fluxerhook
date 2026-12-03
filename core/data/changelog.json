@@ -1,6 +1,19 @@
 {
   "versions": [
     {
+      "version": "beta-0.6",
+      "date": "2026-12-03",
+      "title": "Une vraie interface de bureau sous Linux",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "visual", "text": "Linux : nouvelle interface de bureau (validée sur maquette) : barre de navigation à gauche comme les serveurs de Fluxer, éditeur en trois panneaux (plan du document, message ouvert, aperçu en direct), barre d'état (bot, appareils liés, erreurs, version), fenêtres centrées et menus ancrés au lieu des feuilles du bas. Android garde son interface." },
+        { "kind": "feature", "text": "Linux : Bibliothèque (sauvegardes et modèles en vignettes, avec aperçu et actions), Automatisations, Bot et serveurs, Comptes deviennent des écrans à part ; paramètres en plein écran par catégories, comme dans Fluxer." },
+        { "kind": "feature", "text": "Linux : palette de commandes (Ctrl K) et raccourcis clavier (envoyer, annuler et rétablir, nouveau message, embed, dupliquer, déplacer, sauvegarder, aperçu, paramètres, Échap), clic droit sur les messages du plan, infobulles et page Paramètres › Raccourcis clavier." },
+        { "kind": "change", "text": "Linux : fenêtre redimensionnable (1440 × 900 au départ) : le plan se réduit en icônes vers 1100 px et l'aperçu s'ouvre à la demande sous 1000 px ; densité de bureau (plus de contenu visible)." },
+        { "kind": "visual", "text": "Thème d'hiver sur bureau : la neige reste sur les panneaux et les fenêtres, pas sur les boîtes qu'ils contiennent." }
+      ]
+    },
+    {
       "version": "beta-0.5",
       "date": "2026-12-03",
       "title": "Nouvelle icône, et l'icône de ton choix",

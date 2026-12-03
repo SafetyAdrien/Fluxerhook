@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FluxerHooks Desktop — nouvelle interface (maquette)</title>
+<style>
+@font-face{font-family:"Radio Canada Big";src:url(data:font/ttf;base64,__FONT__) format("truetype");font-weight:100 900}
+/* ───────────── page (hors de l'app) ───────────── */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#0b0b0e;color:#e7e6ee;font:15px/1.5 "Radio Canada Big",system-ui,sans-serif}
+.page-head{padding:40px 5vw 18px;background:radial-gradient(900px 320px at 15% -20%,#2d2a7a 0,transparent 70%)}
+.page-head .row{display:flex;gap:18px;align-items:center}
+.page-head img{width:56px;height:56px}
+.page-head h1{margin:0;font-size:30px;letter-spacing:-.02em}
+.page-head p{margin:4px 0 0;color:#a9a7b6;max-width:960px}
+.principles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:8px 5vw 22px}
+.principle{background:#151419;border:1px solid #26242e;border-radius:14px;padding:14px 16px}
+.principle b{display:block;margin-bottom:2px;color:#fff}
+.principle span{color:#a9a7b6;font-size:14px}
+.toolbar{position:sticky;top:0;z-index:50;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 5vw;background:#0b0b0ee6;backdrop-filter:blur(10px);border-bottom:1px solid #1e1d24}
+.toolbar .lbl{color:#8d8b9a;font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-right:4px}
+.tb-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tb{background:#18171d;border:1px solid #2a2832;color:#d9d7e3;border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.tb:hover{border-color:#4641D9}
+.tb.on{background:#4641D9;border-color:#4641D9;color:#fff}
+.viewport{padding:18px 5vw 0;overflow:hidden}
+.stage-wrap{position:relative}
+.stage{width:1440px;height:900px;transform-origin:top left;border-radius:12px;overflow:hidden;box-shadow:0 30px 80px #000c,0 0 0 1px #2a2832}
+.notes{padding:22px 5vw 60px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px}
+.note{display:none}
+.note.on{display:block}
+.note h2{margin:0 0 6px;font-size:22px}
+.note .sub{color:#a9a7b6;margin:0 0 12px}
+.note ul{margin:0;padding-left:20px}
+.note li{margin:4px 0}
+.note li b{color:#fff}
+.before{background:#151419;border:1px solid #26242e;border-radius:14px;padding:12px;align-self:start}
+.before h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#8d8b9a}
+.before img{width:100%;border-radius:8px;display:block}
+.before p{color:#8d8b9a;font-size:13px;margin:8px 0 0}
+footer.pf{color:#77758a;font-size:13px;padding:0 5vw 40px}
+
+/* ───────────── jetons de Fluxer (thème sombre / clair) ───────────── */
+.app,[data-theme="dark"]{
+  --bg0:hsl(258 10% 5%);--bg1:hsl(258 10% 10.59%);--bg1a:hsl(258 10% 14.15%);--bg2:hsl(258 10% 17.16%);--float:hsl(258 10% 12.44%);
+  --hover:hsl(258 10% 100% / .05);--sel:hsl(258 10% 100% / .1);--input:hsl(258 10% 17.16%);--border:hsl(258 10% 50% / .2);--divider:hsl(258 13% 80% / .15);
+  --text:hsl(258 10% 93.67%);--muted:hsl(258 10% 70.4%);--header:hsl(258 10% 96%);--header2:hsl(258 10% 90.36%);--inter:hsl(258 10% 81.42%);
+  --link:hsl(198 92% 70%);--brand:hsl(242 70% 55%);--brand-b:hsl(242 70% 63%);--brand-soft:hsl(242 70% 55% / .18);
+  --btn2:hsl(258 10% 17.16%);--ok:hsl(139 55% 44%);--btn-danger:hsl(359 70% 54%);--danger:hsl(0 84% 60%);--warn:hsl(45 93% 50%);--pos:hsl(152 72% 40%);
+  --mention-bg:hsl(198 92% 70% / .15);--mention:hsl(198 92% 70%);--code:hsl(258 10% 14.15%);--embed:hsl(258 10% 10.59%);--composer:hsl(258 10% 12.44%);
+  --shadow:0 12px 40px #000a,0 0 0 1px var(--border);--os:#202024;--os-text:#c8c7cf;
+}
+[data-theme="light"]{
+  --bg0:hsl(220 10% 98.5%);--bg1:hsl(220 10% 92.84%);--bg1a:hsl(220 10% 90.96%);--bg2:hsl(220 10% 88.2%);--float:hsl(220 10% 94.61%);
+  --hover:hsl(220 10% 10% / .05);--sel:hsl(220 10% 10% / .1);--input:hsl(220 10% 98.5%);--border:hsl(220 10% 40% / .15);--divider:hsl(220 10% 40% / .22);
+  --text:hsl(220 10% 20.99%);--muted:hsl(220 10% 47.76%);--header:hsl(220 10% 15%);--header2:hsl(220 10% 33.78%);--inter:hsl(220 10% 50%);
+  --link:hsl(198 92% 45%);--brand:hsl(242 70% 55%);--brand-b:hsl(242 70% 63%);--brand-soft:hsl(242 70% 55% / .12);
+  --btn2:hsl(220 10% 98.5%);--ok:hsl(139 55% 44%);--btn-danger:hsl(359 70% 54%);--danger:hsl(359 70% 50%);--warn:hsl(45 90% 45%);--pos:hsl(152 70% 40%);
+  --mention-bg:hsl(198 92% 45% / .15);--mention:hsl(198 92% 45%);--code:hsl(220 10% 90.96%);--embed:hsl(220 10% 92.84%);--composer:hsl(220 10% 94.61%);
+  --shadow:0 12px 40px #0003,0 0 0 1px var(--border);--os:#e4e4e7;--os-text:#3f3f46;
+}
+
+/* ───────────── fenêtre ───────────── */
+.os-bar{height:30px;background:var(--os);color:var(--os-text);display:flex;align-items:center;justify-content:center;font-size:12.5px;position:relative;font-family:system-ui,sans-serif}
+.os-bar .ctl{position:absolute;right:10px;top:7px;display:flex;gap:8px}
+.os-bar .ctl span{width:16px;height:16px;border-radius:50%;background:#ffffff14;display:grid;place-items:center;font-size:10px}
+[data-theme="light"] .os-bar .ctl span{background:#0000000f}
+.app{position:relative;height:870px;background:var(--bg0);color:var(--text);font:14px/1.45 "Radio Canada Big",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+.app *{scrollbar-width:thin;scrollbar-color:var(--bg2) transparent}
+i.ic{display:inline-flex;width:18px;height:18px;flex:none;vertical-align:middle}
+i.ic svg{width:100%;height:100%}
+.sm i.ic,i.ic.sm{width:15px;height:15px}
+i.ic.lg{width:22px;height:22px}
+.muted{color:var(--muted)}
+.grow{flex:1;min-width:0}
+.row{display:flex;align-items:center;gap:8px}
+.col{display:flex;flex-direction:column;gap:8px}
+.hidden{display:none!important}
+
+/* barre du haut */
+.topbar{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;color:var(--header);font-size:15px}
+.brand img{width:24px;height:24px}
+.crumb{color:var(--muted);margin:0 2px}
+.docname{white-space:nowrap;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;color:var(--header);font-weight:600;cursor:text}
+.docname:hover{background:var(--hover)}
+.saved{white-space:nowrap;display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12.5px}
+.search{width:430px;height:34px;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;background:var(--bg1);border:1px solid var(--border);border-radius:10px;color:var(--muted);cursor:pointer;margin:0 auto}
+.search:hover{border-color:var(--brand-b)}
+.search .lbl-long{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.island-head .muted,.ed-head h2,.island-head h3{white-space:nowrap}
+kbd{font:600 11px/1 "Radio Canada Big",system-ui;background:var(--bg2);color:var(--inter);border-radius:5px;padding:3px 6px;border:1px solid var(--border)}
+.ibtn{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--inter);cursor:pointer;position:relative;border:0;background:none}
+.ibtn:hover{background:var(--hover);color:var(--header)}
+.ibtn.on{background:var(--sel);color:var(--header)}
+.vsep{width:1px;height:22px;background:var(--divider);margin:0 4px}
+.account{display:flex;align-items:center;gap:7px;padding:3px 8px 3px 3px;border-radius:99px;background:var(--bg1);border:1px solid var(--border);cursor:pointer;color:var(--header);font-weight:600;font-size:13px}
+.account img{width:26px;height:26px;border-radius:50%}
+.btn{height:34px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;border-radius:9px;border:1px solid transparent;font:600 14px "Radio Canada Big",system-ui;cursor:pointer;white-space:nowrap;background:var(--btn2);color:var(--header);border-color:var(--border)}
+.btn:hover{filter:brightness(1.12)}
+.btn.primary{background:var(--brand);color:#fff;border-color:var(--brand-b)}
+.btn.success{background:var(--ok);color:#fff;border-color:transparent}
+.btn.danger{background:transparent;color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--inter)}
+.btn.ghost:hover{background:var(--hover);color:var(--header)}
+.btn.sm{height:28px;padding:0 10px;font-size:13px;border-radius:8px}
+.split{display:flex}
+.split .btn:first-child{border-radius:9px 0 0 9px}
+.split .btn:last-child{border-radius:0 9px 9px 0;padding:0 8px;border-left:1px solid #ffffff33}
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--float);color:var(--header);border:1px solid var(--border);box-shadow:var(--shadow);padding:5px 9px;border-radius:7px;font:600 12px "Radio Canada Big",system-ui;white-space:nowrap;z-index:40;pointer-events:none}
+.rail [data-tip]:hover::after{top:50%;left:calc(100% + 12px);transform:translateY(-50%)}
+
+/* corps : rail + écran */
+.body{flex:1;min-height:0;display:flex}
+.rail{width:68px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 10px}
+.rail .item{width:46px;height:46px;border-radius:16px;display:grid;place-items:center;color:var(--inter);background:var(--bg1);cursor:pointer;position:relative;transition:border-radius .15s,background .15s}
+.rail .item:hover{border-radius:14px;background:var(--bg1a);color:var(--header)}
+.rail .item.active{background:var(--brand);color:#fff;border-radius:14px}
+.rail .item.active::before{content:"";position:absolute;left:-11px;top:9px;width:4px;height:28px;border-radius:0 4px 4px 0;background:var(--header)}
+.rail .item .dot{position:absolute;right:-2px;top:-2px;width:14px;height:14px;border-radius:50%;background:var(--danger);border:3px solid var(--bg0)}
+.rail .sep{width:30px;height:2px;border-radius:2px;background:var(--divider);margin:4px 0}
+.rail .spacer{flex:1}
+.screen{flex:1;min-width:0;display:flex;gap:8px;padding:0 8px 8px 0}
+.island{background:var(--bg1);border:1px solid var(--border);border-radius:14px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.island-head{height:46px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;border-bottom:1px solid var(--divider)}
+.island-head h3{margin:0;font-size:14.5px;color:var(--header);font-weight:700}
+.scroll{overflow:auto;min-height:0;flex:1}
+.statusbar{height:26px;flex:none;display:flex;align-items:center;gap:16px;padding:0 14px 0 80px;font-size:12px;color:var(--muted)}
+.statusbar .s{display:flex;align-items:center;gap:5px}
+.statusbar .dot{width:8px;height:8px;border-radius:50%;background:var(--pos)}
+.statusbar .warn{color:var(--warn)}
+
+/* barre latérale « document » */
+.sidebar{width:262px;flex:none}
+.sec{padding:12px 8px 4px}
+.sec-title{display:flex;align-items:center;gap:6px;padding:0 8px 6px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.sec-title .count{background:var(--bg2);color:var(--inter);border-radius:99px;padding:0 6px;font-size:11px;letter-spacing:0}
+.tree-item{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;border-radius:8px;color:var(--inter);cursor:pointer;font-size:13.5px;white-space:nowrap}
+.tree-item:hover{background:var(--hover);color:var(--header)}
+.tree-item.sel{background:var(--sel);color:var(--header)}
+.tree-item .t{overflow:hidden;text-overflow:ellipsis;flex:1}
+.tree-item .grip{opacity:0;color:var(--muted)}
+.tree-item:hover .grip{opacity:1}
+.tree-child{padding-left:30px;height:30px;font-size:13px}
+.tag{font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 5px;letter-spacing:.02em}
+.tag.v2{background:var(--brand-soft);color:var(--brand-b)}
+.tag.soon{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.tag.apptag{background:var(--brand);color:#fff;font-size:10px;padding:1px 4px;border-radius:4px}
+.cdot{width:10px;height:10px;border-radius:3px;flex:none}
+.avatar{border-radius:50%;flex:none;object-fit:cover}
+.issue{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border-radius:8px;font-size:13px;cursor:pointer;color:var(--text)}
+.issue:hover{background:var(--hover)}
+.issue .ic{margin-top:1px}
+.issue.err .ic{color:var(--danger)}
+.issue.wrn .ic{color:var(--warn)}
+.add-row{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:8px;color:var(--muted);cursor:pointer;font-size:13.5px}
+.add-row:hover{background:var(--hover);color:var(--header)}
+
+/* éditeur */
+.editor{flex:1;min-width:0}
+.ed-head{display:flex;align-items:center;gap:10px;padding:14px 18px 6px}
+.ed-head h2{margin:0;font-size:20px;color:var(--header);letter-spacing:-.01em}
+.bc{font-size:12.5px;color:var(--muted);padding:12px 18px 0;display:flex;gap:6px;align-items:center}
+.cards{display:flex;flex-direction:column;gap:12px;padding:8px 18px 24px}
+.card{background:var(--bg0);border:1px solid var(--border);border-radius:12px}
+[data-theme="light"] .card{background:var(--bg0)}
+.card-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 14px;font-weight:700;color:var(--header)}
+.card-head .sum{font-weight:400;color:var(--muted);font-size:13px}
+.card-body{padding:2px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.lab{font-size:12px;font-weight:700;color:var(--header2);margin-bottom:5px;display:flex;align-items:center;gap:6px}
+.lab .cnt{margin-left:auto;font-weight:500;color:var(--muted)}
+.inp{height:36px;display:flex;align-items:center;gap:8px;padding:0 11px;background:var(--input);border:1px solid transparent;border-radius:8px;color:var(--text);font-size:14px;white-space:nowrap;overflow:hidden}
+.inp.focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.inp .ph{color:var(--muted)}
+.area{display:block;min-height:84px;padding:9px 11px;white-space:normal;line-height:1.5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:120px 1fr 1fr;gap:12px}
+.mdbar{display:flex;align-items:center;gap:2px;padding:4px;background:var(--bg1);border:1px solid var(--border);border-bottom:0;border-radius:8px 8px 0 0}
+.mdbar .ibtn{width:30px;height:30px;border-radius:7px}
+.mdbar + .inp{border-radius:0 0 8px 8px}
+.mk{color:var(--muted);opacity:.75}
+.mention{background:var(--mention-bg);color:var(--mention);border-radius:4px;padding:0 3px;font-weight:600}
+.caret{display:inline-block;width:1.5px;height:17px;background:var(--header);vertical-align:-3px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.fields{display:flex;flex-direction:column;gap:6px}
+.field-row{display:grid;grid-template-columns:18px 1fr 1.3fr 74px 28px;gap:8px;align-items:center}
+.switch{display:inline-block;vertical-align:middle;width:36px;height:21px;border-radius:99px;background:var(--bg2);position:relative;flex:none;cursor:pointer}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:var(--brand)}
+.switch.on::after{left:18px}
+.mini-lab{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.acc{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-radius:8px;background:var(--bg1);color:var(--header);font-weight:600;font-size:13.5px;cursor:pointer}
+.acc .sum{font-weight:400;color:var(--muted);margin-left:auto;font-size:12.5px}
+.soon-box{position:relative;border-radius:10px;overflow:hidden;min-height:150px;background:var(--bg1)}
+.soon-box .blur{filter:blur(5px);opacity:.7;padding:14px;display:flex;flex-direction:column;gap:10px}
+.soon-box .veil{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg0) 55%,transparent);text-align:center}
+.soon-box .veil b{font-size:30px;letter-spacing:-.02em;color:var(--header);display:block}
+.soon-box .veil span{color:var(--muted);font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:8px;font-weight:600;font-size:13px;color:#fff}
+
+/* aperçu (salon Fluxer) */
+.preview{width:476px;flex:none;background:var(--bg0)}
+.preview .island-head{background:var(--bg0)}
+.chan{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--header)}
+.seg{display:inline-flex;background:var(--bg1);border:1px solid var(--border);border-radius:9px;padding:2px;gap:2px}
+.seg span{height:26px;min-width:28px;padding:0 8px;display:grid;place-items:center;border-radius:7px;color:var(--inter);cursor:pointer;font-size:12.5px;font-weight:600}
+.seg span.on{background:var(--sel);color:var(--header)}
+.msgs{padding:8px 0 16px}
+.day{display:flex;align-items:center;gap:10px;margin:8px 16px 10px;color:var(--muted);font-size:12px;font-weight:600}
+.day::before,.day::after{content:"";height:1px;flex:1;background:var(--divider)}
+.msg{display:grid;grid-template-columns:40px 1fr;gap:0 14px;padding:4px 16px 6px;position:relative}
+.msg:hover{background:var(--hover)}
+.msg .avatar{width:40px;height:40px;margin-top:2px}
+.msg .who{display:flex;align-items:center;gap:6px}
+.msg .name{font-weight:700;color:var(--header)}
+.msg .time{color:var(--muted);font-size:12px}
+.md{color:var(--text);line-height:1.45}
+.md b{color:var(--header)}
+.md h2{font-size:19px;margin:2px 0 4px;color:var(--header)}
+.md .small{font-size:12.5px;color:var(--muted)}
+.embed{margin-top:6px;max-width:432px;background:var(--embed);border:1px solid var(--divider);border-left:4px solid var(--brand);border-radius:4px;padding:9px 14px 13px 12px;display:flex;flex-direction:column;gap:6px}
+.embed .et{font-weight:700;color:var(--header)}
+.embed .ef{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px}
+.embed .ef b{display:block;font-size:13px;color:var(--header)}
+.embed .ef span{font-size:13.5px}
+.embed .foot{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.comps{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cb{height:32px;padding:0 14px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px;color:#fff}
+.cb.p{background:var(--brand)}.cb.s{background:var(--bg2);color:var(--header)}.cb.d{background:var(--btn-danger);opacity:.5}.cb.l{background:var(--bg2);color:var(--header)}.cb.g{background:var(--ok)}
+.select{margin-top:8px;max-width:400px;height:40px;border-radius:8px;background:var(--bg1);border:1px solid var(--border);display:flex;align-items:center;padding:0 12px;color:var(--muted);justify-content:space-between}
+.v2box{margin-top:4px;max-width:470px;background:var(--bg1);border:1px solid var(--divider);border-left:4px solid var(--brand);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.v2box .sect{display:flex;gap:12px;align-items:center}
+.v2box hr{border:0;height:1px;background:var(--divider);margin:0}
+.composer{margin:0 16px 14px;height:44px;border-radius:10px;background:var(--composer);display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--muted);flex:none}
+.preview.mobile .msgs{max-width:380px;margin:0 auto;border-left:1px dashed var(--divider);border-right:1px dashed var(--divider)}
+.preview.compact .msg{grid-template-columns:1fr;padding:2px 16px}
+.preview.compact .msg .avatar{display:none}
+
+/* bibliothèque */
+.filters{width:232px;flex:none;padding:10px 8px}
+.filter{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:8px;color:var(--inter);cursor:pointer}
+.filter:hover{background:var(--hover);color:var(--header)}
+.filter.sel{background:var(--sel);color:var(--header)}
+.filter .n{margin-left:auto;font-size:12px;color:var(--muted)}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px;padding:14px}
+.lcard{background:var(--bg0);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer}
+.lcard:hover{border-color:var(--brand-b)}
+.lcard.sel{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.thumb{height:118px;background:var(--bg1);padding:12px;display:flex;gap:8px}
+.thumb .a{width:22px;height:22px;border-radius:50%;flex:none}
+.thumb .l{height:7px;border-radius:4px;background:var(--bg2);margin-bottom:6px}
+.thumb .e{border-left:3px solid var(--brand);background:var(--bg0);border-radius:3px;padding:6px;margin-top:4px}
+.lmeta{padding:10px 12px}
+.lmeta b{display:block;color:var(--header);font-size:14px}
+.lmeta span{color:var(--muted);font-size:12.5px}
+.detail{width:400px;flex:none}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+
+/* tableaux */
+.table{width:100%;border-collapse:collapse;font-size:13.5px}
+.table th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--divider);position:sticky;top:0;background:var(--bg1)}
+.table td{padding:10px 12px;border-bottom:1px solid var(--divider);vertical-align:middle}
+.table tr:hover td{background:var(--hover)}
+.table tr.sel td{background:var(--sel)}
+.status-ok{color:var(--pos);display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.status-bad{color:var(--danger);display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.daychips{display:flex;gap:6px}
+.daychips span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);font-weight:700;font-size:12.5px;color:var(--inter)}
+.daychips span.on{background:var(--brand);color:#fff}
+
+/* bot */
+.guilds{width:72px;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0}
+.guild{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;cursor:pointer}
+.guild.sel{border-radius:14px;box-shadow:0 0 0 2px var(--bg0),0 0 0 4px var(--brand)}
+.channels{width:236px;flex:none}
+.cat{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:14px 10px 4px;display:flex;align-items:center;gap:4px}
+.chanrow{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:7px;color:var(--muted);margin:0 6px;cursor:pointer}
+.chanrow:hover{background:var(--hover);color:var(--header)}
+.chanrow.sel{background:var(--sel);color:var(--header)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--divider);padding:0 14px}
+.tab{padding:12px 10px;color:var(--muted);font-weight:600;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--header);border-color:var(--brand)}
+.var{background:var(--brand-soft);color:var(--brand-b);border-radius:6px;padding:1px 7px;font-weight:700;font-size:12.5px;font-family:ui-monospace,monospace}
+
+/* comptes */
+.acc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:16px}
+.acard{background:var(--bg0);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.acard .banner{height:72px;background:linear-gradient(120deg,var(--brand),#8e5cf0)}
+.acard .in{padding:0 16px 16px;margin-top:-30px}
+.acard .in img{width:64px;height:64px;border-radius:50%;border:5px solid var(--bg0)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--bg2);color:var(--inter)}
+.badge.ok{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos)}
+.badge.brand{background:var(--brand-soft);color:var(--brand-b)}
+
+/* paramètres (plein écran, comme Fluxer) */
+.settings{position:absolute;inset:0;display:flex;z-index:20;background:var(--bg0)}
+.settings .side{width:330px;flex:none;background:var(--bg1);display:flex;justify-content:flex-end;padding:40px 10px 20px 20px;overflow:auto}
+.settings .side .list{width:236px}
+.settings .side .grp{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:16px 10px 6px}
+.settings .side .it{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:7px;color:var(--inter);cursor:pointer;font-size:14px}
+.settings .side .it:hover{background:var(--hover);color:var(--header)}
+.settings .side .it.sel{background:var(--sel);color:var(--header)}
+.settings .content{flex:1;overflow:auto;padding:40px 40px 40px 44px}
+.settings .content .inner{max-width:740px}
+.settings h2{margin:0 0 18px;font-size:22px;color:var(--header)}
+.settings h4{margin:26px 0 10px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.esc{position:absolute;right:36px;top:34px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted);font-size:11.5px;font-weight:700;cursor:pointer}
+.esc .c{width:38px;height:38px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center}
+.esc:hover{color:var(--header)}
+.esc:hover .c{border-color:var(--header)}
+.srow{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--divider)}
+.srow .t{font-weight:600;color:var(--header)}
+.srow .d{font-size:13px;color:var(--muted)}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.theme{border:1.5px solid var(--divider);border-radius:12px;padding:8px;cursor:pointer}
+.theme.sel{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.theme .mini{height:74px;border-radius:8px;display:flex;overflow:hidden}
+.theme .mini div{flex:1}
+.theme b{display:block;text-align:center;margin-top:6px;font-size:13px;color:var(--header)}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatches span{width:34px;height:34px;border-radius:50%;cursor:pointer}
+.swatches span.sel{box-shadow:0 0 0 3px var(--bg0),0 0 0 5px var(--header)}
+.icons{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.icon-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:12px;cursor:pointer;font-size:12.5px;text-align:center}
+.icon-tile:hover{background:var(--hover)}
+.icon-tile img{width:64px;height:64px}
+.icon-tile.sel{background:var(--sel);color:var(--header);font-weight:700}
+.slider{height:6px;border-radius:99px;background:var(--bg2);position:relative;flex:1}
+.slider i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--brand)}
+.slider b{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0006}
+.kbd-table td{padding:9px 0;border-bottom:1px solid var(--divider)}
+.kbd-table td:last-child{text-align:right}
+
+/* fenêtres, menus, notifications */
+.modal-bg{position:absolute;inset:0;background:#000000a6;display:grid;place-items:center;z-index:30}
+[data-theme="light"] .modal-bg{background:#0000004d}
+.modal{width:700px;max-height:780px;background:var(--bg1);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.modal-head{display:flex;align-items:center;gap:10px;padding:18px 18px 12px 22px}
+.modal-head h2{margin:0;font-size:20px;color:var(--header);flex:1}
+.modal-body{padding:4px 22px 18px;overflow:auto}
+.modal-foot{display:flex;align-items:center;gap:10px;padding:14px 18px;background:var(--bg0);border-top:1px solid var(--divider)}
+.check{width:20px;height:20px;border-radius:6px;background:var(--brand);display:grid;place-items:center;color:#fff;flex:none}
+.check.off{background:transparent;border:2px solid var(--inter)}
+.dest{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--bg0);border:1px solid var(--border)}
+.dest .sub{font-size:12.5px;color:var(--muted)}
+.notice{display:flex;gap:10px;padding:10px 12px;border-radius:10px;font-size:13.5px}
+.notice.warn{background:color-mix(in srgb,var(--warn) 12%,transparent);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.notice.warn .ic{color:var(--warn)}
+.notice.info{background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand) 40%,transparent)}
+.palette{width:640px;margin-top:-260px;background:var(--float);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.palette .q{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--divider);font-size:16px;color:var(--header)}
+.palette .g{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 16px 4px}
+.palette .r{display:flex;align-items:center;gap:10px;margin:0 6px;padding:8px 10px;border-radius:8px;color:var(--text);cursor:pointer}
+.palette .r:hover,.palette .r.sel{background:var(--sel);color:var(--header)}
+.palette .r kbd{margin-left:auto}
+.palette .hint{display:flex;gap:14px;padding:10px 16px;border-top:1px solid var(--divider);color:var(--muted);font-size:12px;margin-top:6px}
+.popover{position:absolute;background:var(--float);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);z-index:25}
+.emoji-pop{width:352px}
+.emoji-pop .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:6px 10px 10px;font-size:22px}
+.emoji-pop .grid span{height:38px;display:grid;place-items:center;border-radius:8px;cursor:pointer}
+.emoji-pop .grid span:hover{background:var(--hover)}
+.emoji-pop .cats{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--divider)}
+.mention-pop{width:300px;padding:6px}
+.mention-pop .r{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;font-size:13.5px}
+.mention-pop .r.sel{background:var(--sel)}
+.ctx{position:absolute;width:236px;background:var(--float);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);padding:6px;z-index:35}
+.ctx .r{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;font-size:13.5px;color:var(--text);cursor:pointer}
+.ctx .r:hover{background:var(--brand);color:#fff}
+.ctx .r kbd{margin-left:auto}
+.ctx .r.danger{color:var(--danger)}
+.ctx .r.danger:hover{background:var(--btn-danger);color:#fff}
+.ctx hr{border:0;height:1px;background:var(--divider);margin:5px 4px}
+.toast{position:absolute;right:18px;bottom:40px;width:390px;background:var(--float);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:14px;display:flex;gap:12px;z-index:28}
+.toast .ti{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand-b);display:grid;place-items:center;flex:none}
+.wn-item{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--divider)}
+.kind{font-size:11px;font-weight:700;border-radius:5px;padding:2px 6px;height:fit-content;white-space:nowrap}
+.kind.f{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos)}
+.kind.v{background:var(--brand-soft);color:var(--brand-b)}
+.kind.x{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+.choice{flex:1;border:1.5px solid var(--border);border-radius:14px;padding:16px;cursor:pointer;background:var(--bg0)}
+.choice:hover{border-color:var(--brand-b)}
+.choice.sel{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.choice h3{margin:10px 0 4px;color:var(--header);font-size:16px}
+.choice p{margin:0;color:var(--muted);font-size:13px}
+
+/* largeurs de fenêtre */
+.app.w1100 .sidebar{width:62px}
+.app.w1100 .sidebar .t,.app.w1100 .sidebar .sec-title,.app.w1100 .sidebar .island-head h3,.app.w1100 .sidebar .tree-child,.app.w1100 .sidebar .issue span,.app.w1100 .sidebar .add-row span,.app.w1100 .sidebar .tag,.app.w1100 .sidebar .grip,.app.w1100 .sidebar .hide-narrow{display:none}
+.app.w1100 .search{width:250px}
+.app.w1100 .island-head .muted{display:none}
+.app.w1100 .saved{font-size:0}
+.app.w1100 .preview{width:400px}
+.app.w1100 .detail{width:330px}
+.app.w900 .preview{display:none}
+.app.w900.peek .preview{display:flex;position:absolute;right:8px;top:0;bottom:8px;width:420px;box-shadow:var(--shadow);z-index:15}
+.app.w900 .search{width:150px}
+.app.w900 .search .lbl-long,.app.w900 .search kbd{display:none}
+.app.w900 .account span{display:none}
+.app.w900 .filters,.app.w900 .channels{display:none}
+.app.w900 .detail{display:none}
+.peek-btn{display:none}
+.app.w900 .peek-btn{display:grid}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div class="row">
+    <img src="__APPICON__" alt="">
+    <div>
+      <h1>FluxerHooks Desktop — nouvelle interface</h1>
+      <p>Maquette interactive, <b>sans rien changer à l'app</b> : clique dans la fenêtre (barre de gauche, boutons, clic droit sur un message, <kbd>Ctrl</kbd> <kbd>K</kbd>, <kbd>Échap</kbd>). Les écrans de la liste ci-dessous ouvrent chaque partie, avec en dessous ce qui change par rapport à l'interface actuelle. Android garde son interface.</p>
+    </div>
+  </div>
+</header>
+
+<section class="principles">
+  <div class="principle"><b>Tout à l'écran en même temps</b><span>Plan du document, éditeur et aperçu en direct côte à côte, au lieu d'un long défilement vertical.</span></div>
+  <div class="principle"><b>Navigation latérale</b><span>Une barre à gauche, comme les serveurs dans Fluxer, remplace la barre d'onglets flottante du téléphone.</span></div>
+  <div class="principle"><b>Fenêtres et menus de bureau</b><span>Dialogues centrés, menus et sélecteurs ancrés au bouton, clic droit, infobulles — plus de feuilles qui montent du bas.</span></div>
+  <div class="principle"><b>Densité de bureau</b><span>Textes à 14 px, champs de 36 px, colonnes : deux fois plus de contenu visible sans perdre en lisibilité.</span></div>
+  <div class="principle"><b>Clavier d'abord</b><span>Palette de commandes <kbd>Ctrl</kbd> <kbd>K</kbd>, raccourcis pour envoyer, annuler, ajouter, et <kbd>Échap</kbd> partout.</span></div>
+  <div class="principle"><b>Fenêtre redimensionnable</b><span>Trois colonnes en grand, plan réduit en icônes vers 1100 px, aperçu à la demande en dessous de 1000 px.</span></div>
+  <div class="principle"><b>Même identité Fluxer</b><span>Couleurs de Fluxer (thèmes sombre et clair), police Radio Canada Big, icônes Phosphor, icône Cookie.</span></div>
+</section>
+
+<div class="toolbar">
+  <div class="tb-group" id="screens">
+    <span class="lbl">Écrans</span>
+    <button class="tb on" data-show="editor">Éditeur</button>
+    <button class="tb" data-show="send">Envoyer</button>
+    <button class="tb" data-show="addmsg">Ajouter un message</button>
+    <button class="tb" data-show="menus">Menus et sélecteurs</button>
+    <button class="tb" data-show="palette">Palette Ctrl K</button>
+    <button class="tb" data-show="library">Bibliothèque</button>
+    <button class="tb" data-show="automations">Automatisations</button>
+    <button class="tb" data-show="bot">Bot et serveurs</button>
+    <button class="tb" data-show="accounts">Comptes</button>
+    <button class="tb" data-show="settings">Paramètres</button>
+    <button class="tb" data-show="update">Mise à jour</button>
+  </div>
+  <div class="tb-group">
+    <span class="lbl">Thème</span>
+    <button class="tb on" data-theme-set="dark">Sombre</button>
+    <button class="tb" data-theme-set="light">Clair</button>
+    <span class="lbl" style="margin-left:10px">Largeur</span>
+    <button class="tb on" data-width="1440">1440 px</button>
+    <button class="tb" data-width="1100">1100 px</button>
+    <button class="tb" data-width="900">900 px</button>
+  </div>
+</div>
+
+<div class="viewport" id="viewport">
+ <div class="stage-wrap" id="stageWrap">
+  <div class="stage" id="stage">
+   <div class="os-bar" id="osbar"><span id="wintitle">FluxerHooks — Annonce des rôles</span><div class="ctl"><span>–</span><span>□</span><span>✕</span></div></div>
+   <div class="app" id="app" data-theme="dark">
+
+    <!-- ═════════ barre du haut ═════════ -->
+    <div class="topbar">
+      <div class="brand"><img src="__APPICON__" alt="">FluxerHooks</div>
+      <span class="crumb">/</span>
+      <div class="docname" data-tip="Renommer le brouillon">Annonce des rôles <i class="ic sm" data-i="pencil-simple"></i></div>
+      <div class="saved"><i class="ic sm" data-i="cloud-check"></i>Enregistré</div>
+      <div class="search" data-open="palette"><i class="ic" data-i="magnifying-glass"></i><span class="grow lbl-long">Rechercher ou lancer une commande…</span><kbd>Ctrl</kbd><kbd>K</kbd></div>
+      <button class="ibtn peek-btn" data-tip="Aperçu" data-peek><i class="ic" data-i="eye"></i></button>
+      <button class="ibtn" data-tip="Annuler · Ctrl Z"><i class="ic" data-i="arrow-counter-clockwise"></i></button>
+      <button class="ibtn" data-tip="Rétablir · Ctrl Maj Z"><i class="ic" data-i="arrow-clockwise"></i></button>
+      <button class="ibtn" data-tip="Historique d'édition"><i class="ic" data-i="clock-counter-clockwise"></i></button>
+      <div class="vsep"></div>
+      <div class="account" data-tip="Changer de compte"><img src="__AV1__" alt=""><span>SafetyAdrien</span><i class="ic sm" data-i="caret-down"></i></div>
+      <div class="split" data-tip="Envoyer · Ctrl Entrée">
+        <button class="btn primary" data-open="send"><i class="ic sm" data-i="paper-plane-right"></i>Envoyer</button>
+        <button class="btn primary"><i class="ic sm" data-i="caret-down"></i></button>
+      </div>
+    </div>
+
+    <div class="body">
+     <!-- ═════════ rail de navigation ═════════ -->
+     <nav class="rail">
+       <div class="item active" data-go="editor" data-tip="Éditeur"><i class="ic lg" data-i="pencil-simple"></i></div>
+       <div class="item" data-go="library" data-tip="Bibliothèque · sauvegardes et modèles"><i class="ic lg" data-i="books"></i></div>
+       <div class="item" data-go="automations" data-tip="Automatisations"><i class="ic lg" data-i="clock-countdown"></i></div>
+       <div class="item" data-go="bot" data-tip="Bot et serveurs"><i class="ic lg" data-i="robot"></i></div>
+       <div class="item" data-go="accounts" data-tip="Comptes Fluxer"><i class="ic lg" data-i="user-circle"></i></div>
+       <div class="sep"></div>
+       <div class="item" data-open="addmsg" data-tip="Nouveau message · Ctrl N"><i class="ic lg" data-i="plus"></i></div>
+       <div class="spacer"></div>
+       <div class="item" data-open="whatsnew" data-tip="Nouveautés"><i class="ic lg" data-i="sparkle"></i><span class="dot"></span></div>
+       <div class="item" data-go="settings" data-tip="Paramètres · Ctrl ,"><i class="ic lg" data-i="gear-six"></i></div>
+     </nav>
+
+     <!-- ═════════ ÉDITEUR ═════════ -->
+     <main class="screen" data-screen="editor">
+      <section class="island sidebar">
+        <div class="island-head"><h3>Document</h3><span class="grow"></span>
+          <button class="ibtn hide-narrow" data-tip="Modèles"><i class="ic" data-i="squares-four"></i></button>
+          <button class="ibtn hide-narrow" data-tip="Importer JSON ou lien"><i class="ic" data-i="download-simple"></i></button>
+        </div>
+        <div class="scroll">
+          <div class="sec">
+            <div class="sec-title">Destinations <span class="count">2</span></div>
+            <div class="tree-item"><i class="ic" data-i="webhooks-logo"></i><span class="t">Annonces · #annonces</span><span class="statusbar-dot" style="width:8px;height:8px;border-radius:50%;background:var(--pos)"></span></div>
+            <div class="tree-item"><i class="ic" data-i="hash"></i><span class="t">#général · par le bot</span></div>
+            <div class="add-row"><i class="ic sm" data-i="plus"></i><span>Ajouter une destination</span></div>
+          </div>
+          <div class="sec">
+            <div class="sec-title">Messages <span class="count">2</span></div>
+            <div class="tree-item sel tree-msg"><i class="ic" data-i="chat-text"></i><span class="t">Choisis ton rôle ci-dessous</span><i class="ic sm grip" data-i="dots-six-vertical"></i></div>
+            <div class="tree-item tree-child"><i class="ic sm" data-i="text-aa"></i><span class="t">Contenu</span></div>
+            <div class="tree-item tree-child"><span class="cdot" style="background:var(--brand)"></span><span class="t">Embed « Rôles »</span></div>
+            <div class="tree-item tree-child"><i class="ic sm" data-i="squares-four"></i><span class="t">Composants · 2 rangées</span><span class="tag soon">Bientôt</span></div>
+            <div class="tree-item tree-msg"><i class="ic" data-i="chat-centered-text"></i><span class="t">Mise à jour 2.0</span><span class="tag v2">V2</span><i class="ic sm grip" data-i="dots-six-vertical"></i></div>
+            <div class="add-row" data-open="addmsg"><i class="ic sm" data-i="plus"></i><span>Ajouter un message</span></div>
+          </div>
+          <div class="sec">
+            <div class="sec-title">À corriger <span class="count">2</span></div>
+            <div class="issue err"><i class="ic sm" data-i="warning-circle"></i><span>Message 2 · Components V2 : en attente de Fluxer</span></div>
+            <div class="issue wrn"><i class="ic sm" data-i="warning"></i><span>Message 1 · les boutons ne partiront pas encore</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="island editor">
+        <div class="bc">Messages <i class="ic sm" data-i="caret-right"></i> Message 1</div>
+        <div class="ed-head">
+          <h2>Message 1</h2><span class="badge">Standard</span><span class="grow"></span>
+          <button class="ibtn" data-tip="Dupliquer · Ctrl D"><i class="ic" data-i="copy"></i></button>
+          <button class="ibtn" data-tip="Monter · Alt ↑"><i class="ic" data-i="arrow-up"></i></button>
+          <button class="ibtn" data-tip="Descendre · Alt ↓"><i class="ic" data-i="arrow-down"></i></button>
+          <button class="ibtn" data-tip="Plus d'actions" data-ctx-btn><i class="ic" data-i="dots-three"></i></button>
+          <button class="btn sm"><i class="ic sm" data-i="paper-plane-right"></i>Envoyer ce message</button>
+        </div>
+        <div class="scroll">
+         <div class="cards">
+          <div class="card">
+            <div class="card-head"><i class="ic sm" data-i="user-circle"></i>Profil <span class="sum">commun aux messages</span><span class="grow"></span><button class="ibtn"><i class="ic sm" data-i="caret-down"></i></button></div>
+            <div class="card-body">
+              <div class="row" style="gap:12px;align-items:flex-end">
+                <img class="avatar" src="__AV2__" style="width:52px;height:52px" alt="">
+                <div class="grow"><div class="lab">Nom</div><div class="inp">Annonces</div></div>
+                <div style="flex:1.6"><div class="lab">URL de l'avatar</div><div class="inp">https://cdn.fluxer.app/avatars/annonces.png</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><i class="ic sm" data-i="text-aa"></i>Contenu<span class="grow"></span><span class="mini-lab">Markdown de Fluxer</span></div>
+            <div class="card-body">
+              <div style="position:relative">
+                <div class="mdbar">
+                  <button class="ibtn" data-tip="Gras · Ctrl B"><i class="ic sm" data-i="text-b"></i></button>
+                  <button class="ibtn" data-tip="Italique · Ctrl I"><i class="ic sm" data-i="text-italic"></i></button>
+                  <button class="ibtn" data-tip="Souligné · Ctrl U"><i class="ic sm" data-i="text-underline"></i></button>
+                  <button class="ibtn" data-tip="Barré"><i class="ic sm" data-i="text-strikethrough"></i></button>
+                  <div class="vsep"></div>
+                  <button class="ibtn" data-tip="Titre"><i class="ic sm" data-i="text-h"></i></button>
+                  <button class="ibtn" data-tip="Liste"><i class="ic sm" data-i="list-bullets"></i></button>
+                  <button class="ibtn" data-tip="Citation"><i class="ic sm" data-i="quotes"></i></button>
+                  <button class="ibtn" data-tip="Code"><i class="ic sm" data-i="code"></i></button>
+                  <button class="ibtn" data-tip="Divulgâchage"><i class="ic sm" data-i="eye-slash"></i></button>
+                  <div class="vsep"></div>
+                  <button class="ibtn" data-tip="Mention · @"><i class="ic sm" data-i="at"></i></button>
+                  <button class="ibtn" id="emojiBtn" data-tip="Émoji · :" data-pop="emoji"><i class="ic sm" data-i="smiley"></i></button>
+                  <button class="ibtn" data-tip="Horodatage"><i class="ic sm" data-i="calendar-blank"></i></button>
+                  <span class="grow"></span>
+                  <button class="ibtn" data-tip="Joindre un fichier (ou glisser-déposer)"><i class="ic sm" data-i="paperclip"></i></button>
+                </div>
+                <div class="inp area focus" id="contentArea">Choisis ton rôle <span class="mk">**</span><b>ci-dessous</b><span class="mk">**</span> : <span class="mention">@Joueurs</span>, <span class="mention">@Créatifs</span> ou <span class="mention">@Annonces</span>.<span id="mentionDemo" class="hidden">&nbsp;<span style="color:var(--mention)">@ro</span></span><span class="caret"></span></div>
+              </div>
+              <div class="row"><span class="mini-lab"><i class="ic sm" data-i="info"></i>Glisse un fichier ici pour le joindre</span><span class="grow"></span><span class="mini-lab">71 / 2000</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span class="cdot" style="background:var(--brand)"></span>Embed 1 <span class="sum">Rôles</span><span class="grow"></span>
+              <button class="ibtn" data-tip="Dupliquer"><i class="ic sm" data-i="copy"></i></button>
+              <button class="ibtn" data-tip="Supprimer"><i class="ic sm" data-i="trash"></i></button>
+              <button class="ibtn"><i class="ic sm" data-i="caret-down"></i></button></div>
+            <div class="card-body">
+              <div class="grid3">
+                <div><div class="lab">Couleur</div><div class="inp"><span class="cdot" style="background:#4641D9;width:16px;height:16px;border-radius:5px"></span>#4641D9</div></div>
+                <div><div class="lab">Titre <span class="cnt">5 / 256</span></div><div class="inp">Rôles</div></div>
+                <div><div class="lab">Lien du titre</div><div class="inp"><span class="ph">https://…</span></div></div>
+              </div>
+              <div><div class="lab">Description <span class="cnt">46 / 4096</span></div><div class="inp area" style="min-height:58px">Un clic suffit. Tu peux changer quand tu veux.</div></div>
+              <div>
+                <div class="lab">Champs <span class="cnt">3 / 25</span></div>
+                <div class="fields">
+                  <div class="field-row"><i class="ic sm muted" data-i="dots-six-vertical"></i><div class="inp">🎮 Joueurs</div><div class="inp">Accès aux salons de jeu</div><div class="row"><span class="switch on"></span><span class="mini-lab">Ligne</span></div><button class="ibtn"><i class="ic sm" data-i="trash"></i></button></div>
+                  <div class="field-row"><i class="ic sm muted" data-i="dots-six-vertical"></i><div class="inp">🎨 Créatifs</div><div class="inp">Partage tes créations</div><div class="row"><span class="switch on"></span><span class="mini-lab">Ligne</span></div><button class="ibtn"><i class="ic sm" data-i="trash"></i></button></div>
+                  <div class="field-row"><i class="ic sm muted" data-i="dots-six-vertical"></i><div class="inp">📣 Annonces</div><div class="inp">Ne rate rien</div><div class="row"><span class="switch on"></span><span class="mini-lab">Ligne</span></div><button class="ibtn"><i class="ic sm" data-i="trash"></i></button></div>
+                  <div class="add-row"><i class="ic sm" data-i="plus"></i>Ajouter un champ</div>
+                </div>
+              </div>
+              <div class="col" style="gap:6px">
+                <div class="acc"><i class="ic sm" data-i="caret-right"></i>Auteur<span class="sum">aucun</span></div>
+                <div class="acc"><i class="ic sm" data-i="caret-right"></i>Images<span class="sum">miniature</span></div>
+                <div class="acc"><i class="ic sm" data-i="caret-right"></i>Pied de page<span class="sum">FluxerHooks · horodatage</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="add-row" style="height:38px;border:1px dashed var(--border);justify-content:center"><i class="ic sm" data-i="plus"></i>Ajouter un embed <span class="muted">(1 / 10)</span></div>
+
+          <div class="card">
+            <div class="card-head"><i class="ic sm" data-i="squares-four"></i>Composants <span class="sum">2 rangées</span><span class="tag soon">Bientôt sur Fluxer</span></div>
+            <div class="card-body">
+              <div class="soon-box">
+                <div class="blur">
+                  <div class="chips"><span class="chip" style="background:var(--brand)">✅ Valider</span><span class="chip" style="background:var(--bg2);color:var(--header)">Plus tard</span><span class="chip" style="background:var(--btn-danger)">Refuser</span><span class="chip" style="background:var(--bg2);color:var(--header)">Site ↗</span></div>
+                  <div class="inp">Choisis un rôle</div>
+                </div>
+                <div class="veil"><div><b>Coming Soon</b><span>Éditables et envoyés dès que Fluxer les ouvre</span></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="acc"><i class="ic sm" data-i="caret-right"></i>Fil, forum et modification<span class="sum">nouveau message</span></div>
+         </div>
+        </div>
+      </section>
+
+      <section class="island preview" id="preview">
+        <div class="island-head">
+          <div class="chan"><i class="ic" data-i="hash"></i>annonces</div><span class="muted" style="font-size:12.5px">aperçu en direct</span><span class="grow"></span>
+          <div class="seg" id="segDevice"><span class="on" data-tip="Bureau" data-dev="desk"><i class="ic sm" data-i="monitor"></i></span><span data-tip="Téléphone" data-dev="mob"><i class="ic sm" data-i="device-mobile"></i></span></div>
+          <div class="seg" id="segDensity"><span class="on" data-den="cozy">Confort</span><span data-den="compact">Compact</span></div>
+        </div>
+        <div class="scroll">
+         <div class="msgs">
+          <div class="day">Aujourd'hui</div>
+          <div class="msg">
+            <img class="avatar" src="__AV2__" alt="">
+            <div>
+              <div class="who"><span class="name">Annonces</span><span class="tag apptag">APP</span><span class="time">Aujourd'hui à 14:32</span></div>
+              <div class="md">Choisis ton rôle <b>ci-dessous</b> : <span class="mention">@Joueurs</span>, <span class="mention">@Créatifs</span> ou <span class="mention">@Annonces</span>.</div>
+              <div class="embed">
+                <div class="et">Rôles</div>
+                <div class="md">Un clic suffit. Tu peux changer quand tu veux.</div>
+                <div class="ef"><div><b>🎮 Joueurs</b><span>Accès aux salons de jeu</span></div><div><b>🎨 Créatifs</b><span>Partage tes créations</span></div><div><b>📣 Annonces</b><span>Ne rate rien</span></div></div>
+                <div class="foot"><img class="avatar" src="__APPICON__" style="width:18px;height:18px" alt="">FluxerHooks • Aujourd'hui à 14:32</div>
+              </div>
+              <div class="comps"><span class="cb p">✅ Valider</span><span class="cb s">Plus tard</span><span class="cb d">Refuser</span><span class="cb l">Site <i class="ic sm" data-i="arrow-square-out"></i></span></div>
+              <div class="select">Choisis un rôle <i class="ic sm" data-i="caret-down"></i></div>
+            </div>
+          </div>
+          <div class="msg">
+            <img class="avatar" src="__AV2__" alt="">
+            <div>
+              <div class="who"><span class="name">Annonces</span><span class="tag apptag">APP</span><span class="time">Aujourd'hui à 14:32</span></div>
+              <div class="v2box">
+                <div class="md"><h2>Mise à jour 2.0</h2>Nouveautés de la semaine.</div>
+                <div class="sect"><div class="md grow"><b>Thème d'hiver</b> : de la neige partout.</div><span class="cb l">Voir <i class="ic sm" data-i="arrow-square-out"></i></span></div>
+                <hr>
+                <div class="md small">Publié par l'équipe</div>
+                <div class="comps" style="margin:0"><span class="cb g">❤️ J'adore</span></div>
+              </div>
+            </div>
+          </div>
+         </div>
+        </div>
+        <div class="composer"><i class="ic" data-i="plus"></i><span class="grow">Aperçu — rien n'est envoyé d'ici</span><i class="ic" data-i="smiley"></i></div>
+      </section>
+     </main>
+
+     <!-- ═════════ BIBLIOTHÈQUE ═════════ -->
+     <main class="screen hidden" data-screen="library">
+      <section class="island filters">
+        <div class="sec-title" style="padding:8px 10px">Bibliothèque</div>
+        <div class="filter sel"><i class="ic" data-i="books"></i>Tout<span class="n">23</span></div>
+        <div class="filter"><i class="ic" data-i="bookmark-simple"></i>Sauvegardes<span class="n">12</span></div>
+        <div class="filter"><i class="ic" data-i="squares-four"></i>Modèles intégrés<span class="n">8</span></div>
+        <div class="filter"><i class="ic" data-i="star"></i>Mes modèles<span class="n">3</span></div>
+        <div class="sec-title" style="padding:18px 10px 6px">Dossiers</div>
+        <div class="filter"><i class="ic" data-i="folder-simple"></i>Annonces<span class="n">5</span></div>
+        <div class="filter"><i class="ic" data-i="folder-simple"></i>Événements<span class="n">4</span></div>
+        <div class="filter"><i class="ic" data-i="folder-simple"></i>Bot<span class="n">3</span></div>
+        <div class="add-row"><i class="ic sm" data-i="plus"></i>Nouveau dossier</div>
+      </section>
+      <section class="island grow">
+        <div class="island-head"><h3>Tout</h3><span class="muted">23 éléments</span><span class="grow"></span>
+          <div class="inp" style="width:240px;height:32px"><i class="ic sm" data-i="magnifying-glass"></i><span class="ph">Rechercher</span></div>
+          <button class="btn sm ghost"><i class="ic sm" data-i="sort-ascending"></i>Modifiés récemment</button>
+          <div class="seg"><span class="on"><i class="ic sm" data-i="squares-four"></i></span><span><i class="ic sm" data-i="rows"></i></span></div>
+          <button class="btn sm primary"><i class="ic sm" data-i="bookmark-simple"></i>Sauvegarder le brouillon</button>
+        </div>
+        <div class="scroll"><div class="lib-grid" id="libGrid"></div></div>
+      </section>
+      <section class="island detail">
+        <div class="island-head"><h3>Annonce des rôles</h3><span class="grow"></span><button class="ibtn"><i class="ic" data-i="star"></i></button><button class="ibtn"><i class="ic" data-i="dots-three"></i></button></div>
+        <div class="scroll" style="padding:0 0 14px">
+          <div class="msgs" style="background:var(--bg0);margin:12px;border-radius:10px;border:1px solid var(--border)">
+            <div class="msg"><img class="avatar" src="__AV2__" alt=""><div><div class="who"><span class="name">Annonces</span><span class="tag apptag">APP</span></div><div class="md">Choisis ton rôle <b>ci-dessous</b> :</div><div class="embed" style="max-width:290px"><div class="et">Rôles</div><div class="md">Un clic suffit.</div></div></div></div>
+          </div>
+          <div style="padding:4px 16px" class="col">
+            <div class="kv"><span>Type</span><span>Sauvegarde</span><span>Messages</span><span>2 (dont 1 Components V2)</span><span>Destinations</span><span>#annonces, #général</span><span>Créée</span><span>28 nov. 2026</span><span>Modifiée</span><span>il y a 2 h · ce PC</span><span>Dossier</span><span>Annonces</span></div>
+            <button class="btn primary" style="margin-top:12px"><i class="ic sm" data-i="pencil-simple"></i>Ouvrir dans l'éditeur</button>
+            <div class="row"><button class="btn grow"><i class="ic sm" data-i="copy"></i>Dupliquer</button><button class="btn grow"><i class="ic sm" data-i="export"></i>Exporter</button></div>
+            <div class="row"><button class="btn grow"><i class="ic sm" data-i="link-simple"></i>Copier le lien</button><button class="btn danger grow"><i class="ic sm" data-i="trash"></i>Supprimer</button></div>
+          </div>
+        </div>
+      </section>
+     </main>
+
+     <!-- ═════════ AUTOMATISATIONS ═════════ -->
+     <main class="screen hidden" data-screen="automations">
+      <section class="island grow">
+        <div class="island-head" style="height:64px"><div><h3 style="font-size:17px">Automatisations</h3><div class="muted" style="font-size:12.5px">Envois programmés de tes sauvegardes — un seul de tes appareils liés envoie chacune.</div></div><span class="grow"></span>
+          <button class="btn primary"><i class="ic sm" data-i="plus"></i>Nouvelle automatisation</button></div>
+        <div class="scroll">
+          <table class="table">
+            <thead><tr><th style="width:60px">Active</th><th>Nom</th><th>Sauvegarde</th><th>Destination</th><th>Quand</th><th>Prochain envoi</th><th>Dernier</th></tr></thead>
+            <tbody>
+              <tr class="sel"><td><span class="switch on"></span></td><td><b>Rappel du lundi</b></td><td>Patch notes 1.4</td><td>#annonces</td><td>Chaque lundi à 09:00</td><td>lun. 7 déc. 09:00</td><td><span class="status-ok"><i class="ic sm" data-i="check-circle"></i>il y a 6 j</span></td></tr>
+              <tr><td><span class="switch on"></span></td><td><b>Bienvenue du mois</b></td><td>Bienvenue sur le serveur</td><td>#général</td><td>Le 1er du mois à 10:00</td><td>ven. 1 janv. 10:00</td><td><span class="status-ok"><i class="ic sm" data-i="check-circle"></i>1 déc.</span></td></tr>
+              <tr><td><span class="switch on"></span></td><td><b>Sondage du vendredi</b></td><td>Sondage du vendredi</td><td>#communauté</td><td>Chaque vendredi à 18:00</td><td>ven. 4 déc. 18:00</td><td><span class="status-bad"><i class="ic sm" data-i="warning-circle"></i>refusé (403)</span></td></tr>
+              <tr><td><span class="switch"></span></td><td><b>Soirée jeux</b></td><td>Événement : soirée jeux</td><td>#événements</td><td>Une fois</td><td>sam. 12 déc. 20:30</td><td class="muted">—</td></tr>
+              <tr><td><span class="switch on"></span></td><td><b>Changelog hebdo</b></td><td>Changelog hebdo</td><td>Fil « Patch notes »</td><td>Chaque dimanche à 21:00</td><td>dim. 6 déc. 21:00</td><td><span class="status-ok"><i class="ic sm" data-i="check-circle"></i>il y a 4 j</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="island detail">
+        <div class="island-head"><h3>Rappel du lundi</h3><span class="grow"></span><span class="switch on"></span></div>
+        <div class="scroll" style="padding:14px 16px" >
+          <div class="col" style="gap:14px">
+            <div><div class="lab">Nom</div><div class="inp">Rappel du lundi</div></div>
+            <div><div class="lab">Sauvegarde à envoyer</div><div class="inp"><i class="ic sm" data-i="bookmark-simple"></i>Patch notes 1.4<span class="grow"></span><i class="ic sm" data-i="caret-down"></i></div></div>
+            <div><div class="lab">Destinations</div><div class="chips"><span class="badge brand"><i class="ic sm" data-i="webhooks-logo"></i>Annonces · #annonces</span><span class="badge"><i class="ic sm" data-i="plus"></i>Ajouter</span></div></div>
+            <div class="grid2"><div><div class="lab">Date</div><div class="inp"><i class="ic sm" data-i="calendar-blank"></i>lun. 7 déc. 2026</div></div><div><div class="lab">Heure</div><div class="inp"><i class="ic sm" data-i="timer"></i>09:00</div></div></div>
+            <div><div class="lab">Répétition</div><div class="seg"><span>Une fois</span><span>Jour</span><span class="on">Semaine</span><span>Mois</span></div></div>
+            <div class="daychips"><span class="on">L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+            <div><div class="lab">Prochains envois</div>
+              <div class="col" style="gap:4px;font-size:13px"><div class="row"><i class="ic sm muted" data-i="calendar-check"></i>lun. 7 déc. 2026 · 09:00</div><div class="row"><i class="ic sm muted" data-i="calendar-check"></i>lun. 14 déc. 2026 · 09:00</div><div class="row"><i class="ic sm muted" data-i="calendar-check"></i>lun. 21 déc. 2026 · 09:00</div></div></div>
+            <div class="notice info"><i class="ic sm" data-i="devices"></i><span>Envoyée par <b>ce PC</b> ; tes autres appareils liés ne l'enverront pas en double.</span></div>
+            <div class="row"><button class="btn grow"><i class="ic sm" data-i="play"></i>Exécuter maintenant</button><button class="btn primary grow">Enregistrer</button></div>
+          </div>
+        </div>
+      </section>
+     </main>
+
+     <!-- ═════════ BOT ET SERVEURS ═════════ -->
+     <main class="screen hidden" data-screen="bot">
+      <section class="island guilds" style="background:var(--bg0)">
+        <div class="guild sel" style="background:#4641D9" data-tip="Fluxer Café">FC</div>
+        <div class="guild" style="background:#0f9f6e" data-tip="Studio Pixel">SP</div>
+        <div class="guild" style="background:#c0500a" data-tip="Les Joueurs">LJ</div>
+        <div class="guild" style="background:#b0236f" data-tip="Atelier">At</div>
+        <div class="guild" style="background:var(--bg2);color:var(--pos)" data-tip="Inviter le bot"><i class="ic" data-i="plus"></i></div>
+      </section>
+      <section class="island channels">
+        <div class="island-head"><h3>Fluxer Café</h3><span class="grow"></span><i class="ic sm muted" data-i="caret-down"></i></div>
+        <div class="scroll">
+          <div class="cat"><i class="ic sm" data-i="caret-down"></i>Informations</div>
+          <div class="chanrow sel"><i class="ic sm" data-i="hash"></i>annonces</div>
+          <div class="chanrow"><i class="ic sm" data-i="hash"></i>règlement</div>
+          <div class="cat"><i class="ic sm" data-i="caret-down"></i>Communauté</div>
+          <div class="chanrow"><i class="ic sm" data-i="hash"></i>général</div>
+          <div class="chanrow"><i class="ic sm" data-i="hash"></i>communauté</div>
+          <div class="chanrow"><i class="ic sm" data-i="hash"></i>événements</div>
+          <div class="chanrow"><i class="ic sm" data-i="chats-circle"></i>suggestions</div>
+          <div class="cat"><i class="ic sm" data-i="caret-down"></i>Webhooks</div>
+          <div class="chanrow"><i class="ic sm" data-i="webhooks-logo"></i>Annonces</div>
+          <div class="chanrow"><i class="ic sm" data-i="webhooks-logo"></i>Patch notes</div>
+        </div>
+      </section>
+      <section class="island grow">
+        <div style="padding:16px 18px" class="row">
+          <img class="avatar" src="__AV3__" style="width:56px;height:56px" alt="">
+          <div class="grow"><div class="row"><b style="font-size:17px;color:var(--header)">FluxerHooks Bot</b><span class="tag apptag">APP</span></div>
+            <div class="row" style="font-size:13px"><span class="status-ok"><span style="width:9px;height:9px;border-radius:50%;background:var(--pos)"></span>En ligne</span><span class="muted">· gateway 42 ms · session reprise il y a 3 h</span></div></div>
+          <button class="btn sm"><i class="ic sm" data-i="key"></i>Changer de token</button>
+          <button class="btn sm danger"><i class="ic sm" data-i="power"></i>Arrêter le bot</button>
+        </div>
+        <div class="tabs"><span class="tab">Rôles par réaction <span class="muted">3</span></span><span class="tab on">Bienvenue</span><span class="tab">Départ</span></div>
+        <div class="scroll" style="padding:16px 18px">
+          <div class="col" style="gap:14px">
+            <div class="row"><span class="switch on"></span><b style="color:var(--header)">Accueillir les nouveaux membres</b></div>
+            <div class="grid2"><div><div class="lab">Salon</div><div class="inp"><i class="ic sm" data-i="hash"></i>général<span class="grow"></span><i class="ic sm" data-i="caret-down"></i></div></div><div><div class="lab">Rôle à donner</div><div class="inp"><span class="cdot" style="background:#0f9f6e"></span>Membre<span class="grow"></span><i class="ic sm" data-i="caret-down"></i></div></div></div>
+            <div><div class="lab">Message <span class="cnt">variables :</span><span class="var">{user}</span><span class="var">{server}</span><span class="var">{count}</span></div>
+              <div class="inp area">Bienvenue <span class="var">{user}</span> sur <b>{server}</b> ! Tu es le <span class="var">{count}</span>ᵉ membre. Passe dans <span class="mention">#règlement</span> pour commencer.</div></div>
+            <div class="row"><span class="switch on"></span><span>Ajouter un embed avec l'avatar du membre</span></div>
+            <div class="row"><button class="btn"><i class="ic sm" data-i="paper-plane-right"></i>Envoyer un test</button><span class="grow"></span><button class="btn primary">Enregistrer</button></div>
+          </div>
+        </div>
+      </section>
+      <section class="island preview" style="width:400px">
+        <div class="island-head"><div class="chan"><i class="ic" data-i="hash"></i>général</div><span class="muted" style="font-size:12.5px">aperçu</span></div>
+        <div class="scroll"><div class="msgs"><div class="day">Aujourd'hui</div>
+          <div class="msg"><img class="avatar" src="__AV3__" alt=""><div><div class="who"><span class="name">FluxerHooks Bot</span><span class="tag apptag">APP</span><span class="time">14:40</span></div>
+            <div class="md">Bienvenue <span class="mention">@Léa</span> sur <b>Fluxer Café</b> ! Tu es le 128ᵉ membre. Passe dans <span class="mention">#règlement</span> pour commencer.</div>
+            <div class="embed" style="border-left-color:#0f9f6e"><div class="row"><img class="avatar" src="__AV4__" style="width:44px;height:44px" alt=""><div><div class="et">Léa</div><div class="md small">a rejoint le serveur</div></div></div></div></div></div>
+        </div></div>
+      </section>
+     </main>
+
+     <!-- ═════════ COMPTES ═════════ -->
+     <main class="screen hidden" data-screen="accounts">
+      <section class="island grow">
+        <div class="island-head" style="height:64px"><div><h3 style="font-size:17px">Comptes Fluxer</h3><div class="muted" style="font-size:12.5px">Tes comptes, leurs serveurs et leurs webhooks. Les tokens restent chiffrés sur ce PC.</div></div><span class="grow"></span>
+          <button class="btn primary" data-open="login"><i class="ic sm" data-i="user-plus"></i>Ajouter un compte</button></div>
+        <div class="scroll"><div class="acc-grid">
+          <div class="acard"><div class="banner"></div><div class="in"><img src="__AV1__" alt="">
+            <div class="row"><b style="font-size:17px;color:var(--header)">SafetyAdrien</b><span class="badge ok"><i class="ic sm" data-i="check-circle"></i>Actif</span></div>
+            <div class="muted" style="font-size:13px">fluxer.app · s••••••@••••.com</div>
+            <div class="row" style="margin:10px 0"><span class="badge"><i class="ic sm" data-i="shield-check"></i>Double authentification</span><span class="badge">4 serveurs</span><span class="badge">12 webhooks</span></div>
+            <div class="row"><button class="btn sm"><i class="ic sm" data-i="arrows-clockwise"></i>Actualiser</button><button class="btn sm ghost"><i class="ic sm" data-i="sign-out"></i>Se déconnecter</button></div></div></div>
+          <div class="acard"><div class="banner" style="background:linear-gradient(120deg,#0f9f6e,#2fc2e4)"></div><div class="in"><img src="__AV5__" alt="">
+            <div class="row"><b style="font-size:17px;color:var(--header)">Adrien (test)</b><span class="badge brand"><i class="ic sm" data-i="globe"></i>Auto-hébergée</span></div>
+            <div class="muted" style="font-size:13px">chat.exemple.org · a••••@••••.org</div>
+            <div class="row" style="margin:10px 0"><span class="badge">1 serveur</span><span class="badge">2 webhooks</span></div>
+            <div class="row"><button class="btn sm primary">Utiliser ce compte</button><button class="btn sm ghost"><i class="ic sm" data-i="sign-out"></i>Se déconnecter</button></div></div></div>
+          <div class="acard" style="display:grid;place-items:center;min-height:220px;border-style:dashed;cursor:pointer" data-open="login"><div class="col" style="align-items:center;color:var(--muted)"><i class="ic lg" data-i="user-plus"></i>Ajouter un compte</div></div>
+        </div></div>
+      </section>
+      <section class="island detail">
+        <div class="island-head"><h3>Sécurité</h3></div>
+        <div class="scroll" style="padding:14px 16px"><div class="col" style="gap:12px;font-size:13.5px">
+          <div class="notice info"><i class="ic sm" data-i="lock-simple"></i><span>Tokens chiffrés avec le trousseau du système. Ils ne quittent jamais ce PC et ne sont pas synchronisés.</span></div>
+          <div class="lab" style="margin:6px 0 0">Appareils liés</div>
+          <div class="dest"><i class="ic" data-i="device-mobile"></i><div class="grow"><b>NX669J</b><div class="sub">FluxerHooks Dev · vu il y a 4 min</div></div><span class="badge ok">Synchronisé</span></div>
+          <div class="dest"><i class="ic" data-i="monitor"></i><div class="grow"><b>Ce PC</b><div class="sub">CachyOS · FluxerHooks Dev</div></div></div>
+          <button class="btn"><i class="ic sm" data-i="plugs-connected"></i>Lier un appareil</button>
+        </div></div>
+      </section>
+     </main>
+    </div>
+
+    <!-- ═════════ barre d'état ═════════ -->
+    <div class="statusbar">
+      <span class="s"><span class="dot"></span>Bot en ligne · 42 ms</span>
+      <span class="s"><i class="ic sm" data-i="cloud-check"></i>Synchronisé avec 2 appareils</span>
+      <span class="grow"></span>
+      <span class="s">2 messages · 1 embed · 4 composants</span>
+      <span class="s warn"><i class="ic sm" data-i="warning"></i>2 à corriger</span>
+      <span class="s">beta-0.5</span>
+    </div>
+
+    <!-- ═════════ PARAMÈTRES (plein écran) ═════════ -->
+    <div class="settings hidden" id="settings">
+      <div class="side"><div class="list" id="settingsNav"></div></div>
+      <div class="content"><div class="inner" id="settingsContent"></div></div>
+      <div class="esc" data-close><div class="c"><i class="ic" data-i="x"></i></div>ÉCHAP</div>
+    </div>
+
+    <!-- ═════════ fenêtres ═════════ -->
+    <div class="modal-bg hidden" id="m-send" data-modal>
+      <div class="modal">
+        <div class="modal-head"><h2>Envoyer</h2><button class="ibtn" data-close><i class="ic" data-i="x"></i></button></div>
+        <div class="modal-body">
+          <div class="grid2" style="gap:18px">
+            <div class="col">
+              <div class="lab">Destinations</div>
+              <div class="dest"><span class="check"><i class="ic sm" data-i="check"></i></span><i class="ic" data-i="webhooks-logo"></i><div class="grow"><b>Annonces</b><div class="sub">Webhook · Fluxer Café › #annonces</div></div></div>
+              <div class="dest"><span class="check"><i class="ic sm" data-i="check"></i></span><i class="ic" data-i="hash"></i><div class="grow"><b>#général</b><div class="sub">Par le bot · Fluxer Café</div></div></div>
+              <div class="dest"><span class="check off"></span><i class="ic" data-i="chats-circle"></i><div class="grow"><b>Patch notes</b><div class="sub">Fil · Studio Pixel › #news</div></div></div>
+            </div>
+            <div class="col">
+              <div class="lab">Messages, dans l'ordre</div>
+              <div class="dest"><span class="check"><i class="ic sm" data-i="check"></i></span><div class="grow"><b>1 · Choisis ton rôle…</b><div class="sub">1 embed · boutons pas encore envoyés</div></div></div>
+              <div class="dest" style="opacity:.6"><span class="check off"></span><div class="grow"><b>2 · Mise à jour 2.0</b> <span class="tag v2">V2</span><div class="sub">Attend Fluxer (Coming Soon)</div></div></div>
+              <div class="lab" style="margin-top:6px">Options</div>
+              <div class="row"><span class="switch"></span><span>Modifier un message déjà envoyé</span></div>
+              <div class="row"><span class="switch on"></span><span>Sauvegarder après l'envoi</span></div>
+            </div>
+          </div>
+          <div class="notice warn" style="margin-top:16px"><i class="ic sm" data-i="warning"></i><span>Le message 2 (Components V2) n'est pas envoyé : Fluxer ne les accepte pas encore.</span></div>
+        </div>
+        <div class="modal-foot"><span class="muted">1 message × 2 destinations = <b style="color:var(--header)">2 envois</b></span><span class="grow"></span><button class="btn ghost" data-close>Annuler</button><button class="btn primary"><i class="ic sm" data-i="paper-plane-right"></i>Envoyer (2 envois)<kbd style="background:#ffffff26;color:#fff;border-color:#ffffff33">Ctrl ↵</kbd></button></div>
+      </div>
+    </div>
+
+    <div class="modal-bg hidden" id="m-addmsg" data-modal>
+      <div class="modal" style="width:620px">
+        <div class="modal-head"><h2>Ajouter un message</h2><button class="ibtn" data-close><i class="ic" data-i="x"></i></button></div>
+        <div class="modal-body"><div class="row" style="gap:14px;align-items:stretch">
+          <div class="choice sel"><i class="ic lg" data-i="chat-text"></i><h3>Message standard</h3><p>Contenu, embeds, fichiers, boutons et menus. Reprend le nom et l'avatar du profil commun.</p></div>
+          <div class="choice"><i class="ic lg" data-i="squares-four"></i><h3>Message Components V2 <span class="tag soon">Bientôt</span></h3><p>Conteneurs, sections, textes, galeries et séparateurs. Envoi dès que Fluxer les ouvre.</p></div>
+        </div></div>
+        <div class="modal-foot"><span class="muted">Message 3 sur 10</span><span class="grow"></span><button class="btn ghost" data-close>Annuler</button><button class="btn primary">Ajouter<kbd style="background:#ffffff26;color:#fff;border-color:#ffffff33">↵</kbd></button></div>
+      </div>
+    </div>
+
+    <div class="modal-bg hidden" id="m-palette" data-modal style="place-items:center">
+      <div class="palette">
+        <div class="q"><i class="ic" data-i="magnifying-glass"></i><span>ajou<span class="caret"></span></span></div>
+        <div class="g">Actions</div>
+        <div class="r sel"><i class="ic" data-i="plus"></i>Ajouter un message<kbd>Ctrl N</kbd></div>
+        <div class="r"><i class="ic" data-i="cards"></i>Ajouter un embed au message 1<kbd>Ctrl E</kbd></div>
+        <div class="r"><i class="ic" data-i="list-bullets"></i>Ajouter un champ à l'embed « Rôles »</div>
+        <div class="r"><i class="ic" data-i="webhooks-logo"></i>Ajouter une destination</div>
+        <div class="g">Aller à</div>
+        <div class="r"><i class="ic" data-i="user-plus"></i>Comptes › Ajouter un compte</div>
+        <div class="r"><i class="ic" data-i="gear-six"></i>Paramètres › Raccourcis clavier</div>
+        <div class="hint"><span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span><span><kbd>↵</kbd> lancer</span><span><kbd>Échap</kbd> fermer</span></div>
+      </div>
+    </div>
+
+    <div class="modal-bg hidden" id="m-whatsnew" data-modal>
+      <div class="modal" style="width:640px">
+        <div class="modal-head"><i class="ic lg" data-i="sparkle" style="color:var(--brand-b)"></i><h2>Nouveautés de beta-0.5</h2><button class="ibtn" data-close><i class="ic" data-i="x"></i></button></div>
+        <div class="modal-body">
+          <div class="wn-item"><span class="kind v">Visuel</span><span>Nouvelle icône « cookie », violette pour FluxerHooks et orange pour FluxerHooks Dev, affichée partout.</span></div>
+          <div class="wn-item"><span class="kind f">Ajout</span><span>Paramètres › Icône de l'app : 11 icônes, comme dans DiscoAppHooks.</span></div>
+          <div class="wn-item"><span class="kind f">Ajout</span><span>Quitter la page des icônes n'annule plus le changement.</span></div>
+          <div class="row" style="margin-top:12px"><img class="avatar" src="__AV1__" style="width:22px;height:22px" alt=""><span class="muted">par SafetyAdrien · 3 décembre 2026</span></div>
+        </div>
+        <div class="modal-foot"><button class="btn ghost">Journal complet</button><span class="grow"></span><button class="btn primary" data-close>C'est noté</button></div>
+      </div>
+    </div>
+
+    <div class="modal-bg hidden" id="m-login" data-modal>
+      <div class="modal" style="width:480px">
+        <div class="modal-head"><h2>Ajouter un compte Fluxer</h2><button class="ibtn" data-close><i class="ic" data-i="x"></i></button></div>
+        <div class="modal-body"><div class="col" style="gap:12px">
+          <div><div class="lab">Instance</div><div class="inp"><i class="ic sm" data-i="globe"></i>fluxer.app<span class="grow"></span><i class="ic sm" data-i="caret-down"></i></div></div>
+          <div><div class="lab">E-mail</div><div class="inp focus">adrien@<span class="caret"></span></div></div>
+          <div><div class="lab">Mot de passe</div><div class="inp"><span class="ph">••••••••••</span></div></div>
+          <div class="notice info"><i class="ic sm" data-i="shield-check"></i><span>Si la double authentification est active, le code est demandé à l'étape suivante.</span></div>
+        </div></div>
+        <div class="modal-foot"><span class="grow"></span><button class="btn ghost" data-close>Annuler</button><button class="btn primary"><i class="ic sm" data-i="sign-in"></i>Se connecter</button></div>
+      </div>
+    </div>
+
+    <!-- menus et sélecteurs -->
+    <div class="popover emoji-pop hidden" id="p-emoji" style="left:560px;top:286px">
+      <div style="padding:10px 10px 6px"><div class="inp" style="height:32px"><i class="ic sm" data-i="magnifying-glass"></i><span class="ph">Rechercher un émoji</span></div></div>
+      <div class="cats"><button class="ibtn on"><i class="ic sm" data-i="clock-counter-clockwise"></i></button><button class="ibtn"><i class="ic sm" data-i="smiley"></i></button><button class="ibtn"><i class="ic sm" data-i="heart"></i></button><button class="ibtn"><i class="ic sm" data-i="gift"></i></button><button class="ibtn"><i class="ic sm" data-i="lightning"></i></button><span class="grow"></span><span class="mini-lab" style="padding-right:6px">Fluxer Café</span></div>
+      <div class="grid"><span>😀</span><span>🎉</span><span>✅</span><span>❤️</span><span>🎮</span><span>🎨</span><span>📣</span><span>🔥</span><span>👋</span><span>⭐</span><span>🚀</span><span>💬</span><span>📌</span><span>🎵</span><span>🏆</span><span>😎</span><span>🤝</span><span>📅</span><span>🔔</span><span>💡</span><span>🧊</span><span>❄️</span><span>☕</span><span>🍕</span></div>
+    </div>
+    <div class="popover mention-pop hidden" id="p-mention" style="left:520px;top:300px">
+      <div class="mini-lab" style="padding:4px 8px 6px">Rôles correspondant à « ro »</div>
+      <div class="r sel"><span class="cdot" style="background:#e0479a;border-radius:50%"></span>Rôdeurs<span class="grow"></span><span class="muted" style="font-size:12px">12 membres</span></div>
+      <div class="r"><span class="cdot" style="background:#14a877;border-radius:50%"></span>Robots<span class="grow"></span><span class="muted" style="font-size:12px">3 membres</span></div>
+      <div class="r"><span class="cdot" style="background:#ffc542;border-radius:50%"></span>Rôle VIP<span class="grow"></span><span class="muted" style="font-size:12px">7 membres</span></div>
+    </div>
+    <div class="ctx hidden" id="ctx">
+      <div class="r"><i class="ic sm" data-i="copy"></i>Dupliquer<kbd>Ctrl D</kbd></div>
+      <div class="r"><i class="ic sm" data-i="arrow-up"></i>Monter<kbd>Alt ↑</kbd></div>
+      <div class="r"><i class="ic sm" data-i="arrow-down"></i>Descendre<kbd>Alt ↓</kbd></div>
+      <hr>
+      <div class="r"><i class="ic sm" data-i="squares-four"></i>Convertir en Components V2</div>
+      <div class="r"><i class="ic sm" data-i="paper-plane-right"></i>Envoyer ce message</div>
+      <div class="r"><i class="ic sm" data-i="code"></i>Copier le JSON</div>
+      <hr>
+      <div class="r danger"><i class="ic sm" data-i="trash"></i>Supprimer<kbd>Suppr</kbd></div>
+    </div>
+    <div class="toast hidden" id="t-update">
+      <div class="ti"><i class="ic" data-i="sparkle"></i></div>
+      <div class="grow"><b style="color:var(--header)">FluxerHooks beta-0.6 est disponible</b><div class="muted" style="font-size:13px">Téléchargée et vérifiée. L'app se relance en 2 secondes après la mise à jour.</div>
+        <div class="row" style="margin-top:10px"><button class="btn sm primary"><i class="ic sm" data-i="arrows-clockwise"></i>Redémarrer et mettre à jour</button><button class="btn sm ghost">Notes</button><button class="btn sm ghost" data-close>Plus tard</button></div></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<section class="notes" id="notes">
+  <div class="note-col">
+    <div class="note" data-note="editor"><h2>Éditeur</h2><p class="sub">L'écran principal : trois panneaux au lieu d'une colonne qui défile.</p><ul>
+      <li><b>Plan du document</b> à gauche : destinations, messages et leurs parties (contenu, embeds, composants) ; un clic y mène, un glisser réordonne, un clic droit ouvre les actions. La liste « erreurs à corriger » y est toujours visible.</li>
+      <li><b>Éditeur</b> au centre, sur un seul message à la fois : champs côte à côte (couleur, titre, lien), champs d'embed en lignes avec leur interrupteur « en ligne », barre de mise en forme Markdown au-dessus du contenu.</li>
+      <li><b>Aperçu en direct</b> à droite, rendu comme un salon Fluxer, avec bascule bureau / téléphone et confort / compact. Il remplace la bulle d'aperçu flottante.</li>
+      <li><b>Barre du haut</b> : nom du brouillon, état d'enregistrement, recherche et commandes, annuler / rétablir / historique, compte, bouton Envoyer (avec son menu : envoyer à…, programmer).</li>
+      <li><b>Barre d'état</b> : bot, synchronisation des appareils liés, nombre de messages, erreurs, version.</li></ul></div>
+    <div class="note" data-note="send"><h2>Envoyer</h2><p class="sub">Une fenêtre centrée remplace la feuille qui montait du bas.</p><ul>
+      <li>Destinations et messages <b>côte à côte</b>, avec le décompte exact des envois.</li>
+      <li>Les messages qui ne peuvent pas partir (Components V2) sont <b>expliqués</b> au lieu d'être seulement grisés.</li>
+      <li><kbd>Ctrl</kbd> <kbd>↵</kbd> envoie, <kbd>Échap</kbd> ferme.</li></ul></div>
+    <div class="note" data-note="addmsg"><h2>Ajouter un message</h2><p class="sub">Même étape que DiscoAppHooks, en fenêtre de bureau.</p><ul>
+      <li>Deux cartes : message standard ou Components V2 (Coming Soon), choix au clavier et <kbd>↵</kbd>.</li>
+      <li>Accessible partout : <kbd>Ctrl</kbd> <kbd>N</kbd>, bouton « + » du rail, plan du document, palette.</li></ul></div>
+    <div class="note" data-note="menus"><h2>Menus et sélecteurs</h2><p class="sub">Tout ce qui était une feuille du bas devient un menu ancré à son bouton.</p><ul>
+      <li><b>Émojis</b> : petite fenêtre sous le bouton (récents, catégories, émojis du serveur).</li>
+      <li><b>Mentions</b> : la liste apparaît sous le curseur dès qu'on tape <kbd>@</kbd> ; <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↵</kbd> pour choisir.</li>
+      <li><b>Clic droit</b> sur un message du plan (essaye-le) : dupliquer, déplacer, convertir, copier le JSON, supprimer.</li>
+      <li>Les sélecteurs de couleur et de date suivent le même modèle.</li></ul></div>
+    <div class="note" data-note="palette"><h2>Palette de commandes</h2><p class="sub">Nouveau sur bureau : <kbd>Ctrl</kbd> <kbd>K</kbd> (ou la barre de recherche).</p><ul>
+      <li>Toutes les actions et tous les écrans en tapant quelques lettres : ajouter, envoyer, importer, aller dans un réglage précis.</li>
+      <li>Les raccourcis de chaque action sont rappelés à droite.</li></ul></div>
+    <div class="note" data-note="library"><h2>Bibliothèque</h2><p class="sub">Les sauvegardes et les modèles (onglet « Sauvegardes » et feuille des modèles) réunis dans un vrai gestionnaire.</p><ul>
+      <li>Filtres et dossiers à gauche, <b>vignettes</b> au centre, détail et aperçu du message sélectionné à droite.</li>
+      <li>Recherche, tri, vue grille ou liste ; actions directes (ouvrir, dupliquer, exporter, lien, supprimer).</li></ul></div>
+    <div class="note" data-note="automations"><h2>Automatisations</h2><p class="sub">L'onglet « Planifiés » devient un tableau avec un panneau d'édition.</p><ul>
+      <li>Toutes les automatisations d'un coup d'œil : quand, prochain envoi, résultat du dernier (erreurs en rouge).</li>
+      <li>Panneau de droite : sauvegarde, destinations, date, heure, répétition par jours, prochains envois, et quel appareil lié s'en charge.</li></ul></div>
+    <div class="note" data-note="bot"><h2>Bot et serveurs</h2><p class="sub">L'onglet « Serveurs » et les systèmes du bot, disposés comme Fluxer.</p><ul>
+      <li>Serveurs à gauche puis salons (avec les webhooks), comme dans Fluxer.</li>
+      <li>Carte du bot (état du gateway, latence) et systèmes en onglets : rôles par réaction, bienvenue, départ — avec l'aperçu du message à droite.</li></ul></div>
+    <div class="note" data-note="accounts"><h2>Comptes</h2><p class="sub">L'onglet « Principal » de « Vous », en cartes de comptes.</p><ul>
+      <li>Plusieurs comptes et instances côte à côte, compte actif en évidence, double authentification visible.</li>
+      <li>Panneau sécurité : où sont les tokens, appareils liés. La connexion se fait dans une fenêtre.</li></ul></div>
+    <div class="note" data-note="settings"><h2>Paramètres</h2><p class="sub">Plein écran comme dans Fluxer, au lieu d'une longue page.</p><ul>
+      <li>Catégories à gauche (clique dessus), contenu à droite limité à 740 px pour rester lisible, <kbd>Échap</kbd> ou la croix pour fermer.</li>
+      <li>Nouveaux : <b>Raccourcis clavier</b>, recherche dans les paramètres ; les mêmes réglages qu'aujourd'hui sont répartis par thème.</li></ul></div>
+    <div class="note" data-note="update"><h2>Mise à jour</h2><p class="sub">La popup du haut devient une notification de bureau, en bas à droite.</p><ul>
+      <li>Elle ne cache pas l'éditeur ; « Redémarrer et mettre à jour » remplace l'AppImage puis relance l'app.</li>
+      <li>Les nouveautés s'ouvrent dans une fenêtre (bouton ✨ du rail, avec une pastille tant qu'elles ne sont pas lues).</li></ul></div>
+  </div>
+  <div class="before" id="before"><h3>Aujourd'hui (interface téléphone)</h3><img id="beforeImg" src="" alt=""><p id="beforeCap"></p></div>
+</section>
+
+<footer class="pf">Maquette générée par <code>design/bureau/build.py</code> (thèmes et jetons de Fluxer repris de <code>FluxerTheme.kt</code>, icônes Phosphor, licence MIT). Rien n'est appliqué à l'app tant que tu ne l'as pas validé.</footer>
+
+<script>
+const ICONS = __ICONS__;
+const BEFORE = __BEFORE__;
+const APPICONS = __APPICONS__;
+function paintIcons(root){
+  root.querySelectorAll('i[data-i]').forEach(el => {
+    const p = ICONS[el.dataset.i];
+    if (p && !el.firstChild) el.innerHTML = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' + p + '</svg>';
+  });
+}
+
+/* bibliothèque : vignettes */
+const LIB = [
+  ['Annonce des rôles','Sauvegarde · il y a 2 h','#4641D9',true],['Patch notes 1.4','Sauvegarde · hier','#0f9f6e'],['Bienvenue sur le serveur','Modèle intégré','#2fc2e4'],
+  ['Sondage du vendredi','Sauvegarde · 27 nov.','#ffc542'],['Règlement','Modèle intégré','#e0479a'],['Événement : soirée jeux','Mon modèle · 25 nov.','#c0500a'],
+  ['Mise à jour 2.0','Sauvegarde · V2 · 24 nov.','#8f8aff'],['Message de départ','Modèle intégré','#9a9cab'],['Changelog hebdo','Sauvegarde · 20 nov.','#14a877']];
+document.getElementById('libGrid').innerHTML = LIB.map(([t,s,c,sel]) =>
+  `<div class="lcard${sel?' sel':''}"><div class="thumb"><div class="a" style="background:${c}"></div><div class="grow"><div class="l" style="width:70%"></div><div class="l" style="width:45%"></div><div class="e" style="border-left-color:${c}"><div class="l" style="width:60%;background:var(--bg2)"></div><div class="l" style="width:85%;margin:0"></div></div></div></div><div class="lmeta"><b>${t}</b><span>${s}</span></div></div>`).join('');
+
+/* paramètres */
+const SETTINGS = [
+  ['Apparence', [['theme','palette','Thème et couleur'],['icon','app-window','Icône de l\'app'],['wallpaper','image','Fond d\'écran'],['vars','swatches','Couleurs de l\'interface']]],
+  ['Utilisation', [['interface','sliders-horizontal','Interface'],['preview','eye','Aperçu des messages'],['editor','pencil-simple','Éditeur'],['language','translate','Langue'],['keys','keyboard','Raccourcis clavier']]],
+  ['Connexions', [['devices','devices','Appareils liés'],['instance','globe','Instance']]],
+  ['Données', [['data','database','Sauvegarde complète']]],
+  ['FluxerHooks', [['updates','arrows-clockwise','Mises à jour'],['about','info','À propos']]],
+];
+const sw = (on) => `<span class="switch${on?' on':''}"></span>`;
+const srow = (t,d,ctl) => `<div class="srow"><div class="grow"><div class="t">${t}</div>${d?`<div class="d">${d}</div>`:''}</div>${ctl||''}</div>`;
+const slider = (v) => `<div class="slider" style="max-width:260px"><i style="width:${v}%"></i><b style="left:${v}%"></b></div>`;
+const PAGES = {
+  theme: () => `<h2>Thème et couleur</h2><div class="themes">${[['Sombre','#0c0b0e','#1b1a1f','#4641D9',1],['Clair','#f7f8f9','#e9eaec','#4641D9'],['Noir AMOLED','#000','#111','#4641D9'],['Fluxer Indigo','#14132b','#1e1c3d','#6c66f2'],['Minuit','#0b1220','#131d31','#2f8ef0'],['Système','#0c0b0e','#f7f8f9','#4641D9']].map(([n,a,b,c,s])=>`<div class="theme${s?' sel':''}"><div class="mini"><div style="background:${a};flex:.35"></div><div style="background:${b};position:relative"><div style="position:absolute;left:10px;top:14px;width:46%;height:8px;border-radius:4px;background:${c}"></div><div style="position:absolute;left:10px;top:30px;width:70%;height:8px;border-radius:4px;background:#8884"></div></div></div><b>${n}</b></div>`).join('')}</div>
+    <h4>Couleur d'accent</h4><div class="swatches">${['#4641D9','#5865F2','#7C3AED','#DB2777','#E11D48','#EA580C','#16A34A','#0891B2','#0EA5E9','#64748B'].map((c,i)=>`<span style="background:${c}" class="${i?'':'sel'}"></span>`).join('')}</div>
+    <h4>Thèmes saisonniers</h4>${srow('Hiver','Du 1er décembre au 15 janvier : nuit d\'hiver, neige sur les fenêtres, glaçons sous les erreurs. Passe avant le thème choisi.','<span class="badge ok">Actif</span>')}${srow('Thèmes saisonniers automatiques','Désactivé : ton thème reste le même toute l\'année',sw(1))}`,
+  icon: () => `<h2>Icône de l'app</h2><p class="muted" style="margin-top:-8px">L'icône change tout de suite : fenêtre, barre des tâches et menu des applications.</p><h4>Couleurs</h4><div class="icons">${[['default','Défaut',1],['sombre','Sombre'],['violet','Violet'],['menthe','Menthe'],['rose','Rose']].map(([k,n,s])=>`<div class="icon-tile${s?' sel':''}"><img src="${APPICONS[k]}" alt="">${n}</div>`).join('')}</div><h4>Styles</h4><div class="icons">${[['bulle','Bulle-crochet'],['embed','Carte embed'],['envoi','Crochet d\'envoi'],['lettre','Monogramme'],['noeuds','Bulle de nœuds'],['verre','Verre liquide']].map(([k,n])=>`<div class="icon-tile"><img src="${APPICONS[k]}" alt="">${n}</div>`).join('')}</div>`,
+  wallpaper: () => `<h2>Fond d'écran</h2>${srow('Image de fond','Une image derrière toute l\'interface, avec flou, assombrissement et conteneurs translucides.','<button class="btn sm"><i class="ic sm" data-i="image"></i>Choisir une image</button>')}${srow('Opacité des conteneurs','85 %',slider(70))}${srow('Flou','12 px',slider(40))}`,
+  vars: () => `<h2>Couleurs de l'interface</h2>${srow('Appliquer mes couleurs','Remplacent celles du thème, une par une',sw(1))}${['Couleur principale','Fond principal','Barres et onglets','Conteneurs','Champs et boutons','Bordures','Texte principal','Liens','Mentions'].map((n,i)=>srow(n,'Couleur du thème',`<span class="cdot" style="width:26px;height:26px;border-radius:7px;background:${['#4641D9','#0c0b0e','#1b1a1f','#1b1a1f','#2b2930','#4b4855','#eeedf1','#6fd0fa','#6fd0fa'][i]};border:1px solid var(--border)"></span>`)).join('')}`,
+  interface: () => `<h2>Interface</h2>${srow('Zoom de l\'interface','100 %',slider(33))}${srow('Taille du texte','100 %',slider(33))}${srow('Disposition','Trois panneaux en grand ; plan réduit et aperçu à la demande quand la fenêtre rétrécit','<div class="seg"><span class="on">Auto</span><span>Toujours 3</span><span>2 panneaux</span></div>')}${srow('Barre d\'état','Bot, synchronisation, erreurs et version en bas de la fenêtre',sw(1))}${srow('Compteurs de caractères','',sw(1))}${srow('Réduire dans la zone de notification','Le bot et les automatisations continuent quand la fenêtre est fermée',sw(0))}`,
+  preview: () => `<h2>Aperçu des messages</h2>${srow('Affichage','','<div class="seg"><span class="on">Confort</span><span>Compact</span></div>')}${srow('Taille du texte des messages','16 px',slider(50))}${srow('Afficher l\'heure','',sw(1))}${srow('Afficher le badge APP','',sw(1))}${srow('Regrouper les messages consécutifs','',sw(0))}`,
+  editor: () => `<h2>Éditeur</h2>${srow('Confirmer avant d\'envoyer','',sw(0))}${srow('Replier les messages envoyés','',sw(0))}${srow('Ouvrir le dernier brouillon au démarrage','',sw(1))}${srow('Glisser-déposer des fichiers','Déposer un fichier sur un message le joint à ce message',sw(1))}`,
+  language: () => `<h2>Langue</h2><div class="themes">${['Français','English','Español','Deutsch','Italiano','Português','Nederlands','Polski','Русский','日本語'].map((n,i)=>`<div class="theme${i?'':' sel'}" style="padding:12px"><b style="margin:0">${n}</b></div>`).join('')}</div>`,
+  keys: () => `<h2>Raccourcis clavier</h2><table class="table kbd-table">${[['Palette de commandes','Ctrl K'],['Envoyer','Ctrl ↵'],['Annuler / Rétablir','Ctrl Z · Ctrl Maj Z'],['Nouveau message','Ctrl N'],['Ajouter un embed','Ctrl E'],['Dupliquer l\'élément','Ctrl D'],['Déplacer l\'élément','Alt ↑ · Alt ↓'],['Sauvegarder le brouillon','Ctrl S'],['Gras / Italique / Souligné','Ctrl B · Ctrl I · Ctrl U'],['Afficher / masquer l\'aperçu','Ctrl P'],['Paramètres','Ctrl ,'],['Fermer une fenêtre','Échap']].map(([a,k])=>`<tr><td>${a}</td><td>${k.split(' · ').map(x=>x.split(' ').map(y=>`<kbd>${y}</kbd>`).join(' ')).join(' &nbsp;·&nbsp; ')}</td></tr>`).join('')}</table>`,
+  devices: () => `<h2>Appareils liés</h2><p class="muted" style="margin-top:-8px">Brouillons, sauvegardes, modèles et paramètres synchronisés, chiffrés de bout en bout.</p><div class="col"><div class="dest"><i class="ic" data-i="device-mobile"></i><div class="grow"><b>NX669J</b><div class="sub">FluxerHooks Dev · vu il y a 4 min</div></div><button class="btn sm ghost">Délier</button></div><div class="dest"><i class="ic" data-i="monitor"></i><div class="grow"><b>Ce PC</b><div class="sub">CachyOS</div></div></div><button class="btn" style="align-self:flex-start"><i class="ic sm" data-i="plugs-connected"></i>Lier un appareil</button></div>`,
+  instance: () => `<h2>Instance</h2>${srow('Serveur Fluxer','fluxer.app par défaut ; une instance auto-hébergée ne retombe jamais sur fluxer.app en silence','<div class="inp" style="width:260px">https://fluxer.app</div>')}${srow('Vérifier la connexion','',`<button class="btn sm">Tester</button>`)}`,
+  data: () => `<h2>Sauvegarde complète</h2>${srow('Exporter une sauvegarde complète','Brouillon, sauvegardes, modèles, automatisations, paramètres','<button class="btn sm"><i class="ic sm" data-i="export"></i>Exporter</button>')}${srow('Restaurer une sauvegarde complète','De cette app ou de l\'ancienne FluxerHooks','<button class="btn sm"><i class="ic sm" data-i="download-simple"></i>Restaurer</button>')}`,
+  updates: () => `<h2>Mises à jour</h2><div class="dest" style="padding:16px"><img src="${APPICONS.default}" style="width:48px;height:48px" alt=""><div class="grow"><b style="font-size:16px">FluxerHooks beta-0.6</b><div class="sub">Disponible · 101 Mo · AppImage Dev</div></div><button class="btn primary"><i class="ic sm" data-i="arrows-clockwise"></i>Redémarrer et mettre à jour</button></div>${srow('Vérifier automatiquement','Toutes les 30 secondes tant que l\'app est ouverte',sw(1))}${srow('Version installée','beta-0.5 · canal Dev','<button class="btn sm">Journal des modifications</button>')}`,
+  about: () => `<h2>À propos</h2>${srow('FluxerHooks','Cœur Rust 0.1.0 · appareil 7f3a9c21','')}${srow('Code source','github.com/SafetyAdrien/Fluxerhook','<button class="btn sm"><i class="ic sm" data-i="arrow-square-out"></i>Ouvrir</button>')}`,
+};
+let settingsPage = 'theme';
+function renderSettings(){
+  document.getElementById('settingsNav').innerHTML = '<div class="inp" style="height:32px;margin:0 4px 6px"><i class="ic sm" data-i="magnifying-glass"></i><span class="ph">Rechercher un paramètre</span></div>' +
+    SETTINGS.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([k,i,n]) => `<div class="it${k===settingsPage?' sel':''}" data-sp="${k}"><i class="ic" data-i="${i}"></i>${n}</div>`).join('')).join('');
+  document.getElementById('settingsContent').innerHTML = PAGES[settingsPage]();
+  paintIcons(document.getElementById('settings'));
+}
+document.getElementById('settingsNav').addEventListener('click', e => { const it = e.target.closest('[data-sp]'); if (it) { settingsPage = it.dataset.sp; renderSettings(); } });
+
+/* navigation entre écrans */
+const app = document.getElementById('app');
+const BASE = {send:'editor', addmsg:'editor', menus:'editor', palette:'editor', update:'editor'};
+const MODAL = {send:'m-send', addmsg:'m-addmsg', palette:'m-palette', whatsnew:'m-whatsnew', login:'m-login'};
+const BEFORE_FOR = {editor:'editor-en', send:'send-sheet', addmsg:'editor-en', menus:'editor-en', palette:'editor-en', library:'profile', automations:'profile', bot:'profile', accounts:'profile', settings:'settings', update:'preview'};
+const BEFORE_CAP = {editor:'Éditeur en une seule colonne, aperçu dans une bulle flottante.', send:'Feuille d\'envoi qui monte du bas.', library:'Onglet « Sauvegardes » de la page Vous.', automations:'Onglet « Planifiés » de la page Vous.', bot:'Onglet « Serveurs » de la page Vous.', accounts:'Onglet « Principal » de la page Vous.', settings:'Paramètres sur une seule longue page.', update:'Popup de mise à jour en haut de l\'écran.', menus:'Sélecteurs en feuilles du bas.', palette:'Pas de palette de commandes aujourd\'hui.', addmsg:'Dialogue « Ajouter un message ».'};
+function closeAll(){
+  document.querySelectorAll('[data-modal],.popover,#ctx,#t-update').forEach(m => m.classList.add('hidden'));
+  document.getElementById('settings').classList.add('hidden');
+  document.getElementById('mentionDemo').classList.add('hidden');
+}
+function show(name){
+  closeAll();
+  const base = BASE[name] || name;
+  if (name === 'settings') { renderSettings(); document.getElementById('settings').classList.remove('hidden'); }
+  else document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.dataset.screen !== base));
+  document.querySelectorAll('.rail [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === (name === 'settings' ? 'settings' : base)));
+  if (MODAL[name]) document.getElementById(MODAL[name]).classList.remove('hidden');
+  if (name === 'menus') {
+    document.getElementById('p-emoji').classList.remove('hidden');
+    document.getElementById('mentionDemo').classList.remove('hidden');
+    document.getElementById('p-mention').classList.remove('hidden');
+    document.getElementById('p-mention').style.cssText = 'left:372px;top:470px';
+    document.getElementById('p-emoji').style.cssText = 'left:690px;top:394px';
+    const ctx = document.getElementById('ctx'); ctx.style.left = '112px'; ctx.style.top = '334px'; ctx.classList.remove('hidden');
+  }
+  if (name === 'update') document.getElementById('t-update').classList.remove('hidden');
+  document.querySelectorAll('#screens [data-show]').forEach(b => b.classList.toggle('on', b.dataset.show === name));
+  const noteKey = name === 'whatsnew' ? 'update' : name === 'login' ? 'accounts' : name;
+  document.querySelectorAll('.note').forEach(n => n.classList.toggle('on', n.dataset.note === noteKey));
+  const b = BEFORE_FOR[noteKey];
+  document.getElementById('beforeImg').src = BEFORE[b] || '';
+  document.getElementById('beforeCap').textContent = BEFORE_CAP[noteKey] || '';
+  const titles = {library:'Bibliothèque', automations:'Automatisations', bot:'Bot et serveurs', accounts:'Comptes', settings:'Paramètres'};
+  document.getElementById('wintitle').textContent = 'FluxerHooks — ' + (titles[base] || 'Annonce des rôles');
+}
+document.querySelectorAll('#screens [data-show]').forEach(b => b.addEventListener('click', () => show(b.dataset.show)));
+app.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'); if (go) { show(go.dataset.go); return; }
+  const open = e.target.closest('[data-open]'); if (open) { const n = open.dataset.open; if (MODAL[n]) { closeAll(); document.getElementById(MODAL[n]).classList.remove('hidden'); } return; }
+  if (e.target.closest('[data-close]')) { const settingsOpen = !document.getElementById('settings').classList.contains('hidden'); closeAll(); if (settingsOpen) show('editor'); return; }
+  if (e.target.matches('[data-modal]')) { closeAll(); return; }
+  const pop = e.target.closest('[data-pop]'); if (pop) { document.getElementById('p-emoji').classList.toggle('hidden'); return; }
+  const peek = e.target.closest('[data-peek]'); if (peek) { app.classList.toggle('peek'); return; }
+  const dev = e.target.closest('[data-dev]'); if (dev) { setSeg(dev); document.getElementById('preview').classList.toggle('mobile', dev.dataset.dev === 'mob'); return; }
+  const den = e.target.closest('[data-den]'); if (den) { setSeg(den); document.getElementById('preview').classList.toggle('compact', den.dataset.den === 'compact'); return; }
+  const sw = e.target.closest('.switch'); if (sw) { sw.classList.toggle('on'); return; }
+  if (!e.target.closest('#ctx,.popover')) { document.getElementById('ctx').classList.add('hidden'); }
+});
+function setSeg(el){ el.parentElement.querySelectorAll('span').forEach(s => s.classList.toggle('on', s === el)); }
+/* clic droit sur un message du plan */
+const stage = document.getElementById('stage');
+app.addEventListener('contextmenu', e => {
+  const item = e.target.closest('.tree-msg,[data-ctx-btn]'); if (!item) return;
+  e.preventDefault();
+  const r = app.getBoundingClientRect(); const s = r.width / app.offsetWidth;
+  const ctx = document.getElementById('ctx');
+  ctx.style.left = ((e.clientX - r.left) / s) + 'px'; ctx.style.top = ((e.clientY - r.top) / s) + 'px';
+  ctx.classList.remove('hidden');
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); closeAll(); document.getElementById('m-palette').classList.remove('hidden'); }
+  if (e.key === 'Escape') { const settingsOpen = !document.getElementById('settings').classList.contains('hidden'); closeAll(); if (settingsOpen) show('editor'); }
+});
+
+/* thème et largeur */
+document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
+  app.dataset.theme = b.dataset.themeSet; document.getElementById('osbar').dataset.theme = b.dataset.themeSet;
+  document.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('on', x === b));
+}));
+let width = 1440;
+document.querySelectorAll('[data-width]').forEach(b => b.addEventListener('click', () => {
+  width = +b.dataset.width; app.classList.toggle('w1100', width <= 1100); app.classList.toggle('w900', width <= 900); app.classList.remove('peek');
+  document.querySelectorAll('[data-width]').forEach(x => x.classList.toggle('on', x === b)); fit();
+}));
+function fit(){
+  const vp = document.getElementById('viewport'); const avail = vp.clientWidth - parseFloat(getComputedStyle(vp).paddingLeft) * 2;
+  const s = Math.min(1, avail / width);
+  stage.style.width = width + 'px'; stage.style.transform = `scale(${s})`;
+  document.getElementById('stageWrap').style.height = (900 * s) + 'px';
+}
+window.addEventListener('resize', fit);
+paintIcons(document);
+document.getElementById('osbar').dataset.theme = 'dark';
+fit();
+const hash = location.hash.slice(1).split('&').filter(Boolean);
+if (hash.includes('light')) document.querySelector('[data-theme-set="light"]').click();
+const w = hash.find(h => /^w\d+$/.test(h)); if (w) document.querySelector(`[data-width="${w.slice(1)}"]`)?.click();
+const sp = hash.find(h => h.startsWith('p-')); if (sp) settingsPage = sp.slice(2);
+show(hash.find(h => document.querySelector(`#screens [data-show="${h}"]`)) || 'editor');
+</script>
+</body>
+</html>

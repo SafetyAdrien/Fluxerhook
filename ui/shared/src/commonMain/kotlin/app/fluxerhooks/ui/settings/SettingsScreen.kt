@@ -68,15 +68,6 @@ private fun pct(v: Double) = "${(v * 100).toInt()} %"
  */
 @Composable
 fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () -> Unit) {
-    val dc = Dc.c
-    val s = LocalSettings.current ?: return
-    fun set(key: String, v: JsonElement) = s.patch(key to v)
-    fun setStyle(key: String, v: JsonElement) {
-        val ms = (s.json["messageStyle"] as? JsonObject).orEmpty()
-        s.patch("messageStyle" to JsonObject(ms + (key to v)))
-    }
-    val style = (s.json["messageStyle"] as? JsonObject) ?: EmptyObj
-    val updates = app.fluxerhooks.ui.updates.LocalUpdates.current
     val icons = LocalAppIcons.current?.takeIf { it.current != null }
     var iconsOpen by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -99,91 +90,112 @@ fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () ->
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = LocalBottomInset.current + 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item(key = "language") { LanguageRow() }
-            item(key = "theme") {
-                SettingsGroup("Thème et couleur") {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
-                            for ((id, label) in themes) {
-                                ThemeCard(id, label, s.str("theme", "dark") == id, Modifier.weight(1f)) { set("theme", JsonPrimitive(id)) }
-                            }
-                        }
-                        FieldLabel("Couleur d'accent")
-                        AccentRow(s.str("accent", "#4641D9")) { set("accent", JsonPrimitive(it)) }
-                    }
-                    // ── second en-tête : thèmes saisonniers, prioritaires pendant leur période
-                    MenuDivider()
-                    SeasonalThemes()
-                    // Icône de l'app (DiscoAppHooks : Apparence › Icône d'App, sous les thèmes)
-                    if (icons != null) {
-                        MenuDivider()
-                        AppIconRow(icons) { iconsOpen = true }
-                    }
-                }
-            }
-            item(key = "wallpaper") { WallpaperGroup(core) }
-            item(key = "vars") { ColorVarsGroup() }
-            item(key = "interface") {
-                SettingsGroup("Interface") {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val zoom = s.num("zoom", 1.0)
-                        FieldLabel(tr("Zoom de l'interface · {0}", "0" to (pct(zoom))))
-                        DSlider(zoom.toFloat(), { v -> set("zoom", JsonPrimitive((v * 20).toInt() / 20.0)) }, 0.8f..1.4f)
-                        val font = s.num("fontScale", 1.0)
-                        FieldLabel(tr("Taille du texte · {0}", "0" to (pct(font))))
-                        DSlider(font.toFloat(), { v -> set("fontScale", JsonPrimitive((v * 20).toInt() / 20.0)) }, 0.85f..1.3f)
-                    }
-                    MenuDivider()
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        DSwitch(
-                            "Écran partagé", s.str("splitView", "auto") == "auto", { set("splitView", JsonPrimitive(if (it) "auto" else "off")) },
-                            subtitle = "Éditeur et aperçu côte à côte sur grand écran",
-                        )
-                        DSwitch("Compteurs de caractères", s.bool("showCounters", true), { set("showCounters", JsonPrimitive(it)) })
-                    }
-                }
-            }
-            item(key = "preview") {
-                SettingsGroup("Aperçu des messages") {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Segmented(listOf("cozy" to "Confortable", "compact" to "Compact"), s.str("previewDisplay", "cozy"), { set("previewDisplay", JsonPrimitive(it)) })
-                        val size = (style["fontSize"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 16.0
-                        FieldLabel(tr("Taille du texte des messages · {0} px", "0" to (size.toInt())))
-                        DSlider(size.toFloat(), { v -> setStyle("fontSize", JsonPrimitive(v.toInt())) }, 12f..20f)
-                        DSwitch("Afficher l'heure", style.bool("showTimestamps") ?: true, { setStyle("showTimestamps", JsonPrimitive(it)) })
-                        DSwitch("Afficher le badge BOT", style.bool("showBotTag") ?: true, { setStyle("showBotTag", JsonPrimitive(it)) })
-                        DSwitch("Regrouper les messages consécutifs", style.bool("groupMessages") ?: false, { setStyle("groupMessages", JsonPrimitive(it)) })
-                    }
-                }
-            }
-            item(key = "editor") {
-                SettingsGroup("Éditeur") {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        DSwitch("Confirmer avant d'envoyer", s.bool("confirmBeforeSend"), { set("confirmBeforeSend", JsonPrimitive(it)) })
-                        DSwitch("Replier les messages envoyés", s.bool("autoCollapseSent"), { set("autoCollapseSent", JsonPrimitive(it)) })
-                        DSwitch("Vibrations", s.bool("haptics", true), { set("haptics", JsonPrimitive(it)) })
-                    }
-                }
-            }
-            item(key = "devices") { DevicesGroup(core) }
-            item(key = "instance") { InstanceGroup(core) }
-            item(key = "data") { DataGroup(core) }
-            item(key = "about") {
-                val coreInfo = @Composable {
-                    MenuDivider()
-                    SettingsRow("FluxerHooks", icon = Ic.About, subtitle = tr("Cœur Rust {0} · appareil {1}", "0" to (core.version), "1" to (core.deviceId.take(8))))
-                }
-                if (updates != null) {
-                    app.fluxerhooks.ui.updates.AboutGroup(updates, highlight == "about", footer = coreInfo)
-                } else {
-                    SettingsGroup("À propos") { coreInfo() }
-                }
+            for (key in SETTINGS_SECTIONS) {
+                item(key = key) { SettingsSection(key, core, highlight = highlight == key, onOpenIcons = icons?.let { { iconsOpen = true } }) }
             }
             item(key = "footer") { app.fluxerhooks.ui.updates.AppFooter(full = true) }
         }
     }
     // Page des icônes par-dessus les paramètres (la liste garde sa position au retour).
     if (iconsOpen && icons != null) AppIconScreen(icons) { iconsOpen = false }
+    }
+}
+
+/** Parties des paramètres, dans l'ordre de la page du téléphone (le bureau les range par catégories). */
+val SETTINGS_SECTIONS = listOf("language", "theme", "wallpaper", "vars", "interface", "preview", "editor", "devices", "instance", "data", "about")
+
+/**
+ * Une partie des paramètres : la même sur la page du téléphone et dans une catégorie du bureau.
+ * [onOpenIcons] : ligne « Icône de l'app » sous les thèmes (téléphone ; le bureau a sa catégorie).
+ */
+@Composable
+fun SettingsSection(key: String, core: CoreApi, highlight: Boolean = false, onOpenIcons: (() -> Unit)? = null) {
+    val s = LocalSettings.current ?: return
+    fun set(k: String, v: JsonElement) = s.patch(k to v)
+    fun setStyle(k: String, v: JsonElement) {
+        val ms = (s.json["messageStyle"] as? JsonObject).orEmpty()
+        s.patch("messageStyle" to JsonObject(ms + (k to v)))
+    }
+    val style = (s.json["messageStyle"] as? JsonObject) ?: EmptyObj
+    val desktop = LocalDesktop.current
+    when (key) {
+        "language" -> LanguageRow()
+        "theme" -> SettingsGroup("Thème et couleur") {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
+                    for ((id, label) in themes) {
+                        ThemeCard(id, label, s.str("theme", "dark") == id, Modifier.weight(1f)) { set("theme", JsonPrimitive(id)) }
+                    }
+                }
+                FieldLabel("Couleur d'accent")
+                AccentRow(s.str("accent", "#4641D9")) { set("accent", JsonPrimitive(it)) }
+            }
+            // ── second en-tête : thèmes saisonniers, prioritaires pendant leur période
+            MenuDivider()
+            SeasonalThemes()
+            // Icône de l'app (DiscoAppHooks : Apparence › Icône d'App, sous les thèmes)
+            val icons = LocalAppIcons.current?.takeIf { it.current != null }
+            if (icons != null && onOpenIcons != null) {
+                MenuDivider()
+                AppIconRow(icons, onOpenIcons)
+            }
+        }
+        "wallpaper" -> WallpaperGroup(core)
+        "vars" -> ColorVarsGroup()
+        "interface" -> SettingsGroup("Interface") {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val zoom = s.num("zoom", 1.0)
+                FieldLabel(tr("Zoom de l'interface · {0}", "0" to (pct(zoom))))
+                DSlider(zoom.toFloat(), { v -> set("zoom", JsonPrimitive((v * 20).toInt() / 20.0)) }, 0.8f..1.4f)
+                val font = s.num("fontScale", 1.0)
+                FieldLabel(tr("Taille du texte · {0}", "0" to (pct(font))))
+                DSlider(font.toFloat(), { v -> set("fontScale", JsonPrimitive((v * 20).toInt() / 20.0)) }, 0.85f..1.3f)
+            }
+            MenuDivider()
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                // bureau : éditeur et aperçu sont toujours côte à côte
+                if (!desktop) {
+                    DSwitch(
+                        "Écran partagé", s.str("splitView", "auto") == "auto", { set("splitView", JsonPrimitive(if (it) "auto" else "off")) },
+                        subtitle = "Éditeur et aperçu côte à côte sur grand écran",
+                    )
+                }
+                DSwitch("Compteurs de caractères", s.bool("showCounters", true), { set("showCounters", JsonPrimitive(it)) })
+            }
+        }
+        "preview" -> SettingsGroup("Aperçu des messages") {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Segmented(listOf("cozy" to "Confortable", "compact" to "Compact"), s.str("previewDisplay", "cozy"), { set("previewDisplay", JsonPrimitive(it)) })
+                val size = (style["fontSize"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 16.0
+                FieldLabel(tr("Taille du texte des messages · {0} px", "0" to (size.toInt())))
+                DSlider(size.toFloat(), { v -> setStyle("fontSize", JsonPrimitive(v.toInt())) }, 12f..20f)
+                DSwitch("Afficher l'heure", style.bool("showTimestamps") ?: true, { setStyle("showTimestamps", JsonPrimitive(it)) })
+                DSwitch("Afficher le badge BOT", style.bool("showBotTag") ?: true, { setStyle("showBotTag", JsonPrimitive(it)) })
+                DSwitch("Regrouper les messages consécutifs", style.bool("groupMessages") ?: false, { setStyle("groupMessages", JsonPrimitive(it)) })
+            }
+        }
+        "editor" -> SettingsGroup("Éditeur") {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                DSwitch("Confirmer avant d'envoyer", s.bool("confirmBeforeSend"), { set("confirmBeforeSend", JsonPrimitive(it)) })
+                DSwitch("Replier les messages envoyés", s.bool("autoCollapseSent"), { set("autoCollapseSent", JsonPrimitive(it)) })
+                if (!desktop) DSwitch("Vibrations", s.bool("haptics", true), { set("haptics", JsonPrimitive(it)) })
+            }
+        }
+        "devices" -> DevicesGroup(core)
+        "instance" -> InstanceGroup(core)
+        "data" -> DataGroup(core)
+        "about" -> {
+            val updates = app.fluxerhooks.ui.updates.LocalUpdates.current
+            val coreInfo = @Composable {
+                MenuDivider()
+                SettingsRow("FluxerHooks", icon = Ic.About, subtitle = tr("Cœur Rust {0} · appareil {1}", "0" to (core.version), "1" to (core.deviceId.take(8))))
+            }
+            if (updates != null) {
+                app.fluxerhooks.ui.updates.AboutGroup(updates, highlight, footer = coreInfo)
+            } else {
+                SettingsGroup("À propos") { coreInfo() }
+            }
+        }
     }
 }
 

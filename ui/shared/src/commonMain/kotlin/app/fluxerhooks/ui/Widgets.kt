@@ -241,6 +241,23 @@ fun DMenu(
 ) {
     if (!expanded) return
     val dc = Dc.c
+    // bureau : menu compact ancré à son bouton (clic à côté ou Échap pour le fermer)
+    if (LocalDesktop.current) {
+        androidx.compose.material3.DropdownMenu(
+            expanded = true, onDismissRequest = onDismissRequest,
+            modifier = modifier.widthIn(min = 230.dp),
+            shape = Shapes.lg, containerColor = dc.solid(dc.bgFloating),
+            border = androidx.compose.foundation.BorderStroke(app.fluxerhooks.ui.theme.BorderWidth, dc.border),
+            shadowElevation = 12.dp,
+        ) {
+            if (title != null) {
+                Text(tr(title), color = dc.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 6.dp))
+            }
+            CompositionLocalProvider(LocalInMenu provides true) { content() }
+        }
+        return
+    }
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -274,6 +291,21 @@ fun DMenuItem(text: String, icon: ImageVector?, onClick: () -> Unit, danger: Boo
     @Suppress("NAME_SHADOWING") val text = tr(text)
     val dc = Dc.c
     val color = (if (danger) dc.danger else dc.header).let { if (enabled) it else it.copy(alpha = 0.4f) }
+    if (LocalDesktop.current) {
+        // ligne de menu de bureau : icône à gauche, survol, hauteur réduite
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(Shapes.sm)
+                .clickable(enabled = enabled, onClick = onClick).heightIn(min = 36.dp).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, null, tint = if (danger) color else dc.interactive.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+        }
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -403,7 +435,8 @@ fun DBox(
                 scaleY = 1f + 0.02f * lift
             }
             // thème d'hiver : neige sur les conteneurs principaux seulement (messages, intégrations)
-            .then(if (level == 0) Modifier.snowCap(shape, key = stateKey) else Modifier)
+            // bureau : les boîtes sont dans un panneau, c'est le panneau qui porte la neige
+            .then(if (level == 0 && !LocalDesktop.current) Modifier.snowCap(shape, key = stateKey) else Modifier)
             .shadow((10 * lift).dp, shape, clip = false)
             .clip(shape)
             .background(bg)
@@ -1148,10 +1181,14 @@ fun AddRow(content: @Composable FlowRowScope.() -> Unit) {
     )
 }
 
+/** Paramètres du bureau : les groupes d'une page n'affichent pas leur titre (celui de la page suffit). */
+val LocalHideGroupTitles = staticCompositionLocalOf { false }
+
 /** Grouped settings list (Discord mobile "You" tab style). */
 @Composable
 fun SettingsGroup(title: String?, content: @Composable ColumnScope.() -> Unit) {
-    @Suppress("NAME_SHADOWING") val title = title?.let { tr(it) }
+    // page des paramètres du bureau : son titre suffit
+    @Suppress("NAME_SHADOWING") val title = title?.takeUnless { LocalHideGroupTitles.current }?.let { tr(it) }
     Column(Modifier.fillMaxWidth()) {
         if (title != null) SectionTitle(title, Modifier.padding(bottom = 8.dp, start = 4.dp))
         Column(Modifier.fillMaxWidth().clip(Shapes.md).background(Dc.c.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, Dc.c.divider, Shapes.md), content = content)

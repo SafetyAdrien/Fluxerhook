@@ -1,0 +1,146 @@
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+
+package app.fluxerhooks.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
+import app.fluxerhooks.core.MemorySecretStorage
+import app.fluxerhooks.core.RustApp
+import app.fluxerhooks.core.RustColors
+import app.fluxerhooks.core.RustCore
+import app.fluxerhooks.core.RustText
+import app.fluxerhooks.ui.desktop.DeskScreen
+import app.fluxerhooks.ui.desktop.DeskSelection
+import app.fluxerhooks.ui.desktop.DesktopShellContent
+import app.fluxerhooks.ui.desktop.DesktopState
+import app.fluxerhooks.ui.editor.EditorModel
+import app.fluxerhooks.ui.settings.AppIconModel
+import app.fluxerhooks.ui.settings.LocalAppIcons
+import app.fluxerhooks.ui.theme.Dc
+import app.fluxerhooks.ui.theme.FluxerTheme
+import app.fluxerhooks.ui.theme.fluxerDark
+import app.fluxerhooks.ui.theme.fluxerLight
+import app.fluxerhooks.ui.updates.LocalUpdates
+import app.fluxerhooks.ui.updates.UpdateModel
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.EncodedImageFormat
+
+/** Interface de bureau : chaque écran dessiné à la taille d'une vraie fenêtre (build/previews/desktop-*.png). */
+class RenderDesktopTest {
+    private val doc = """{"messages":[
+      {"data":{"content":"Choisis ton rôle **ci-dessous** : un clic suffit.","embeds":[{"title":"Rôles","description":"Un clic suffit. Tu peux changer quand tu veux.","color":4604377,
+        "fields":[{"name":"🎮 Joueurs","value":"Accès aux salons de jeu","inline":true},{"name":"🎨 Créatifs","value":"Partage tes créations","inline":true},{"name":"📣 Annonces","value":"Ne rate rien","inline":true}],
+        "footer":{"text":"FluxerHooks"}}],
+        "components":[{"type":1,"components":[{"type":2,"style":1,"label":"Valider","custom_id":"ok"},{"type":2,"style":2,"label":"Plus tard","custom_id":"later"}]}]}},
+      {"data":{"flags":32768,"components":[{"type":17,"accent_color":4604377,"components":[{"type":10,"content":"## Mise à jour 2.0\nNouveautés de la semaine."}]}]}}
+    ]}"""
+
+    private class Host : AppHost {
+        override val desktopLayout = true
+        override val updateAsset = UpdateAsset.NONE
+        override val updateDir = ""
+        override fun installUpdate(path: String): String? = null
+        override fun openUrl(url: String) {}
+        override fun currentAppIcon() = "default"
+        override fun appIconImage(key: String): ImageBitmap? {
+            val f = File("../desktopApp/src/main/resources/appicons/$key.png")
+            return if (f.isFile) org.jetbrains.skia.Image.makeFromEncoded(f.readBytes()).toComposeImageBitmap() else null
+        }
+    }
+
+    private fun render(
+        name: String, width: Int = 1440, height: Int = 900, light: Boolean = false, winter: Boolean = false,
+        check: ((DesktopState, EditorModel) -> Unit)? = null,
+        setup: (DesktopState, EditorModel) -> Unit = { _, _ -> },
+    ) {
+        Native.text = RustText
+        Native.colors = RustColors
+        Native.app = RustApp
+        val dir = kotlin.io.path.createTempDirectory("fh-desk").toFile()
+        val core = RustCore(dir.resolve("data").path, dir.resolve("cache").path, "linux", "test", MemorySecretStorage())
+        core.docImport(doc)
+        val scope = CoroutineScope(Dispatchers.Default)
+        val model = EditorModel(core, scope)
+        val host = Host()
+        val updates = UpdateModel(core, host, scope)
+        val settings = SettingsModel(core)
+        val icons = AppIconModel(host, scope)
+        val ds = DesktopState().also { setup(it, model) }
+        val out = File("build/previews").apply { mkdirs() }.resolve("desktop-$name.png")
+        // échelle de bureau (DESKTOP_SCALE), comme FluxerHooksApp
+        ImageComposeScene(width = width, height = height, density = Density(DESKTOP_SCALE)) {
+            FluxerTheme(if (light) fluxerLight() else fluxerDark()) {
+                CompositionLocalProvider(
+                    LocalSettings provides settings,
+                    LocalUpdates provides updates,
+                    LocalAppIcons provides icons,
+                    LocalDesktop provides true,
+                    app.fluxerhooks.ui.theme.LocalSnow provides winter,
+                ) {
+                    Box(Modifier.fillMaxSize().background(Dc.c.bgPrimary)) { DesktopShellContent(core, model, updates, ds) }
+                }
+            }
+        }.use { scene ->
+            scene.render()
+            repeat(3) { Thread.sleep(400); scene.render(200_000_000) }
+            check?.invoke(ds, model)
+            out.writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        assertTrue(out.length() > 10_000, name)
+    }
+
+    @Test fun editor() = render("editor")
+    @Test fun destinations() = render("destinations") { ds, _ -> ds.selection = DeskSelection.Destinations }
+    @Test fun secondMessage() = render("message-v2") { ds, m -> ds.selection = DeskSelection.Message(m.state.messages[1].id) }
+    @Test fun library() = render("library") { ds, _ -> ds.screen = DeskScreen.LIBRARY }
+    @Test fun automations() = render("automations") { ds, _ -> ds.screen = DeskScreen.AUTOMATIONS }
+    @Test fun bot() = render("bot") { ds, _ -> ds.screen = DeskScreen.BOT }
+    @Test fun accounts() = render("accounts") { ds, _ -> ds.screen = DeskScreen.ACCOUNTS }
+    @Test fun settingsTheme() = render("settings-theme") { ds, _ -> ds.openSettings("theme") }
+    @Test fun settingsIcon() = render("settings-icon") { ds, _ -> ds.openSettings("icon") }
+    @Test fun settingsKeys() = render("settings-keys") { ds, _ -> ds.openSettings("keys") }
+    @Test fun palette() = render("palette") { ds, _ -> ds.paletteOpen = true }
+    @Test fun send() = render("send") { ds, _ -> ds.dialog = EditorDialog.Send }
+    @Test fun addMessage() = render("add-message") { ds, _ -> ds.dialog = EditorDialog.AddMessage }
+    @Test fun light() = render("light", light = true)
+    @Test fun narrow() = render("w1100", width = 1100)
+    @Test fun tiny() = render("w900", width = 900) { ds, _ -> ds.previewPeek = false }
+    @Test fun winter() = render("winter", winter = true)
+
+    /** Raccourcis de la fenêtre (Main.kt les passe à DesktopKeys) : palette, paramètres, Échap, nouveau message, annuler. */
+    @Test fun shortcuts() = render("shortcuts", check = { ds, model ->
+        fun key(k: androidx.compose.ui.input.key.Key, ctrl: Boolean = false, shift: Boolean = false) = DesktopKeys.handle(
+            androidx.compose.ui.input.key.KeyEvent(k, androidx.compose.ui.input.key.KeyEventType.KeyDown, isCtrlPressed = ctrl, isShiftPressed = shift),
+        )
+        val K = androidx.compose.ui.input.key.Key
+        assertTrue(key(K.K, ctrl = true) && ds.paletteOpen, "Ctrl K ouvre la palette")
+        assertTrue(key(K.Escape) && !ds.paletteOpen, "Échap la ferme")
+        assertTrue(key(K.Comma, ctrl = true) && ds.settingsOpen, "Ctrl , ouvre les paramètres")
+        assertTrue(key(K.Escape) && !ds.settingsOpen, "Échap les ferme")
+        assertTrue(key(K.N, ctrl = true) && ds.dialog == EditorDialog.AddMessage, "Ctrl N : ajouter un message")
+        ds.dialog = null
+        val before = model.state.messages.size
+        assertTrue(key(K.D, ctrl = true))
+        Thread.sleep(300)
+        assertTrue(model.state.messages.size == before + 1, "Ctrl D duplique le message ouvert")
+        assertTrue(key(K.Z, ctrl = true))
+        Thread.sleep(300)
+        assertTrue(model.state.messages.size == before, "Ctrl Z annule")
+        assertTrue(key(K.Z, ctrl = true, shift = true))
+        Thread.sleep(300)
+        assertTrue(model.state.messages.size == before + 1, "Ctrl Maj Z rétablit")
+        assertTrue(!key(K.A), "une touche seule passe au champ")
+    })
+}

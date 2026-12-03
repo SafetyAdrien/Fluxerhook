@@ -3,6 +3,7 @@ package app.fluxerhooks.desktop
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -30,10 +31,15 @@ fun main() = application {
     val host = remember { DesktopHost(cache, data, dev) { runCatching { core.close() } } }
     // Icône de la fenêtre et de la barre des tâches : celle choisie dans Paramètres › Icône de l'app.
     val icon = remember(host.iconKey) { host.appIconImage(host.iconKey)?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it) } }
-    val windowState = rememberWindowState()
+    // Fenêtre de bureau : 1440 × 900 au départ, jamais plus petite que 960 × 640.
+    val windowState = rememberWindowState(size = androidx.compose.ui.unit.DpSize(1440.dp, 900.dp))
     // Mises à jour recherchées tant que la fenêtre n'est pas réduite (DiscoAppHooks : onStart / onStop).
     LaunchedEffect(windowState) { snapshotFlow { windowState.isMinimized }.collect { AppLifecycle.foreground = !it } }
-    Window(onCloseRequest = { core.close(); exitApplication() }, state = windowState, title = if (dev) "FluxerHooks Dev" else "FluxerHooks", icon = icon) {
+    Window(onCloseRequest = { core.close(); exitApplication() }, state = windowState, title = if (dev) "FluxerHooks Dev" else "FluxerHooks", icon = icon,
+        // raccourcis clavier de l'app (palette, envoi, annuler…), même sans champ sélectionné
+        onPreviewKeyEvent = { app.fluxerhooks.ui.DesktopKeys.handle(it) },
+    ) {
+        LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(960, 640) }
         FluxerHooksApp(core, host)
     }
 }

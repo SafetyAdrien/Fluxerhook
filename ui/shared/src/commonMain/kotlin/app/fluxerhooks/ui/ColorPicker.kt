@@ -83,6 +83,11 @@ private fun DrawScope.checker(cell: Float = 6.dp.toPx()) {
 /** Feuille du bas, comme celles de DiscoAppHooks. */
 @Composable
 fun DSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    // bureau : une fenêtre centrée au lieu d'une feuille qui monte du bas
+    if (LocalDesktop.current) {
+        DesktopDialog(onDismiss, content = content)
+        return
+    }
     val dc = Dc.c
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(

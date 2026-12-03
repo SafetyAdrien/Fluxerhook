@@ -127,6 +127,19 @@ import com.adamglin.phosphoricons.regular.SealCheck
 import com.adamglin.phosphoricons.regular.SlidersHorizontal
 import com.adamglin.phosphoricons.regular.Snowflake
 import com.adamglin.phosphoricons.regular.Tag
+import com.adamglin.phosphoricons.regular.BookmarkSimple
+import com.adamglin.phosphoricons.regular.Books
+import com.adamglin.phosphoricons.regular.ChatText
+import com.adamglin.phosphoricons.regular.ClockCountdown
+import com.adamglin.phosphoricons.regular.CloudCheck
+import com.adamglin.phosphoricons.regular.Command
+import com.adamglin.phosphoricons.regular.DotsSixVertical
+import com.adamglin.phosphoricons.regular.Keyboard
+import com.adamglin.phosphoricons.regular.Monitor
+import com.adamglin.phosphoricons.regular.SidebarSimple
+import com.adamglin.phosphoricons.regular.TextAa
+import com.adamglin.phosphoricons.regular.UserCircle
+import com.adamglin.phosphoricons.regular.WebhooksLogo
 import com.adamglin.phosphoricons.fill.Lightning as LightningFill
 
 /**
@@ -279,4 +292,22 @@ object Ic {
     val AlertImportant: ImageVector get() = PhosphorIcons.Regular.WarningRegular
     val AlertWarning: ImageVector get() = PhosphorIcons.Regular.WarningOctagon
     val AlertCaution: ImageVector get() = PhosphorIcons.Regular.WarningCircleRegular
+
+    /* bureau */
+    val Library: ImageVector get() = PhosphorIcons.Regular.Books
+    val Automations: ImageVector get() = PhosphorIcons.Regular.ClockCountdown
+    val Account: ImageVector get() = PhosphorIcons.Regular.UserCircle
+    val Keyboard: ImageVector get() = PhosphorIcons.Regular.Keyboard
+    val Sidebar: ImageVector get() = PhosphorIcons.Regular.SidebarSimple
+    val Synced: ImageVector get() = PhosphorIcons.Regular.CloudCheck
+    val Webhook: ImageVector get() = PhosphorIcons.Regular.WebhooksLogo
+    val TextContent: ImageVector get() = PhosphorIcons.Regular.TextAa
+    val Grip: ImageVector get() = PhosphorIcons.Regular.DotsSixVertical
+    val Message: ImageVector get() = PhosphorIcons.Regular.ChatText
+    val Components: ImageVector get() = PhosphorIcons.Regular.SquaresFour
+    val Command: ImageVector get() = PhosphorIcons.Regular.Command
+    val Monitor: ImageVector get() = PhosphorIcons.Regular.Monitor
+    val ArrowUp: ImageVector get() = PhosphorIcons.Regular.ArrowUp
+    val ArrowDown: ImageVector get() = PhosphorIcons.Regular.ArrowDown
+    val Backup: ImageVector get() = PhosphorIcons.Regular.BookmarkSimple
 }
