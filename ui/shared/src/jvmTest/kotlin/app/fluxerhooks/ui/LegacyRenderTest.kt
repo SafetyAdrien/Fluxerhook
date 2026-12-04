@@ -44,4 +44,6 @@ class LegacyRenderTest {
     @Test fun editor() = shot("02-editor", "editor", doc = sample)
     @Test fun preview() = shot("03-preview", "editor", tab = "preview", doc = sample)
     @Test fun settings() = shot("04-settings", "home", sheet = LegacySheet.SETTINGS, height = 4800)
+    @Test fun data() = shot("05-data", "home", sheet = LegacySheet.DATA)
+    @Test fun account() = shot("06-account", "home", sheet = LegacySheet.ACCOUNT)
 }

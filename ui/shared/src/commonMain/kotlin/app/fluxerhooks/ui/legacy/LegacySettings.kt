@@ -154,7 +154,7 @@ fun LegacyPage(
 
 /** Cadre d'une page plein écran : barre avec flèche de retour et titre, puis le contenu. */
 @Composable
-fun LegacyPageFrame(title: String, onClose: () -> Unit, headerRight: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit) {
+fun LegacyPageFrame(title: String, onClose: () -> Unit, headerRight: @Composable RowScope.() -> Unit = {}, subtitle: String? = null, content: @Composable () -> Unit) {
     val t = lt
     Column(Modifier.fillMaxSize().background(t.palette.bg)) {
         Column(Modifier.fillMaxWidth().background(t.palette.bgAlt)) {
@@ -167,7 +167,10 @@ fun LegacyPageFrame(title: String, onClose: () -> Unit, headerRight: @Composable
                     Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(t.surface2).hand().clickable(onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) { LIcon("arrow-left", 22.dp, t.text, mci = true) }
-                Text(tr(title), color = t.text, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    if (title.isNotEmpty()) Text(tr(title), color = t.text, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (subtitle != null) Text(subtitle, color = t.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 headerRight()
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(t.border))
@@ -204,9 +207,8 @@ internal fun LegacySheetHost(
         LegacySheet.BOT -> LegacyPage("Mes serveurs", onClose) {
             item { app.fluxerhooks.ui.editor.ConnectionsContent(model, profile) }
         }
-        LegacySheet.ACCOUNT, LegacySheet.DATA -> LegacyPageFrame(if (sheet == LegacySheet.ACCOUNT) "Mon profil Fluxer" else "Données", onClose) {
-            app.fluxerhooks.ui.profile.ProfileScreen(profile, model, onOpenSettings = { onOpen(LegacySheet.SETTINGS) }, onBackupLoaded = onOpenEditor)
-        }
+        LegacySheet.ACCOUNT -> LegacyAccountPage(profile, model, onClose, onOpen, onOpenEditor)
+        LegacySheet.DATA -> LegacyDataPage(core, profile, model, onClose, onOpenEditor)
         LegacySheet.HISTORY -> androidx.compose.runtime.LaunchedEffect(Unit) { dialogs(EditorDialog.History); onClose() }
     }
 }
