@@ -29,6 +29,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import app.fluxerhooks.ui.legacy.AppIcon
+import app.fluxerhooks.ui.legacy.LIcon
+import app.fluxerhooks.ui.legacy.LegacyBadge
+import app.fluxerhooks.ui.legacy.LegacyBox
+import app.fluxerhooks.ui.legacy.LegacyButton
+import app.fluxerhooks.ui.legacy.LegacyChip
+import app.fluxerhooks.ui.legacy.LegacySectionLabel
+import app.fluxerhooks.ui.legacy.LegacySegmented
+import app.fluxerhooks.ui.legacy.LegacyToggleRow
+import app.fluxerhooks.ui.legacy.LocalLegacy
+import app.fluxerhooks.ui.legacy.LocalLegacySurface2
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -79,7 +90,7 @@ import app.fluxerhooks.ui.theme.snowInset
 
 // Dynamique : seuls les champs qui lisent les problèmes se redessinent quand ils changent.
 val LocalIssues = compositionLocalOf<Map<String, List<Issue>>> { emptyMap() }
-private val LocalBoxLevel = compositionLocalOf { 0 }
+internal val LocalBoxLevel = compositionLocalOf { 0 }
 /** Where a writing field lives, so files / mentions can be placed there. */
 data class RichTarget(val messageIndex: Int, val anchorPath: String)
 
@@ -163,6 +174,10 @@ fun DButton(
     small: Boolean = false,
     loading: Boolean = false,
 ) {
+    if (LocalLegacy.current != null) {
+        LegacyButton(text, onClick, modifier, kind, icon, enabled = enabled, small = small, loading = loading)
+        return
+    }
     @Suppress("NAME_SHADOWING") val text = tr(text)
     val dc = Dc.c
     val bg = when (kind) {
@@ -224,7 +239,11 @@ fun IconAction(
         Modifier.size(size).clip(CircleShape).background(background).hand(enabled).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = if (enabled) tint else tint.copy(alpha = 0.3f), modifier = Modifier.size(if (size < 36.dp) 18.dp else 22.dp))
+        val legacy = LocalLegacy.current != null
+        AppIcon(
+            icon, description, tint = if (enabled) tint else tint.copy(alpha = if (legacy) 0.35f else 0.3f),
+            size = if (size < 36.dp) 18.dp else if (legacy) 20.dp else 22.dp,
+        )
     }
 }
 
@@ -320,7 +339,7 @@ fun DMenuItem(text: String, icon: ImageVector?, onClick: () -> Unit, danger: Boo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, color = color, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        if (icon != null) Icon(icon, null, tint = if (danger) color else dc.interactive.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(22.dp))
+        if (icon != null) AppIcon(icon, null, tint = if (danger) color else dc.interactive.copy(alpha = if (enabled) 1f else 0.4f), size = 22.dp)
     }
 }
 
@@ -373,7 +392,7 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
     Box(
         Modifier.size(32.dp).clip(CircleShape).hand(enabled).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, tint = if (enabled) tint else tint.copy(alpha = 0.3f), modifier = Modifier.size(18.dp)) }
+    ) { AppIcon(icon, description, tint = if (enabled) tint else tint.copy(alpha = 0.3f), size = 18.dp) }
 }
 
 // ── boxes ──────────────────────────────────────────────────────────────
@@ -397,6 +416,8 @@ fun DBox(
     /** Drag & drop: modifier carrying the drag gesture (long press on the header). */
     dragHandle: Modifier? = null,
     dragging: Boolean = false,
+    /** Ancienne interface : icône de l'en-tête (nom Ionicons, « mci: » pour Material Community). */
+    legacyIcon: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -431,6 +452,14 @@ fun DBox(
                 bringBox.bringIntoView()
             }
         }
+    }
+    if (LocalLegacy.current != null) {
+        LegacyBox(
+            title, modifier.bringIntoViewRequester(bringBox), subtitle = subtitle, icon = legacyIcon, accent = accent,
+            open = open, onToggle = { setOpen(!open) }, badge = badge, level = level, severity = severity,
+            dragHandle = dragHandle, dragging = dragging, actions = actions, content = content,
+        )
+        return
     }
     Column(
         modifier
@@ -519,7 +548,7 @@ fun DBox(
 }
 
 /** Open/closed state of every box, by key (process lifetime). */
-private val boxOpenStates = androidx.compose.runtime.snapshots.SnapshotStateMap<String, Boolean>()
+internal val boxOpenStates = androidx.compose.runtime.snapshots.SnapshotStateMap<String, Boolean>()
 
 /** Unfolds boxes from outside (e.g. "Connecter un bot" from a sheet). */
 fun openBoxes(vararg keys: String) { for (k in keys) boxOpenStates[k] = true }
@@ -668,18 +697,32 @@ fun <T> ReorderBoxes(
 
 @Composable
 fun Badge(text: String, color: Color = Dc.c.brand) {
+    if (LocalLegacy.current != null) {
+        LegacyBadge(text, color.takeIf { it != Dc.c.brand })
+        return
+    }
     @Suppress("NAME_SHADOWING") val text = tr(text)
     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(color).padding(horizontal = 5.dp, vertical = 1.dp)) {
         Text(text, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 13.sp)
     }
 }
 
+/** Ancienne interface : icônes des parties des paramètres, et celles ouvertes d'emblée. */
+private val legacyGroupIcons = mapOf(
+    "Fond d'écran" to "image-outline", "Aperçu des messages" to "chatbubbles-outline", "Appareils liés" to "phone-portrait-outline",
+    "Instance Fluxer" to "globe-outline", "Données" to "folder-open-outline", "À propos" to "information-circle-outline",
+    "Couleurs de l'interface" to "color-palette-outline", "Interface" to "phone-portrait-outline", "Éditeur" to "create-outline",
+)
+private val legacyOpenGroups = setOf("Appareils liés", "Couleurs de l'interface")
+
 /** Field caption: sentence case, like Discord's current forms. */
 @Composable
 fun FieldLabel(text: String, modifier: Modifier = Modifier, required: Boolean = false, trailing: @Composable RowScope.() -> Unit = {}) {
     @Suppress("NAME_SHADOWING") val text = tr(text)
+    val legacy = LocalLegacy.current != null
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Dc.c.headerSecondary)
+        if (legacy) Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Dc.c.muted)
+        else Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Dc.c.headerSecondary)
         if (required) {
             // like Discohook: a small italic mark next to the label
             Spacer(Modifier.width(6.dp))
@@ -713,7 +756,8 @@ fun ErrorBox(message: String?) {
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier, color: Color = Dc.c.muted) {
     @Suppress("NAME_SHADOWING") val text = tr(text)
-    Text(text, modifier = modifier, fontSize = 13.sp, lineHeight = 17.sp, color = color)
+    if (LocalLegacy.current != null) Text(text, modifier = modifier, fontSize = 12.sp, lineHeight = 16.sp, color = color)
+    else Text(text, modifier = modifier, fontSize = 13.sp, lineHeight = 17.sp, color = color)
 }
 
 // ── inputs ─────────────────────────────────────────────────────────────
@@ -801,15 +845,18 @@ fun DField(
     var forcedHeight by remember(navPath) { mutableStateOf(navPath?.let { textareaHeights[it] }) }
     var baseHeightPx by remember { mutableIntStateOf(0) }
     var currentHeightPx by remember { mutableIntStateOf(0) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // ancienne interface : champs de l'ancienne app (fond opposé au conteneur, bord coloré au focus)
+    val lg = LocalLegacy.current
+    val lgSurface2 = LocalLegacySurface2.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (lg != null) 5.dp else 8.dp)) {
         // Without a label, the counter goes inside the field (no empty line above it).
         val showCounter = maxLength != null && (count > maxLength * 0.7 || over)
         if (label != null) {
             FieldLabel(label, required = required) {
                 if (maxLength != null && (required || count > maxLength * 0.7 || over)) {
                     Text(
-                        "$count/$maxLength", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                        color = if (over) dc.danger else dc.muted,
+                        "$count/$maxLength", fontSize = if (lg != null) 11.sp else 12.sp, fontWeight = if (lg != null) FontWeight.Normal else FontWeight.SemiBold,
+                        color = if (over) dc.danger else lg?.textFaint ?: dc.muted,
                     )
                 }
             }
@@ -848,7 +895,7 @@ fun DField(
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = dc.text,
                 fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
-                fontSize = if (monospace) 13.sp else 16.sp,
+                fontSize = if (monospace) 13.sp else if (lg != null) 15.sp else 16.sp,
             ),
             cursorBrush = SolidColor(dc.brand),
             visualTransformation = when {
@@ -859,36 +906,53 @@ fun DField(
             decorationBox = { inner ->
                 val showTools = tools && rich != null && richActions != null
                 val toolsLeft = LocalToolsLeft.current
+                val fieldShape = if (lg != null) RoundedCornerShape(lg.radiusSm) else Shapes.md
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .then(forcedHeight?.let { Modifier.heightIn(min = it) } ?: Modifier)
+                        .then(if (lg != null) Modifier.heightIn(min = if (singleLine) 44.dp else 92.dp) else Modifier)
                         .onSizeChanged {
                             currentHeightPx = it.height
                             if (forcedHeight == null) baseHeightPx = it.height
                         }
-                        .clip(Shapes.md)
-                        .background(dc.input)
-                        .border(BorderWidth, if (isErr || over) dc.danger else if (focused) dc.accentFocus else dc.accent, Shapes.md),
+                        .clip(fieldShape)
+                        .background(if (lg != null) (if (lgSurface2) lg.surface else lg.surface2) else dc.input)
+                        .then(
+                            if (lg != null) Modifier.border(1.5.dp, if (isErr || over) lg.danger else if (focused) lg.accent else Color.Transparent, fieldShape)
+                            else Modifier.border(BorderWidth, if (isErr || over) dc.danger else if (focused) dc.accentFocus else dc.accent, Shapes.md),
+                        ),
                 ) {
                     // Texte en haut à gauche ; outils d'écriture (fichier, mention, émoji) sur la même
                     // ligne, en haut à droite dans le champ (à gauche pour les gauchers : réglage).
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = if (showTools && toolsLeft) 4.dp else 16.dp, end = if (showTools && !toolsLeft) 4.dp else 16.dp),
+                            .then(if (lg != null && singleLine) Modifier.heightIn(min = 41.dp) else Modifier)
+                            .padding(
+                                start = if (showTools && toolsLeft) (if (lg != null) 6.dp else 4.dp) else if (lg != null) 12.dp else 16.dp,
+                                end = if (showTools && !toolsLeft || lg != null && trailing != null) (if (lg != null) 6.dp else 4.dp) else if (lg != null) 12.dp else 16.dp,
+                            ),
                         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                     ) {
                         if (showTools && toolsLeft) {
                             InputTools(active, richActions!!)
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(if (lg != null) 8.dp else 4.dp))
                         }
                         if (leading != null) {
                             leading(); Spacer(Modifier.width(8.dp))
                         }
-                        Box(Modifier.weight(1f).padding(top = if (showTools) 10.dp else 11.dp, bottom = if (!singleLine) 14.dp else 11.dp)) {
+                        Box(
+                            Modifier.weight(1f).padding(
+                                top = if (lg != null) 10.dp else if (showTools) 10.dp else 11.dp,
+                                bottom = if (!singleLine) 14.dp else if (lg != null) 10.dp else 11.dp,
+                            ),
+                        ) {
                             if (tfv.text.isEmpty() && placeholder != null) {
-                                Text(placeholder, color = dc.muted, fontSize = 16.sp, maxLines = if (singleLine) 1 else 3)
+                                Text(
+                                    placeholder, color = lg?.textFaint ?: dc.muted, fontSize = if (lg != null) 15.sp else 16.sp,
+                                    maxLines = if (singleLine) 1 else 3, overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             inner()
                         }
@@ -942,6 +1006,15 @@ private val textareaHeights = mutableMapOf<String, androidx.compose.ui.unit.Dp>(
 /** Outils d'écriture côte à côte, en haut du champ (sans en sortir). */
 @Composable
 private fun InputTools(active: ActiveField, richActions: RichActions) {
+    if (LocalLegacy.current != null) {
+        // ancienne app : boutons carrés dans le champ (FieldButton), en haut à droite
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            app.fluxerhooks.ui.legacy.LegacyFieldButton("mci:image-plus-outline", tr("Importer un fichier ou un média"), { richActions.openImport(active) })
+            app.fluxerhooks.ui.legacy.LegacyFieldButton("mci:at", tr("Mentionner"), { richActions.openMentions(active) })
+            app.fluxerhooks.ui.legacy.LegacyFieldButton("happy-outline", tr("Emoji"), { richActions.openEmojis(active) })
+        }
+        return
+    }
     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         InputTool(Ic.Media, "Importer un fichier ou un média") { richActions.openImport(active) }
         InputTool(Ic.Mention, "Mentionner") { richActions.openMentions(active) }
@@ -969,6 +1042,13 @@ private fun ResizeGrip(modifier: Modifier, onDrag: (Float) -> Unit, onReset: () 
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { latestReset() }) },
         contentAlignment = Alignment.BottomEnd,
     ) {
+        LocalLegacy.current?.let { t ->
+            // ancienne app : icône « drag-horizontal-variant » dans le coin
+            Box(Modifier.padding(end = 2.dp, bottom = 2.dp).size(width = 22.dp, height = 18.dp), contentAlignment = Alignment.Center) {
+                LIcon("drag-horizontal-variant", 16.dp, t.textFaint, mci = true)
+            }
+            return@Box
+        }
         androidx.compose.foundation.Canvas(Modifier.padding(5.dp).size(10.dp)) {
             val c = dc.interactive.copy(alpha = 0.7f)
             val w = size.width
@@ -1030,6 +1110,10 @@ fun PathField(
 
 @Composable
 fun DSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subtitle: String? = null, enabled: Boolean = true) {
+    if (LocalLegacy.current != null) {
+        LegacyToggleRow(title, checked, onChange, subtitle, enabled = enabled)
+        return
+    }
     @Suppress("NAME_SHADOWING") val title = tr(title)
     @Suppress("NAME_SHADOWING") val subtitle = subtitle?.let { tr(it) }
     val dc = Dc.c
@@ -1078,15 +1162,20 @@ fun DSlider(
         valueRange = valueRange,
         modifier = Modifier.hand(),
         thumb = {
-            Box(
-                Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White),
-            )
+            val legacy = LocalLegacy.current
+            if (legacy != null) {
+                Box(Modifier.size(24.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White).padding(3.dp).clip(CircleShape).background(legacy.accent))
+            } else {
+                Box(
+                    Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White),
+                )
+            }
         },
         track = { st ->
             val span = (st.valueRange.endInclusive - st.valueRange.start).takeIf { it > 0f } ?: 1f
             val frac = ((st.value - st.valueRange.start) / span).coerceIn(0f, 1f)
             Box(
-                Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
+                Modifier.fillMaxWidth().height(if (LocalLegacy.current != null) 6.dp else 8.dp).clip(CircleShape)
                     .then(if (trackBrush != null) Modifier.background(trackBrush) else Modifier.background(dc.btnSecondary)),
             ) {
                 if (trackBrush == null) Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(CircleShape).background(dc.brand))
@@ -1106,6 +1195,14 @@ fun <T> Segmented(
     /** Pills by default; [ComponentShape] for Discord component choices. */
     shape: Shape = CircleShape,
 ) {
+    if (LocalLegacy.current != null) {
+        // ancienne app : contrôle segmenté ; pastilles colorées pour les styles de boutons
+        if (colorFor == null && options.size <= 4) LegacySegmented(options, selected, onSelect, modifier)
+        else FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((value, label) in options) LegacyChip(label, value == selected, { onSelect(value) }, color = colorFor?.invoke(value))
+        }
+        return
+    }
     @Suppress("NAME_SHADOWING") val options = options.map { it.first to tr(it.second) }
     val dc = Dc.c
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1254,6 +1351,10 @@ fun ConfirmDialog(
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+    if (LocalLegacy.current != null) {
+        LegacySectionLabel(text, modifier, trailing)
+        return
+    }
     @Suppress("NAME_SHADOWING") val text = tr(text)
     Row(modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Dc.c.muted, modifier = Modifier.weight(1f))
@@ -1278,6 +1379,17 @@ val LocalHideGroupTitles = staticCompositionLocalOf { false }
 @Composable
 fun SettingsGroup(title: String?, content: @Composable ColumnScope.() -> Unit) {
     // page des paramètres du bureau : son titre suffit
+    if (LocalLegacy.current != null) {
+        // ancienne app : une boîte à titre et icône, repliable comme dans ses paramètres
+        if (LocalHideGroupTitles.current || title == null) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            return
+        }
+        val key = "legacy-settings:$title"
+        val open = boxOpenStates[key] ?: (title in legacyOpenGroups)
+        LegacyBox(title, icon = legacyGroupIcons[title], open = open, onToggle = { boxOpenStates[key] = !open }, content = content)
+        return
+    }
     @Suppress("NAME_SHADOWING") val title = title?.takeUnless { LocalHideGroupTitles.current }?.let { tr(it) }
     Column(Modifier.fillMaxWidth()) {
         if (title != null) SectionTitle(title, Modifier.padding(bottom = 8.dp, start = 4.dp))
@@ -1299,6 +1411,25 @@ fun SettingsRow(
     @Suppress("NAME_SHADOWING") val subtitle = subtitle?.let { tr(it) }
     @Suppress("NAME_SHADOWING") val value = value?.let { tr(it) }
     val dc = Dc.c
+    LocalLegacy.current?.let { t ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(t.radiusSm))
+                .then(if (onClick != null) Modifier.hand().clickable(onClick = onClick) else Modifier)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (icon != null) AppIcon(icon, null, tint = if (danger) t.danger else t.textMuted, size = 20.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, color = if (danger) t.danger else t.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, color = t.textMuted, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
+            }
+            if (value != null) Text(value, color = t.textMuted, fontSize = 14.sp)
+            if (trailing != null) trailing()
+            else if (onClick != null) LIcon("chevron-forward", 18.dp, t.textFaint)
+        }
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()

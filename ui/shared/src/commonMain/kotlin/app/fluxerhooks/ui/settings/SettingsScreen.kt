@@ -102,7 +102,7 @@ fun SettingsScreen(core: CoreApi, jump: Pair<String, Int>? = null, onBack: () ->
 }
 
 /** Parties des paramètres, dans l'ordre de la page du téléphone (le bureau les range par catégories). */
-val SETTINGS_SECTIONS = listOf("language", "theme", "wallpaper", "vars", "interface", "preview", "editor", "devices", "instance", "data", "about")
+val SETTINGS_SECTIONS = listOf("language", "appearance", "theme", "wallpaper", "vars", "interface", "preview", "editor", "devices", "instance", "data", "about")
 
 /**
  * Une partie des paramètres : la même sur la page du téléphone et dans une catégorie du bureau.
@@ -120,6 +120,8 @@ fun SettingsSection(key: String, core: CoreApi, highlight: Boolean = false, onOp
     val desktop = LocalDesktop.current
     when (key) {
         "language" -> LanguageRow()
+        // interface du téléphone : actuelle ou ancienne (le bureau garde la sienne)
+        "appearance" -> if (!desktop) SettingsGroup("Apparence") { app.fluxerhooks.ui.legacy.InterfaceStyleChoice() }
         "theme" -> SettingsGroup("Thème et couleur") {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {

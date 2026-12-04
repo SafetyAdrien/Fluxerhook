@@ -79,6 +79,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.fluxerhooks.ui.legacy.dcolors
 import androidx.compose.ui.unit.sp
 import app.fluxerhooks.ui.editor.EditorModel
 import app.fluxerhooks.ui.editor.EditorPane
@@ -147,8 +148,19 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
     val wallpaperUri = wallpaper?.str("uri")?.takeIf { it.isNotBlank() }
     // Thème saisonnier (hiver : 1er décembre – 15 janvier) : passe avant le thème choisi.
     val season = app.fluxerhooks.ui.theme.rememberSeason()
-    val winter = season == "winter" && settings.bool(app.fluxerhooks.ui.theme.SEASONAL_SETTING, true)
-    val colors = remember(settings.json, systemDark, winter) {
+    // Ancienne interface (Paramètres › Apparence) : téléphone seulement ; ses palettes, sans thème saisonnier.
+    val legacy = !host.desktopLayout && settings.str(app.fluxerhooks.ui.legacy.UI_STYLE_SETTING, "new") == "legacy"
+    val winter = !legacy && season == "winter" && settings.bool(app.fluxerhooks.ui.theme.SEASONAL_SETTING, true)
+    val legacyTokens = if (!legacy) null else remember(settings.json, systemDark) {
+        app.fluxerhooks.ui.legacy.legacyTokens(
+            settings.str("theme", "dark"), systemDark, settings.str("accent", "#4641D9"), settings.num("radius", 12.0),
+            settings.str("density", "comfortable"),
+            wallpaperUri?.let { (wallpaper["surfaceOpacity"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull()?.coerceIn(0.55f, 1f) ?: 0.85f },
+        )
+    }
+    val colors = if (legacyTokens != null) remember(legacyTokens) {
+        legacyTokens.dcolors(if (legacyTokens.dark) app.fluxerhooks.ui.theme.fluxerDark() else app.fluxerhooks.ui.theme.fluxerLight())
+    } else remember(settings.json, systemDark, winter) {
         var c = app.fluxerhooks.ui.theme.themeColors(if (winter) "winter" else settings.str("theme", "dark"), systemDark, settings.str("accent", "#4641D9"))
         // « Couleurs et styles » : variables de couleur personnalisées (ancienne app : themeVars).
         if (settings.bool("customCssEnabled", true)) {
@@ -170,9 +182,10 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
     val base = if (host.desktopLayout) DESKTOP_SCALE else 1f
     val scaled = androidx.compose.ui.unit.Density(density.density * zoom * base, density.fontScale * fontScale)
     CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaled) {
-    FluxerTheme(colors) {
+    FluxerTheme(colors, fontFamily = if (legacy) androidx.compose.ui.text.font.FontFamily.Default else null) {
         val dc = Dc.c
         CompositionLocalProvider(
+            app.fluxerhooks.ui.legacy.LocalLegacy provides legacyTokens,
             LocalSettings provides settings,
             LocalToast provides toast,
             app.fluxerhooks.ui.updates.LocalUpdates provides updates,
@@ -196,6 +209,7 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
                         .onPreviewKeyEvent { UserInput.started = true; false },
                 ) {
                     if (host.desktopLayout) app.fluxerhooks.ui.desktop.DesktopShell(core, model, updates)
+                    else if (legacy) app.fluxerhooks.ui.legacy.LegacyApp(core, model, updates)
                     else MainScreen(core, model, updates)
                 }
             }

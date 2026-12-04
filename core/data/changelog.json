@@ -3,9 +3,10 @@
     {
       "version": "beta-0.10",
       "date": "2026-12-04",
-      "title": "Champs de texte agrandissables et renommage rapide",
+      "title": "Retour de l'ancienne interface, champs agrandissables et renommage rapide",
       "authors": ["SafetyAdrien"],
       "changes": [
+        { "kind": "feature", "text": "Android : nouvelle partie « Apparence » dans les paramètres, pour revenir à l'ancienne interface de FluxerHooks (celle d'avant le passage à Rust : accueil animé, éditeur à boîtes, aperçu, paramètres, mêmes thèmes et mêmes icônes), avec les nouveautés depuis (Components V2, boutons, fils à l'envoi, renommage…). Messages, réglages et comptes restent les mêmes ; on repasse à la nouvelle interface d'un appui." },
         { "kind": "change", "text": "Messages (classiques et Components V2) : le crayon de l'en-tête renomme maintenant le message ; « Modifier le JSON » passe dans le menu ⋯. Sous Linux, un bouton « Renommer » rejoint aussi l'en-tête du message ouvert." },
         { "kind": "visual", "text": "Sélecteur d'émojis : l'onglet des émojis du serveur porte le symbole de Fluxer, en bleu, et les onglets des catégories ont des icônes pleines." },
         { "kind": "feature", "text": "Les champs de texte sur plusieurs lignes (contenu du message, description des embeds, textes des Components V2…) ont une poignée en bas à droite : on la glisse pour agrandir le champ vers le bas, jamais sous sa taille d'origine ; double-clic (ou double appui) pour revenir à la taille d'origine. Les champs d'une seule ligne n'en ont pas." },

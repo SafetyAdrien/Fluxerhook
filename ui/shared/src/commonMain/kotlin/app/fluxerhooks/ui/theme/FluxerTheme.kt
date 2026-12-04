@@ -483,7 +483,7 @@ fun fluxerFont(): FontFamily = FontFamily(
 )
 
 @Composable
-fun FluxerTheme(dc: DColors, previewScale: Float = 1f, content: @Composable () -> Unit) {
+fun FluxerTheme(dc: DColors, previewScale: Float = 1f, fontFamily: FontFamily? = null, content: @Composable () -> Unit) {
     val scheme = if (dc.dark) {
         darkColorScheme(
             primary = dc.brand, onPrimary = dc.brandText,
@@ -509,7 +509,8 @@ fun FluxerTheme(dc: DColors, previewScale: Float = 1f, content: @Composable () -
             error = dc.danger, onError = Color.White,
         )
     }
-    val font = fluxerFont()
+    // ancienne interface : police du système (Roboto sur Android), comme l'ancienne app
+    val font = fontFamily ?: fluxerFont()
     val base = TextStyle(color = dc.text, fontFamily = font)
     // Graisses de Fluxer : 600 pour les titres et boutons, 700 au plus (la police s'arrête à 700).
     val typography = remember(dc, font) {
