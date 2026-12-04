@@ -3,9 +3,11 @@
     {
       "version": "beta-0.10",
       "date": "2026-12-04",
-      "title": "Champs de texte agrandissables",
+      "title": "Champs de texte agrandissables et renommage rapide",
       "authors": ["SafetyAdrien"],
       "changes": [
+        { "kind": "change", "text": "Messages (classiques et Components V2) : le crayon de l'en-tête renomme maintenant le message ; « Modifier le JSON » passe dans le menu ⋯. Sous Linux, un bouton « Renommer » rejoint aussi l'en-tête du message ouvert." },
+        { "kind": "visual", "text": "Sélecteur d'émojis : l'onglet des émojis du serveur porte le symbole de Fluxer, en bleu, et les onglets des catégories ont des icônes pleines." },
         { "kind": "feature", "text": "Les champs de texte sur plusieurs lignes (contenu du message, description des embeds, textes des Components V2…) ont une poignée en bas à droite : on la glisse pour agrandir le champ vers le bas, jamais sous sa taille d'origine ; double-clic (ou double appui) pour revenir à la taille d'origine. Les champs d'une seule ligne n'en ont pas." },
         { "kind": "visual", "text": "Les outils des champs de texte (fichier, mention, emoji) ne prennent plus une ligne à part : ils sont en haut à droite du champ, sur la première ligne, sans en sortir, et le texte commence en haut à gauche, toujours aligné sur le bord gauche." }
       ]

@@ -709,10 +709,13 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
                 onDelete = { model.remove(base) },
                 onDuplicate = { model.duplicate(base) },
                 canDuplicate = count < 10,
-                jsonPath = base, jsonTitle = tr("JSON de {0}", "0" to (model.messageLabel(index))),
+                // accès rapide : renommer ; le code (JSON) passe dans le menu ⋯
+                onEdit = { dialogs(app.fluxerhooks.ui.EditorDialog.Rename(index)) }, editLabel = "Renommer", editIcon = Ic.Rename,
                 extra = { dismiss ->
                     app.fluxerhooks.ui.MenuDivider()
-                    app.fluxerhooks.ui.DMenuItem("Renommer", Ic.Rename, { dismiss(); dialogs(app.fluxerhooks.ui.EditorDialog.Rename(index)) })
+                    app.fluxerhooks.ui.DMenuItem("Modifier le JSON", Ic.Json, {
+                        dismiss(); dialogs(app.fluxerhooks.ui.EditorDialog.ElementJson(base, tr("JSON de {0}", "0" to (model.messageLabel(index)))))
+                    })
                     app.fluxerhooks.ui.DMenuItem("Charger un message envoyé", Ic.Restore, { dismiss(); dialogs(app.fluxerhooks.ui.EditorDialog.Restore(index)) })
                     if (!v2) app.fluxerhooks.ui.DMenuItem("Convertir en Components V2", Ic.CompV2, { dismiss(); confirmV2 = true })
                 },

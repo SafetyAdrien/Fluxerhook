@@ -205,10 +205,11 @@ private fun ManualMention(pick: (String) -> Unit) {
 
 /* ══ émojis ══════════════════════════════════════════════════════════════ */
 
+/** Onglets du sélecteur : icônes pleines ; ceux du serveur ont le symbole de Fluxer, en bleu. */
 private val categoryIcons = mapOf(
-    "server" to Ic.Server, "used" to Ic.Restore, "people" to Ic.Emoji, "nature" to Ic.Leaf,
-    "food" to Ic.Food, "activity" to Ic.Game, "travel" to Ic.Travel,
-    "objects" to Ic.Magnet, "symbols" to Ic.Heart, "flags" to Ic.Flag,
+    "server" to Ic.Fluxer, "used" to Ic.EmojiUsed, "people" to Ic.EmojiPeople, "nature" to Ic.EmojiNature,
+    "food" to Ic.EmojiFood, "activity" to Ic.EmojiActivity, "travel" to Ic.EmojiTravel,
+    "objects" to Ic.EmojiObjects, "symbols" to Ic.EmojiSymbols, "flags" to Ic.EmojiFlags,
 )
 
 private val catalog: List<EmojiCategoryInfo> by lazy { Native.text?.emojiCatalog().orEmpty() }
@@ -287,7 +288,10 @@ fun EmojiPickerContent(
     if (query.isBlank()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((id, name) in sections) {
-                IconAction(categoryIcons[id] ?: Ic.Emoji, name, { scope.launch { grid.animateScrollToItem(headerIndex[id] ?: 0) } }, size = 40.dp)
+                IconAction(
+                    categoryIcons[id] ?: Ic.EmojiPeople, name, { scope.launch { grid.animateScrollToItem(headerIndex[id] ?: 0) } },
+                    tint = if (id == "server") app.fluxerhooks.ui.FluxerLogoBlue else dc.interactive, size = 40.dp,
+                )
             }
         }
         Spacer(Modifier.height(6.dp))

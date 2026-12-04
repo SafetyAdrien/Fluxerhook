@@ -505,6 +505,7 @@ private fun CenterPanel(core: CoreApi, model: EditorModel, profile: ProfileModel
                         if (m.componentsV2) dc.brandBorder else null,
                     )
                 }
+                TopIcon(Ic.Rename, "Renommer") { ds.dialog = EditorDialog.Rename(i) }
                 TopIcon(Ic.Duplicate, "Dupliquer · Ctrl D", enabled = count < 10) { model.duplicate(base) }
                 TopIcon(Ic.ArrowUp, "Monter · Alt ↑", enabled = i > 0) { model.move("/messages", i, i - 1) }
                 TopIcon(Ic.ArrowDown, "Descendre · Alt ↓", enabled = i < count - 1) { model.move("/messages", i, i + 1) }

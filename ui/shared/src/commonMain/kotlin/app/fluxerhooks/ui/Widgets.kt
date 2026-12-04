@@ -348,12 +348,13 @@ fun ItemActions(
     /** …or a custom edit action, with its accessibility label. */
     onEdit: (() -> Unit)? = null,
     editLabel: String = "Modifier (JSON)",
+    editIcon: ImageVector = Ic.Edit,
     extra: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit = {},
 ) {
     val dialogs = LocalDialogs.current
     var menu by remember { mutableStateOf(false) }
     val edit = onEdit ?: jsonPath?.let { p -> { dialogs(EditorDialog.ElementJson(p, jsonTitle)) } }
-    if (edit != null) HeaderAction(Ic.Edit, editLabel, edit)
+    if (edit != null) HeaderAction(editIcon, editLabel, edit)
     if (onDuplicate != null) HeaderAction(Ic.Duplicate, "Dupliquer", onDuplicate, enabled = canDuplicate)
     HeaderAction(Ic.Delete, "Supprimer", onDelete)
     HeaderAction(Ic.More, "Plus d'actions", { menu = true })
