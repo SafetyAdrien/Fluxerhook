@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "beta-0.10",
+      "date": "2026-12-04",
+      "title": "Champs de texte agrandissables",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "feature", "text": "Les champs de texte sur plusieurs lignes (contenu du message, description des embeds, textes des Components V2…) ont une poignée en bas à droite : on la glisse pour agrandir le champ vers le bas, jamais sous sa taille d'origine ; double-clic (ou double appui) pour revenir à la taille d'origine. Les champs d'une seule ligne n'en ont pas." },
+        { "kind": "visual", "text": "Les outils des champs de texte (fichier, mention, emoji) ne prennent plus une ligne à part : ils sont en haut à droite du champ, sur la première ligne, sans en sortir, et le texte commence en haut à gauche, toujours aligné sur le bord gauche." }
+      ]
+    },
+    {
       "version": "beta-0.9",
       "date": "2026-12-03",
       "title": "Icônes plus lisibles et sélecteur de couleur repensé",

@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -40,6 +41,8 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -791,6 +794,12 @@ fun DField(
     val over = maxLength != null && count > maxLength
     val locked = LocalLocked.current
     var focused by remember { mutableStateOf(false) }
+    // Champ multiligne : poignée en bas à droite pour l'agrandir vers le bas (resize: vertical).
+    // Hauteur gardée par chemin du document le temps de la session ; jamais sous la hauteur d'origine.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var forcedHeight by remember(navPath) { mutableStateOf(navPath?.let { textareaHeights[it] }) }
+    var baseHeightPx by remember { mutableIntStateOf(0) }
+    var currentHeightPx by remember { mutableIntStateOf(0) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Without a label, the counter goes inside the field (no empty line above it).
         val showCounter = maxLength != null && (count > maxLength * 0.7 || over)
@@ -847,37 +856,36 @@ fun DField(
                 else -> androidx.compose.ui.text.input.VisualTransformation.None
             },
             decorationBox = { inner ->
-                Column(
+                val showTools = tools && rich != null && richActions != null
+                val toolsLeft = LocalToolsLeft.current
+                Box(
                     Modifier
                         .fillMaxWidth()
+                        .then(forcedHeight?.let { Modifier.heightIn(min = it) } ?: Modifier)
+                        .onSizeChanged {
+                            currentHeightPx = it.height
+                            if (forcedHeight == null) baseHeightPx = it.height
+                        }
                         .clip(Shapes.md)
                         .background(dc.input)
                         .border(BorderWidth, if (isErr || over) dc.danger else if (focused) dc.accentFocus else dc.accent, Shapes.md),
                 ) {
-                    if (tools && rich != null && richActions != null) {
-                        // Writing tools, side by side at the top of the input:
-                        // on the right, or on the left for left-handed users (setting)
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp),
-                            horizontalArrangement = if (LocalToolsLeft.current) Arrangement.Start else Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            InputTool(Ic.Media, "Importer un fichier ou un média") { richActions.openImport(active) }
-                            InputTool(Ic.Mention, "Mentionner") { richActions.openMentions(active) }
-                            InputTool(Ic.Emoji, "Emoji") { richActions.openEmojis(active) }
-                        }
-                    }
+                    // Texte en haut à gauche ; outils d'écriture (fichier, mention, émoji) sur la même
+                    // ligne, en haut à droite dans le champ (à gauche pour les gauchers : réglage).
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = if (tools) 8.dp else 11.dp)
-                            .then(if (tools) Modifier.padding(bottom = 4.dp) else Modifier),
+                            .padding(start = if (showTools && toolsLeft) 4.dp else 16.dp, end = if (showTools && !toolsLeft) 4.dp else 16.dp),
                         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                     ) {
+                        if (showTools && toolsLeft) {
+                            InputTools(active, richActions!!)
+                            Spacer(Modifier.width(4.dp))
+                        }
                         if (leading != null) {
                             leading(); Spacer(Modifier.width(8.dp))
                         }
-                        Box(Modifier.weight(1f)) {
+                        Box(Modifier.weight(1f).padding(top = if (showTools) 10.dp else 11.dp, bottom = if (!singleLine) 14.dp else 11.dp)) {
                             if (tfv.text.isEmpty() && placeholder != null) {
                                 Text(placeholder, color = dc.muted, fontSize = 16.sp, maxLines = if (singleLine) 1 else 3)
                             }
@@ -885,11 +893,29 @@ fun DField(
                         }
                         if (label == null && showCounter) {
                             Spacer(Modifier.width(6.dp))
-                            Text("$count/$maxLength", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (over) dc.danger else dc.muted)
+                            Text(
+                                "$count/$maxLength", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (over) dc.danger else dc.muted,
+                                modifier = if (singleLine) Modifier else Modifier.padding(top = 13.dp),
+                            )
                         }
                         if (trailing != null) {
                             Spacer(Modifier.width(4.dp)); trailing()
                         }
+                        if (showTools && !toolsLeft) {
+                            Spacer(Modifier.width(4.dp))
+                            InputTools(active, richActions!!)
+                        }
+                    }
+                    if (!singleLine) {
+                        ResizeGrip(
+                            Modifier.align(Alignment.BottomEnd),
+                            onDrag = { dy ->
+                                val next = with(density) { (currentHeightPx + dy).coerceAtLeast(baseHeightPx.toFloat()).toDp() }
+                                forcedHeight = next
+                                navPath?.let { textareaHeights[it] = next }
+                            },
+                            onReset = { forcedHeight = null; navPath?.let { textareaHeights.remove(it) } },
+                        )
                     }
                 }
             },
@@ -908,6 +934,49 @@ val LocalLocked = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Writing tools (file, mention, emoji) on the left of text inputs (setting). */
 val LocalToolsLeft = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Hauteurs choisies avec la poignée des champs multiligne, par chemin du document. */
+private val textareaHeights = mutableMapOf<String, androidx.compose.ui.unit.Dp>()
+
+/** Outils d'écriture côte à côte, en haut du champ (sans en sortir). */
+@Composable
+private fun InputTools(active: ActiveField, richActions: RichActions) {
+    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        InputTool(Ic.Media, "Importer un fichier ou un média") { richActions.openImport(active) }
+        InputTool(Ic.Mention, "Mentionner") { richActions.openMentions(active) }
+        InputTool(Ic.Emoji, "Emoji") { richActions.openEmojis(active) }
+    }
+}
+
+/**
+ * Poignée de redimensionnement des champs multiligne (coin bas droit, comme un textarea) : glisser
+ * vers le bas agrandit le champ, vers le haut le ramène (jamais sous sa hauteur d'origine) ;
+ * double-touche ou double-clic : hauteur d'origine.
+ */
+@Composable
+private fun ResizeGrip(modifier: Modifier, onDrag: (Float) -> Unit, onReset: () -> Unit) {
+    val dc = Dc.c
+    val latestDrag by rememberUpdatedState(onDrag)
+    val latestReset by rememberUpdatedState(onReset)
+    Box(
+        modifier
+            .size(26.dp)
+            .cursor(ResizeVerticalCursor)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { change, dy -> change.consume(); latestDrag(dy) }
+            }
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { latestReset() }) },
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.padding(5.dp).size(10.dp)) {
+            val c = dc.interactive.copy(alpha = 0.7f)
+            val w = size.width
+            val stroke = 1.5.dp.toPx()
+            drawLine(c, androidx.compose.ui.geometry.Offset(w * 0.15f, w), androidx.compose.ui.geometry.Offset(w, w * 0.15f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(c, androidx.compose.ui.geometry.Offset(w * 0.6f, w), androidx.compose.ui.geometry.Offset(w, w * 0.6f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
 
 @Composable
 private fun InputTool(icon: ImageVector, description: String, onClick: () -> Unit) {

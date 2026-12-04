@@ -10,6 +10,9 @@ actual val MoveCursor: androidx.compose.ui.input.pointer.PointerIcon =
 actual val ResizeHorizontalCursor: androidx.compose.ui.input.pointer.PointerIcon =
     androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor(java.awt.Cursor.E_RESIZE_CURSOR))
 
+actual val ResizeVerticalCursor: androidx.compose.ui.input.pointer.PointerIcon =
+    androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor(java.awt.Cursor.S_RESIZE_CURSOR))
+
 actual fun deleteUpdateFiles(dir: String) {
     java.io.File(dir).listFiles()?.forEach { f ->
         if (f.isFile && f.name.startsWith("fluxerhooks", ignoreCase = true)) f.delete()

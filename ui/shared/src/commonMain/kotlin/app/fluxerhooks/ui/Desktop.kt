@@ -63,6 +63,9 @@ expect val MoveCursor: PointerIcon
 /** Curseur « redimensionner » horizontal (poignée entre deux panneaux). */
 expect val ResizeHorizontalCursor: PointerIcon
 
+/** Curseur « redimensionner » vertical (poignée des champs de texte multiligne). */
+expect val ResizeVerticalCursor: PointerIcon
+
 /**
  * Bureau : point d'arrivée d'un problème qui n'a ni champ ni boîte à lui (message entier, composants
  * du message) : on y défile et il s'entoure de rouge un instant. Les champs et les boîtes passent

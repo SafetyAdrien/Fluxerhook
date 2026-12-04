@@ -7,6 +7,7 @@ actual fun fileLength(path: String): Long = java.io.File(path).length()
 /** Android : pas de curseur de bureau (Modifier.cursor ne fait rien hors du bureau). */
 actual val MoveCursor: androidx.compose.ui.input.pointer.PointerIcon = androidx.compose.ui.input.pointer.PointerIcon.Default
 actual val ResizeHorizontalCursor: androidx.compose.ui.input.pointer.PointerIcon = androidx.compose.ui.input.pointer.PointerIcon.Default
+actual val ResizeVerticalCursor: androidx.compose.ui.input.pointer.PointerIcon = androidx.compose.ui.input.pointer.PointerIcon.Default
 
 actual fun deleteUpdateFiles(dir: String) {
     java.io.File(dir).listFiles()?.forEach { f ->
