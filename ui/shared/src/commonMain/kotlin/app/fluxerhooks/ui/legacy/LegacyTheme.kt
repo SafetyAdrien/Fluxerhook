@@ -128,11 +128,33 @@ class LegacyTokens(
 val LocalLegacy = staticCompositionLocalOf<LegacyTokens?> { null }
 
 /** Thème de l'ancienne app d'après les réglages (mêmes clés que l'ancienne app). */
-fun legacyTokens(theme: String, systemDark: Boolean, accentHex: String, radius: Double, density: String, wallpaperOpacity: Float?): LegacyTokens {
+fun legacyTokens(
+    theme: String, systemDark: Boolean, accentHex: String, radius: Double, density: String, wallpaperOpacity: Float?,
+    /** Variables de « Couleurs et styles » (null : désactivées). */
+    vars: kotlinx.serialization.json.JsonObject? = null,
+): LegacyTokens {
     val name = if (theme == "system") (if (systemDark) "dark" else "light") else theme
-    val palette = LEGACY_PALETTES[name] ?: LEGACY_PALETTES.getValue("dark")
-    val accent = accentHex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { c(it) } ?: c(0x4641D9)
-    return LegacyTokens(palette, accent, radius.roundToInt().coerceIn(0, 28), density == "compact", wallpaperOpacity)
+    var palette = LEGACY_PALETTES[name] ?: LEGACY_PALETTES.getValue("dark")
+    fun v(n: String) = (vars?.get(n) as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
+    fun col(n: String) = v(n)?.let { app.fluxerhooks.ui.theme.cssColor(it) }
+    // couleurs essentielles : elles remplacent celles de la palette (ancienne app : paletteOverrides)
+    palette = palette.copy(
+        bg = col("background-primary") ?: palette.bg,
+        bgAlt = col("background-secondary") ?: palette.bgAlt,
+        surface = col("background-surface") ?: palette.surface,
+        surface2 = col("background-input") ?: palette.surface2,
+        border = col("border-color") ?: palette.border,
+        text = col("text-primary") ?: palette.text,
+        textMuted = col("text-muted") ?: palette.textMuted,
+        preview = col("chat-background") ?: palette.preview,
+        embedBg = col("embed-background") ?: palette.embedBg,
+        link = col("text-link") ?: palette.link,
+        mentionBg = col("mention-background") ?: palette.mentionBg,
+        mentionText = col("mention-text") ?: palette.mentionText,
+    )
+    val accent = col("brand-primary") ?: accentHex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { c(it) } ?: c(0x4641D9)
+    val r = v("radius")?.removeSuffix("px")?.toDoubleOrNull() ?: radius
+    return LegacyTokens(palette, accent, r.roundToInt().coerceIn(0, 28), density == "compact", wallpaperOpacity)
 }
 
 /**

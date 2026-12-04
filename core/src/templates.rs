@@ -114,6 +114,9 @@ pub struct TemplateSummary {
     pub description: String,
     pub builtin: bool,
     pub message_count: u32,
+    pub pinned: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 impl App {
@@ -131,7 +134,16 @@ impl App {
     pub fn template_summaries(&self) -> Vec<TemplateSummary> {
         self.all_templates()
             .into_iter()
-            .map(|t| TemplateSummary { message_count: t.messages.len() as u32, id: t.id, name: t.name, icon: t.icon, description: t.description, builtin: t.builtin })
+            .map(|t| TemplateSummary {
+                message_count: t.messages.len() as u32,
+                id: t.id,
+                name: t.name,
+                icon: t.icon,
+                description: t.description,
+                builtin: t.builtin,
+                pinned: t.pinned,
+                folder: t.folder,
+            })
             .collect()
     }
 

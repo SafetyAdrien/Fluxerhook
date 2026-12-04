@@ -470,6 +470,14 @@ impl App {
         self.with_doc(|d| d.history())
     }
 
+    /// Vide l'historique d'édition (le brouillon reste, il devient le point de départ).
+    pub fn doc_clear_history(&self) -> Result<DocSnapshot> {
+        self.doc_edit(|d| {
+            d.clear_history();
+            Ok(())
+        })
+    }
+
     /// Revient à une étape de l'historique.
     pub fn doc_go_to(&self, offset: i64) -> Result<DocSnapshot> {
         self.doc_edit(|d| {

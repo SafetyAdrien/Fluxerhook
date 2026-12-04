@@ -180,20 +180,21 @@ fun DButton(
     }
     @Suppress("NAME_SHADOWING") val text = tr(text)
     val dc = Dc.c
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
     val bg = when (kind) {
-        BtnKind.BRAND -> dc.brand
-        BtnKind.SECONDARY -> dc.btnSecondary
+        BtnKind.BRAND -> css.color("button-primary") ?: dc.brand
+        BtnKind.SECONDARY -> css.color("button") ?: dc.btnSecondary
         BtnKind.SUCCESS -> dc.btnSuccess
         BtnKind.DANGER -> dc.btnDanger
         BtnKind.GHOST -> Color.Transparent
     }
     val fg = when (kind) {
         BtnKind.BRAND -> dc.brandText
-        BtnKind.SECONDARY, BtnKind.GHOST -> dc.header
+        BtnKind.SECONDARY, BtnKind.GHOST -> css.color("button-text", "color") ?: dc.header
         else -> Color.White
     }
     val active = enabled && !loading
-    val shape = if (small) Shapes.sm else Shapes.md
+    val shape = css.size("button", "borderRadius")?.let { RoundedCornerShape(it.dp) } ?: if (small) Shapes.sm else Shapes.md
     Box(
         modifier
             .heightIn(min = if (small) 36.dp else 44.dp)
@@ -431,13 +432,15 @@ fun DBox(
     val setOpen = { v: Boolean -> boxOpenStates[stateKey] = v }
     val severity = issuePath?.let { severityUnder(it) }
     // Cartes de Fluxer : rayon --radius-lg (8 px), 6 px une fois imbriquées.
-    val shape: Shape = if (level == 0) Shapes.md else Shapes.sm
+    // « Couleurs et styles » : fond, bordure et arrondi des conteneurs
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
+    val shape: Shape = css.size("box", "borderRadius")?.let { RoundedCornerShape(it.dp) } ?: if (level == 0) Shapes.md else Shapes.sm
     // bureau : les boîtes internes (Auteur, Corps…) un ton au-dessus du panneau, pas un ton plus sombre
-    val bg = if (level % 2 == 0) dc.bgSecondary else if (LocalDesktop.current) dc.bgSecondaryAlt else dc.bgPrimary
+    val bg = if (level % 2 == 0) css.color("box") ?: dc.bgSecondary else css.color("box-nested") ?: if (LocalDesktop.current) dc.bgSecondaryAlt else dc.bgPrimary
     val borderColor = when (severity) {
         Severity.ERROR -> dc.danger
         Severity.WARNING -> dc.warning.copy(alpha = 0.7f)
-        null -> dc.accent
+        null -> css.color("box", "borderColor") ?: dc.accent
     }
     val rotation by animateFloatAsState(if (open) 0f else -90f, label = "chevron")
     val bringBox = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -506,8 +509,8 @@ fun DBox(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title,
-                    color = dc.header,
-                    fontSize = if (level == 0) 16.sp else 15.sp,
+                    color = css.color("title", "color") ?: dc.header,
+                    fontSize = css.size("title", "fontSize")?.sp ?: if (level == 0) 16.sp else 15.sp,
                     fontWeight = if (level == 0) FontWeight.Bold else FontWeight.SemiBold,
                     // The title has priority; the subtitle takes what is left.
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -520,7 +523,7 @@ fun DBox(
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        subtitle, color = dc.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        subtitle, color = css.color("subtitle", "color") ?: dc.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
@@ -721,8 +724,9 @@ fun FieldLabel(text: String, modifier: Modifier = Modifier, required: Boolean = 
     @Suppress("NAME_SHADOWING") val text = tr(text)
     val legacy = LocalLegacy.current != null
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (legacy) Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Dc.c.muted)
-        else Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Dc.c.headerSecondary)
+        val labelColor = app.fluxerhooks.ui.theme.LocalStyleRules.current.color("label", "color")
+        if (legacy) Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = labelColor ?: Dc.c.muted)
+        else Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = labelColor ?: Dc.c.headerSecondary)
         if (required) {
             // like Discohook: a small italic mark next to the label
             Spacer(Modifier.width(6.dp))
@@ -848,6 +852,7 @@ fun DField(
     // ancienne interface : champs de l'ancienne app (fond opposé au conteneur, bord coloré au focus)
     val lg = LocalLegacy.current
     val lgSurface2 = LocalLegacySurface2.current
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (lg != null) 5.dp else 8.dp)) {
         // Without a label, the counter goes inside the field (no empty line above it).
         val showCounter = maxLength != null && (count > maxLength * 0.7 || over)
@@ -893,9 +898,9 @@ fun DField(
             ),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone?.invoke() }),
             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = dc.text,
+                color = css.color("input-text", "color") ?: dc.text,
                 fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
-                fontSize = if (monospace) 13.sp else if (lg != null) 15.sp else 16.sp,
+                fontSize = if (monospace) 13.sp else css.size("input-text", "fontSize")?.sp ?: if (lg != null) 15.sp else 16.sp,
             ),
             cursorBrush = SolidColor(dc.brand),
             visualTransformation = when {
@@ -906,7 +911,8 @@ fun DField(
             decorationBox = { inner ->
                 val showTools = tools && rich != null && richActions != null
                 val toolsLeft = LocalToolsLeft.current
-                val fieldShape = if (lg != null) RoundedCornerShape(lg.radiusSm) else Shapes.md
+                val fieldShape = css.size("input", "borderRadius")?.let { RoundedCornerShape(it.dp) } ?: if (lg != null) RoundedCornerShape(lg.radiusSm) else Shapes.md
+                val idleBorder = css.color("input", "borderColor")
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -917,10 +923,10 @@ fun DField(
                             if (forcedHeight == null) baseHeightPx = it.height
                         }
                         .clip(fieldShape)
-                        .background(if (lg != null) (if (lgSurface2) lg.surface else lg.surface2) else dc.input)
+                        .background(css.color("input") ?: if (lg != null) (if (lgSurface2) lg.surface else lg.surface2) else dc.input)
                         .then(
-                            if (lg != null) Modifier.border(1.5.dp, if (isErr || over) lg.danger else if (focused) lg.accent else Color.Transparent, fieldShape)
-                            else Modifier.border(BorderWidth, if (isErr || over) dc.danger else if (focused) dc.accentFocus else dc.accent, Shapes.md),
+                            if (lg != null) Modifier.border(1.5.dp, if (isErr || over) lg.danger else if (focused) lg.accent else idleBorder ?: Color.Transparent, fieldShape)
+                            else Modifier.border(BorderWidth, if (isErr || over) dc.danger else if (focused) dc.accentFocus else idleBorder ?: dc.accent, fieldShape),
                         ),
                 ) {
                     // Texte en haut à gauche ; outils d'écriture (fichier, mention, émoji) sur la même
@@ -1212,7 +1218,7 @@ fun <T> Segmented(
             Box(
                 Modifier
                     .clip(shape)
-                    .background(if (sel) active else dc.btnSecondary)
+                    .background(if (sel) active else app.fluxerhooks.ui.theme.LocalStyleRules.current.color("chip") ?: dc.btnSecondary)
                     .hand().clickable { onSelect(value) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {

@@ -345,6 +345,7 @@ private fun TopBar(ds: DesktopState, model: EditorModel, profile: ProfileModel, 
             TopIcon(Ic.Undo, "Annuler · Ctrl Z", enabled = model.canUndo) { model.undo() }
             TopIcon(Ic.Redo, "Rétablir · Ctrl Maj Z", enabled = model.canRedo) { model.redo() }
             TopIcon(Ic.History, "Historique d'édition") { ds.dialog = EditorDialog.History }
+            TopIcon(Ic.About, "Guides") { ds.dialog = EditorDialog.Guides }
             Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 24.dp).background(dc.divider))
         }
         AccountChip(profile, narrow) { ds.go(DeskScreen.ACCOUNTS) }
@@ -660,6 +661,7 @@ private fun desktopCommands(ds: DesktopState, model: EditorModel, updates: Updat
         Command(tr("Importer du JSON ou un lien"), Ic.Import, actions, null, ed { ds.dialog = EditorDialog.Import() }),
         Command(tr("Exporter"), Ic.Export, actions, null, ed { ds.dialog = EditorDialog.Export }),
         Command(tr("Historique d'édition"), Ic.History, actions, null, ed { ds.dialog = EditorDialog.History }),
+        Command(tr("Guides"), Ic.About, actions, null, ed { ds.dialog = EditorDialog.Guides }),
         Command(tr("Annuler"), Ic.Undo, actions, "Ctrl Z") { model.undo() },
         Command(tr("Rétablir"), Ic.Redo, actions, "Ctrl Maj Z") { model.redo() },
         Command(tr("Afficher ou masquer l'aperçu"), Ic.Preview, actions, "Ctrl P") { if (ds.previewInline) ds.previewHidden = !ds.previewHidden else ds.previewPeek = !ds.previewPeek },

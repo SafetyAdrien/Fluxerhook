@@ -23,6 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import app.fluxerhooks.ui.DMenu
+import app.fluxerhooks.ui.DMenuItem
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -98,10 +102,22 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
     var selectedBackup by remember { mutableStateOf<String?>(null) }
     var selectedTemplate by remember { mutableStateOf<String?>(null) }
     var savingTemplate by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { profile.refreshBackups() }
+    // dossier affiché : null = tous, "" = sans dossier
+    var folder by remember { mutableStateOf<String?>(null) }
+    var creatingFolder by remember { mutableStateOf(false) }
+    var folderMenu by remember { mutableStateOf<app.fluxerhooks.ui.profile.FolderRow?>(null) }
+    var editingFolder by remember { mutableStateOf<app.fluxerhooks.ui.profile.FolderRow?>(null) }
+    var deletingFolder by remember { mutableStateOf<app.fluxerhooks.ui.profile.FolderRow?>(null) }
+    LaunchedEffect(Unit) { profile.refreshBackups(); profile.refreshFolders() }
     val q = query.trim().lowercase()
-    val backups = profile.backups.filter { (filter != LibFilter.PINNED || it.pinned) && (q.isEmpty() || q in it.name.lowercase() || q in it.preview.lowercase()) }
-    val tpls = tplList.filter { q.isEmpty() || q in it.str("name").orEmpty().lowercase() || q in it.str("description").orEmpty().lowercase() }
+    val folders = profile.folders
+    val backups = profile.backups.filter {
+        (filter != LibFilter.PINNED || it.pinned) && app.fluxerhooks.ui.profile.inFolder(it.folder, folder, folders) && (q.isEmpty() || q in it.name.lowercase() || q in it.preview.lowercase())
+    }
+    val tpls = tplList.filter {
+        (if (it.bool("builtin") == true) folder == null else app.fluxerhooks.ui.profile.inFolder(it.str("folder"), folder, folders)) &&
+            (q.isEmpty() || q in it.str("name").orEmpty().lowercase() || q in it.str("description").orEmpty().lowercase())
+    }
     val filtersPanel: @Composable (Modifier, Boolean) -> Unit = { m, _ ->
             Column(m.island(snowKey = "desk-1").padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,6 +127,31 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
             FilterRow(Ic.Backup, LibFilter.BACKUPS.label, profile.backups.size, filter == LibFilter.BACKUPS) { filter = LibFilter.BACKUPS }
             FilterRow(Ic.PushPin, LibFilter.PINNED.label, profile.backups.count { it.pinned }, filter == LibFilter.PINNED) { filter = LibFilter.PINNED }
             FilterRow(Ic.Templates, LibFilter.TEMPLATES.label, tplList.size, filter == LibFilter.TEMPLATES) { filter = LibFilter.TEMPLATES }
+            // dossiers (clic droit sur un dossier : renommer, supprimer)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Dossiers").uppercase(), color = dc.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 6.dp).weight(1f))
+            }
+            FilterRow(Ic.Folder, "Tous les dossiers", profile.backups.size, folder == null) { folder = null }
+            FilterRow(Ic.Close, "Sans dossier", profile.backups.count { b -> folders.none { it.id == b.folder } }, folder == "") { folder = "" }
+            for (f in folders) {
+                Box(
+                    Modifier.pointerInput(f.id) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val e = awaitPointerEvent()
+                                if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press && e.buttons.isSecondaryPressed) { folderMenu = f; e.changes.forEach { it.consume() } }
+                            }
+                        }
+                    },
+                ) {
+                    FilterRow(Ic.Folder, f.name, profile.backups.count { it.folder == f.id }, folder == f.id, dot = app.fluxerhooks.ui.profile.folderColor(f.color, dc.brand)) { folder = f.id }
+                    DMenu(folderMenu == f, { folderMenu = null }, title = f.name) {
+                        DMenuItem("Renommer le dossier", Ic.Edit, { folderMenu = null; editingFolder = f })
+                        DMenuItem("Supprimer le dossier", Ic.Delete, { folderMenu = null; deletingFolder = f }, danger = true)
+                    }
+                }
+            }
+            FilterRow(Ic.Add, "Nouveau dossier", -1, false) { creatingFolder = true }
             Spacer(Modifier.weight(1f))
             Hint("Les sauvegardes et tes modèles suivent tes appareils liés.", Modifier.padding(8.dp))
         }
@@ -172,7 +213,7 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
             if (filter == LibFilter.TEMPLATES) {
                 val t = tpls.firstOrNull { it.str("id") == selectedTemplate }
                 if (t == null) DetailPlaceholder("Choisis un modèle pour le voir et l'utiliser.")
-                else TemplateDetail(core, model, t, ds) { tplList = templates(core); selectedTemplate = null }
+                else TemplateDetail(core, model, profile, t, ds, onChanged = { tplList = templates(core) }) { tplList = templates(core); selectedTemplate = null }
             } else {
                 val b = backups.firstOrNull { it.id == selectedBackup }
                 if (b == null) DetailPlaceholder("Choisis une sauvegarde pour voir ses messages.")
@@ -183,6 +224,20 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
     // filtres à gauche, épinglables (fenêtre étroite : en onglets dans l'en-tête)
     if (compact) Row(Modifier.fillMaxSize()) { content() }
     else PinnableSide(ds, "library", 240.dp, panel = filtersPanel, main = content)
+    if (creatingFolder) {
+        app.fluxerhooks.ui.profile.FolderDialog("Nouveau dossier", "", app.fluxerhooks.ui.profile.FOLDER_COLORS.first(), { creatingFolder = false }) { name, color ->
+            profile.createFolder(name, color)?.let { folder = it }
+        }
+    }
+    editingFolder?.let { f ->
+        app.fluxerhooks.ui.profile.FolderDialog("Renommer le dossier", f.name, f.color.ifBlank { app.fluxerhooks.ui.profile.FOLDER_COLORS.first() }, { editingFolder = null }) { name, color ->
+            profile.renameFolder(f.id, name, color)
+        }
+    }
+    deletingFolder?.let { f ->
+        ConfirmDialog(tr("Supprimer le dossier « {0} » ?", "0" to f.name), tr("Ses sauvegardes et modèles restent, sans dossier."), confirm = "Supprimer",
+            onConfirm = { profile.deleteFolder(f.id); if (folder == f.id) folder = null }, onDismiss = { deletingFolder = null })
+    }
     if (savingTemplate) {
         val toast = LocalToast.current
         var name by remember { mutableStateOf("") }
@@ -199,16 +254,16 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
 }
 
 @Composable
-private fun FilterRow(icon: ImageVector, label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+private fun FilterRow(icon: ImageVector, label: String, count: Int, selected: Boolean, dot: Color? = null, onClick: () -> Unit) {
     val dc = Dc.c
     Row(
         Modifier.fillMaxWidth().height(38.dp).clip(Shapes.md).background(if (selected) dc.selected else Color.Transparent).hand().clickable(onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (selected) dc.header else dc.interactive, modifier = Modifier.size(19.dp))
+        Icon(icon, null, tint = dot ?: if (selected) dc.header else dc.interactive, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(10.dp))
-        Text(tr(label), color = if (selected) dc.header else dc.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Text("$count", color = dc.muted, fontSize = 13.sp)
+        Text(tr(label), color = if (selected) dc.header else dc.text, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (count >= 0) Text("$count", color = dc.muted, fontSize = 13.sp)
     }
 }
 
@@ -262,7 +317,12 @@ private fun BackupDetail(model: EditorModel, profile: ProfileModel, b: BackupRow
     val messages = remember(b.id, b.updatedMs) { backupMessages(profile.exportBackup(b.id)) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var renaming by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     IslandHeader(b.name, tr("{0} message(s) · ", "0" to b.messageCount) + previewTimeLabel(b.updatedMs)) {
+        Box {
+            TopIcon(Ic.Folder, "Déplacer vers un dossier", selected = b.folder != null, size = 32.dp) { moving = true }
+            app.fluxerhooks.ui.profile.MoveToFolderMenu(profile, b.folder, moving, { moving = false }) { f -> profile.moveBackup(b.id, f) }
+        }
         TopIcon(Ic.PushPin, if (b.pinned) "Désépingler" else "Épingler", selected = b.pinned, size = 32.dp) { profile.pinBackup(b.id, !b.pinned) }
     }
     Box(Modifier.fillMaxWidth().height(300.dp).padding(12.dp).clip(Shapes.lg).border(BorderWidth, dc.border, Shapes.lg)) {
@@ -302,11 +362,22 @@ private fun BackupDetail(model: EditorModel, profile: ProfileModel, b: BackupRow
 }
 
 @Composable
-private fun TemplateDetail(core: CoreApi, model: EditorModel, t: JsonObject, ds: DesktopState, onDeleted: () -> Unit) {
+private fun TemplateDetail(core: CoreApi, model: EditorModel, profile: ProfileModel, t: JsonObject, ds: DesktopState, onChanged: () -> Unit, onDeleted: () -> Unit) {
     val toast = LocalToast.current
     val id = t.str("id").orEmpty()
     var confirmDelete by remember { mutableStateOf(false) }
-    IslandHeader(t.str("name").orEmpty(), t.str("description")?.takeIf { it.isNotBlank() })
+    var moving by remember { mutableStateOf(false) }
+    val mine = t.bool("builtin") != true
+    IslandHeader(t.str("name").orEmpty(), t.str("description")?.takeIf { it.isNotBlank() }) {
+        if (mine) {
+            Box {
+                TopIcon(Ic.Folder, "Déplacer vers un dossier", selected = t.str("folder") != null, size = 32.dp) { moving = true }
+                app.fluxerhooks.ui.profile.MoveToFolderMenu(profile, t.str("folder"), moving, { moving = false }) { f -> profile.moveTemplate(id, f); onChanged() }
+            }
+            val pinned = t.bool("pinned") == true
+            TopIcon(Ic.PushPin, if (pinned) "Désépingler" else "Épingler", selected = pinned, size = 32.dp) { profile.pinTemplate(id, !pinned); onChanged() }
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Hint("Les messages de l'éditeur sont remplacés par ceux du modèle (annulable avec ↶). Les destinations sont gardées.")
         DButton("Remplacer les messages", {

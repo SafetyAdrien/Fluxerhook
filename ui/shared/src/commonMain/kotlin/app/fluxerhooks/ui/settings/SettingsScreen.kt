@@ -143,7 +143,7 @@ fun SettingsSection(key: String, core: CoreApi, highlight: Boolean = false, onOp
             }
         }
         "wallpaper" -> WallpaperGroup(core)
-        "vars" -> ColorVarsGroup()
+        "vars" -> StyleEditor()
         "interface" -> SettingsGroup("Interface") {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val zoom = s.num("zoom", 1.0)
@@ -498,47 +498,6 @@ private fun WallpaperGroup(core: CoreApi) {
 
 /* ── couleurs de l'interface (variables de l'ancienne app) ──────────────── */
 
-@Composable
-private fun ColorVarsGroup() {
-    val dc = Dc.c
-    val s = LocalSettings.current ?: return
-    val vars = (s.json["themeVars"] as? JsonObject) ?: EmptyObj
-    var editing by remember { mutableStateOf<String?>(null) }
-    val enabled = s.bool("customCssEnabled", true)
-    SettingsGroup("Couleurs de l'interface") {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            DSwitch("Appliquer mes couleurs", enabled, { s.patch("customCssEnabled" to JsonPrimitive(it)) }, subtitle = "Remplacent celles du thème, partie par partie")
-        }
-        for ((name, label) in app.fluxerhooks.ui.theme.THEME_VARS) {
-            MenuDivider()
-            val custom = vars.str(name)?.let { app.fluxerhooks.ui.theme.cssColor(it) }
-            val shown = custom ?: dc.varColor(name)
-            SettingsRow(label, subtitle = if (custom != null) vars.str(name) else "Couleur du thème", onClick = { editing = name }, trailing = {
-                if (custom != null) IconAction(Ic.Close, "Rétablir", { s.patch("themeVars" to JsonObject(vars - name)) }, size = 32.dp)
-                Box(Modifier.size(28.dp).clip(Shapes.sm).background(shown).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.sm))
-            })
-        }
-        if (vars.isNotEmpty()) {
-            MenuDivider()
-            SettingsRow("Rétablir toutes les couleurs", icon = Ic.Reset, danger = true, onClick = { s.patch("themeVars" to JsonObject(emptyMap())) })
-        }
-    }
-    editing?.let { name ->
-        val start = vars.str(name)?.let { app.fluxerhooks.ui.theme.cssColor(it) } ?: dc.varColor(name)
-        val argb = (start.alpha * 255).toLong() shl 24 or ((start.red * 255).toLong() shl 16) or ((start.green * 255).toLong() shl 8) or (start.blue * 255).toLong()
-        ColorPickerDialog(
-            argb, withAlpha = true, onDismiss = { editing = null },
-            onPick = { v ->
-                if (v != null) {
-                    val rgb = (v and 0xFFFFFF).toString(16).padStart(6, '0').uppercase()
-                    val a = ((v ushr 24) and 0xFF).toString(16).padStart(2, '0').uppercase()
-                    s.patch("themeVars" to JsonObject(vars + (name to JsonPrimitive("#$rgb" + if (a == "FF") "" else a))))
-                }
-                editing = null
-            },
-        )
-    }
-}
 
 /* ── langue ─────────────────────────────────────────────────────────────── */
 

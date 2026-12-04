@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -309,15 +311,22 @@ private fun BackupsPanel(profile: ProfileModel, editor: EditorModel, onClose: ()
     val t = lt
     var name by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var tab by remember { mutableStateOf("backups") }
     Column(
         Modifier.fillMaxHeight().fillMaxWidth(0.9f).background(t.palette.bg).border(Dp1, t.border).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
-                LegacySegmented(listOf("backups" to "Sauvegardes"), "backups", {}, icons = listOf("mci:archive-arrow-down-outline"))
+                LegacySegmented(listOf("backups" to "Sauvegardes", "guides" to "Guides"), tab, { tab = it }, icons = listOf("mci:archive-arrow-down-outline", "book-outline"))
             }
             LegacyIconBtn("close", tr("Fermer"), onClose, color = t.text, size = 22.dp)
+        }
+        if (tab == "guides") {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                app.fluxerhooks.ui.editor.GuidesContent(editor, onUsed = onLoaded)
+            }
+            return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {

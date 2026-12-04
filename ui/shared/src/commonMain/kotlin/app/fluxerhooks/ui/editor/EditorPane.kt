@@ -355,12 +355,12 @@ private fun ConnectionsCard(model: EditorModel, profile: ProfileModel) {
 /** Webhooks, profil de publication et bot : la carte Intégrations, ou la page Destinations du bureau. */
 @Composable
 internal fun ConnectionsContent(model: EditorModel, profile: ProfileModel) {
-    TargetsBox(model)
+    TargetsBox(model, profile)
     BotsBox(model, profile)
 }
 
 @Composable
-private fun TargetsBox(model: EditorModel) {
+private fun TargetsBox(model: EditorModel, profile: ProfileModel) {
     val dc = Dc.c
     val media = app.fluxerhooks.ui.LocalMediaHost.current
     val targets = model.webhookTargets
@@ -369,6 +369,7 @@ private fun TargetsBox(model: EditorModel) {
     var fresh by remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(fresh) { if (fresh != null) { kotlinx.coroutines.delay(1800); fresh = null } }
     var removing by remember { mutableStateOf<WebhookTarget?>(null) }
+    var browsing by remember { mutableStateOf(false) }
     DBox(
         "targets", "Webhooks", badge = targets.size.takeIf { it > 0 }?.toString(),
         subtitle = targets.firstOrNull { it.value.enabled }?.value?.let { tr("Envoi avec « {0} »", "0" to targetName(it)) } ?: "Où les messages sont envoyés",
@@ -434,7 +435,13 @@ private fun TargetsBox(model: EditorModel) {
                 kind = BtnKind.SECONDARY, modifier = Modifier.fillMaxWidth(), enabled = model.state.targets.size < 10,
             )
         }
+        // choisir un webhook d'un salon de ses serveurs (compte ou bot)
+        DButton(
+            "Parcourir mes serveurs", { browsing = true }, icon = Ic.Server,
+            kind = BtnKind.SECONDARY, modifier = Modifier.fillMaxWidth(),
+        )
     }
+    if (browsing) ServerBrowserSheet(model.core, model, profile) { browsing = false }
     removing?.let { t ->
         app.fluxerhooks.ui.ConfirmDialog(
             "Retirer le webhook ?", tr("« {0} » sera retiré de l'application (il n'est pas supprimé sur Fluxer).", "0" to targetName(t)),

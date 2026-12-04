@@ -1000,6 +1000,11 @@ impl FluxerCore {
         Ok(self.app.doc_go_to(offset)?.into())
     }
 
+    /// Vide l'historique d'édition (le brouillon devient le point de départ).
+    pub fn doc_clear_history(&self) -> R<DocSnapshot> {
+        Ok(self.app.doc_clear_history()?.into())
+    }
+
     /// Titre du post ou fil existant (`thread_name` / `thread_id`) : le mode d'envoi suit les champs.
     pub fn doc_set_thread_text(&self, index: u32, key: String, text: String) -> R<DocSnapshot> {
         Ok(self.app.doc_set_thread_text(index as usize, &key, &text)?.into())
@@ -1086,6 +1091,60 @@ impl FluxerCore {
 
     pub fn export_backup_json(&self, id: String) -> R<String> {
         Ok(self.app.export_backup_json(&id)?)
+    }
+
+    /* ---------- Parcourir ses serveurs (compte ou bot) ---------- */
+
+    /// Serveurs (JSON : id, name, iconUrl, role).
+    pub async fn browse_guilds(&self, bot: bool) -> R<String> {
+        let app = self.app.clone();
+        Ok(self.run(async move { app.browse_guilds(bot).await }).await??.to_string())
+    }
+
+    /// Salons, fils actifs et webhooks d'un serveur (JSON).
+    pub async fn browse_guild(&self, bot: bool, guild_id: String) -> R<String> {
+        let app = self.app.clone();
+        Ok(self.run(async move { app.browse_guild(bot, &guild_id).await }).await??.to_string())
+    }
+
+    /// Webhooks d'un salon et posts archivés d'un forum (JSON).
+    pub async fn browse_channel(&self, bot: bool, channel_id: String) -> R<String> {
+        let app = self.app.clone();
+        Ok(self.run(async move { app.browse_channel(bot, &channel_id).await }).await??.to_string())
+    }
+
+    /// Crée un webhook dans un salon ; renvoie le webhook (JSON : id, name, channelId, avatarUrl, url).
+    pub async fn create_channel_webhook(&self, bot: bool, channel_id: String, name: String) -> R<String> {
+        let app = self.app.clone();
+        Ok(self.run(async move { app.create_channel_webhook(bot, &channel_id, &name).await }).await??.to_string())
+    }
+
+    /* ---------- Dossiers de la bibliothèque ---------- */
+
+    /// Dossiers (JSON : id, name, color, createdAt).
+    pub fn folders_json(&self) -> String {
+        serde_json::to_string(&self.app.folders()).unwrap_or_else(|_| "[]".into())
+    }
+
+    pub fn create_folder(&self, name: String, color: String) -> R<String> {
+        Ok(self.app.create_folder(&name, &color)?)
+    }
+
+    pub fn rename_folder(&self, id: String, name: String, color: Option<String>) -> R<()> {
+        Ok(self.app.rename_folder(&id, &name, color.as_deref())?)
+    }
+
+    pub fn delete_folder(&self, id: String) -> R<()> {
+        Ok(self.app.delete_folder(&id)?)
+    }
+
+    /// Range une sauvegarde (`kind` = "backup") ou un modèle ("template") ; `folder` absent : sans dossier.
+    pub fn set_item_folder(&self, kind: String, id: String, folder: Option<String>) -> R<()> {
+        Ok(self.app.set_item_folder(&kind, &id, folder.as_deref())?)
+    }
+
+    pub fn pin_template(&self, id: String, pinned: bool) -> R<()> {
+        Ok(self.app.pin_template(&id, pinned)?)
     }
 
     /* ---------- Systèmes du bot ---------- */

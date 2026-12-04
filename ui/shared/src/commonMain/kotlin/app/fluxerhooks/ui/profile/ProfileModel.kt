@@ -33,7 +33,10 @@ data class ProfileInfo(
 
 data class GuildRow(val id: String, val name: String, val iconUrl: String?, val owner: Boolean)
 data class SavedAccountRow(val id: String, val name: String, val username: String, val avatar: String?)
-data class BackupRow(val id: String, val name: String, val messageCount: Int, val updatedMs: Long, val preview: String, val pinned: Boolean)
+data class BackupRow(val id: String, val name: String, val messageCount: Int, val updatedMs: Long, val preview: String, val pinned: Boolean, val folder: String? = null)
+
+/** Dossier de la bibliothèque (sauvegardes et modèles). */
+data class FolderRow(val id: String, val name: String, val color: String)
 
 private fun parseProfile(json: String): ProfileInfo {
     // profil inattendu (champ manquant, autre forme) : profil vide plutôt qu'un plantage
@@ -91,7 +94,7 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
     }
 
     private fun readBackups() = objects(core.backupsJson()).map {
-        BackupRow(it.str("id").orEmpty(), it.str("name").orEmpty(), (it.long("messageCount") ?: 0).toInt(), it.long("updatedMs") ?: 0, it.str("preview").orEmpty(), it.bool("pinned") == true)
+        BackupRow(it.str("id").orEmpty(), it.str("name").orEmpty(), (it.long("messageCount") ?: 0).toInt(), it.long("updatedMs") ?: 0, it.str("preview").orEmpty(), it.bool("pinned") == true, it.str("folder"))
     }
 
     private fun guilds(json: String) = objects(json).map { GuildRow(it.str("id").orEmpty(), it.str("name").orEmpty(), it.str("iconUrl"), it.bool("owner") == true) }
@@ -252,7 +255,23 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
     /* ---------- sauvegardes ---------- */
 
     fun refreshBackups() { backups = readBackups() }
-    fun saveBackup(name: String, id: String? = null) { runCatching { core.saveBackup(name, id) }; refreshBackups() }
+
+    /* ---------- dossiers ---------- */
+
+    var folders by mutableStateOf(readFolders())
+        private set
+
+    private fun readFolders() = objects(core.foldersJson()).map { FolderRow(it.str("id").orEmpty(), it.str("name").orEmpty(), it.str("color").orEmpty()) }
+
+    fun refreshFolders() { folders = readFolders() }
+    fun createFolder(name: String, color: String): String? = runCatching { core.createFolder(name, color) }.getOrNull().also { refreshFolders() }
+    fun renameFolder(id: String, name: String, color: String?) { runCatching { core.renameFolder(id, name, color) }; refreshFolders() }
+    fun deleteFolder(id: String) { runCatching { core.deleteFolder(id) }; refreshFolders(); refreshBackups() }
+    fun moveBackup(id: String, folder: String?) { runCatching { core.setItemFolder("backup", id, folder) }; refreshBackups() }
+    fun moveTemplate(id: String, folder: String?) { runCatching { core.setItemFolder("template", id, folder) } }
+    fun pinTemplate(id: String, pinned: Boolean) { runCatching { core.pinTemplate(id, pinned) } }
+    /** Renvoie l'id de la sauvegarde (null en cas d'échec). */
+    fun saveBackup(name: String, id: String? = null): String? = runCatching { core.saveBackup(name, id) }.getOrNull().also { refreshBackups() }
     fun renameBackup(id: String, name: String) { runCatching { core.renameBackup(id, name) }; refreshBackups() }
     fun deleteBackup(id: String) { runCatching { core.deleteBackup(id) }; refreshBackups() }
     fun pinBackup(id: String, pinned: Boolean) { runCatching { core.pinBackup(id, pinned) }; refreshBackups() }

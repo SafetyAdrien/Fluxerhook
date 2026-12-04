@@ -38,7 +38,7 @@ fn media(ep: &Endpoints, kind: &str, id: &str, hash: Option<&str>, size: u32) ->
 }
 
 impl App {
-    fn credential_of(&self, source: Source) -> Option<Credential> {
+    pub(crate) fn credential_of(&self, source: Source) -> Option<Credential> {
         match source {
             Source::User => self.secret(USER_TOKEN).map(Credential::User),
             Source::Bot => self.secret(BOT_TOKEN).map(Credential::Bot),

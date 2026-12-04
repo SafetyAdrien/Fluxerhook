@@ -53,6 +53,14 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /* ── Apparence : interface actuelle ou ancienne ──────────────────────────── */
 
+/** Changement d'interface depuis les paramètres : la nouvelle interface rouvre ses paramètres. */
+object InterfaceSwitch {
+    var reopenSettings = false
+
+    /** Vrai une seule fois après un changement d'interface. */
+    fun consume(): Boolean = reopenSettings.also { reopenSettings = false }
+}
+
 /**
  * Choix de l'interface du téléphone (Paramètres › Apparence), dans les deux interfaces : l'actuelle,
  * ou l'ancienne (FluxerHooks-Mobile beta-0.0.17) avec les nouveautés depuis.
@@ -71,7 +79,10 @@ fun InterfaceStyleChoice() {
                 val shape = RoundedCornerShape(legacy?.radiusSm ?: 8.dp)
                 Column(
                     Modifier.weight(1f).clip(shape).border(2.dp, if (selected) accent else legacy?.border ?: dc.divider, shape)
-                        .hand().clickable { if (!selected) s.patch(UI_STYLE_SETTING to JsonPrimitive(id)) },
+                        .hand().clickable {
+                            // l'autre interface s'ouvre sur ses paramètres : on n'en sort que par « retour »
+                            if (!selected) { InterfaceSwitch.reopenSettings = true; s.patch(UI_STYLE_SETTING to JsonPrimitive(id)) }
+                        },
                 ) {
                     InterfaceThumb(id)
                     Row(
@@ -156,8 +167,9 @@ fun LegacyPage(
 @Composable
 fun LegacyPageFrame(title: String, onClose: () -> Unit, headerRight: @Composable RowScope.() -> Unit = {}, subtitle: String? = null, content: @Composable () -> Unit) {
     val t = lt
-    Column(Modifier.fillMaxSize().background(t.palette.bg)) {
-        Column(Modifier.fillMaxWidth().background(t.palette.bgAlt)) {
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
+    Column(Modifier.fillMaxSize().background(css.color("sheet") ?: t.palette.bg)) {
+        Column(Modifier.fillMaxWidth().background(css.color("header") ?: t.palette.bgAlt)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -193,7 +205,7 @@ internal fun LegacySheetHost(
     val dialogs = LocalDialogs.current
     when (sheet) {
         LegacySheet.SETTINGS -> LegacySettings(core, profile, onClose, onOpen)
-        LegacySheet.CSS -> LegacyPage("Couleurs et styles", onClose) { item { SettingsSection("vars", core) } }
+        LegacySheet.CSS -> LegacyPage("Couleurs et styles", onClose) { item { app.fluxerhooks.ui.settings.StyleEditor(onDone = onClose) } }
         LegacySheet.JSON -> LegacyPage("JSON", onClose) {
             item {
                 LegacyBox("Importer / exporter en JSON", icon = "code-slash-outline") {
@@ -204,12 +216,10 @@ internal fun LegacySheetHost(
                 }
             }
         }
-        LegacySheet.BOT -> LegacyPage("Mes serveurs", onClose) {
-            item { app.fluxerhooks.ui.editor.ConnectionsContent(model, profile) }
-        }
+        LegacySheet.BOT -> LegacyServersPage(core, model, profile, onClose) { onOpen(LegacySheet.ACCOUNT) }
         LegacySheet.ACCOUNT -> LegacyAccountPage(profile, model, onClose, onOpen, onOpenEditor)
         LegacySheet.DATA -> LegacyDataPage(core, profile, model, onClose, onOpenEditor)
-        LegacySheet.HISTORY -> androidx.compose.runtime.LaunchedEffect(Unit) { dialogs(EditorDialog.History); onClose() }
+        LegacySheet.HISTORY -> LegacyHistoryPage(model, onClose)
     }
 }
 

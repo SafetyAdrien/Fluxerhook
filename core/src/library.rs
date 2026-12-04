@@ -18,6 +18,9 @@ pub struct BackupSummary {
     pub updated_ms: i64,
     pub preview: String,
     pub pinned: bool,
+    /// Dossier de la sauvegarde (absent : sans dossier).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 fn ms(iso: &str) -> i64 {
@@ -60,6 +63,7 @@ impl App {
                 updated_ms: ms(b.updated_at.as_deref().unwrap_or(&b.created_at)),
                 preview: preview(&b.state),
                 pinned: b.pinned,
+                folder: b.folder.clone(),
             })
             .collect();
         out.sort_by_key(|b| (!b.pinned, -b.updated_ms));

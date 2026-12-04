@@ -105,7 +105,7 @@ fun LegacyApp(core: CoreApi, model: EditorModel, updates: UpdateModel) {
     LaunchedEffect(profile.hasUser) { if (profile.hasUser && profile.account == null) profile.loadAccount() }
     var page by remember { mutableStateOf(LegacyStart.page) }
     var tab by remember { mutableStateOf(LegacyStart.tab) }
-    var sheet by remember { mutableStateOf(LegacyStart.sheet) }
+    var sheet by remember { mutableStateOf(if (InterfaceSwitch.consume()) LegacySheet.SETTINGS else LegacyStart.sheet) }
     // page ouverte depuis le profil : à sa fermeture, retour au profil
     var backTo by remember { mutableStateOf<LegacySheet?>(null) }
     fun openSheet(s: LegacySheet?) {
@@ -135,7 +135,7 @@ fun LegacyApp(core: CoreApi, model: EditorModel, updates: UpdateModel) {
         LocalGuild provides model.guild,
         app.fluxerhooks.ui.LocalBottomInset provides 0.dp,
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(app.fluxerhooks.ui.theme.LocalStyleRules.current.color("app") ?: Color.Transparent)) {
             AnimatedContent(
                 page,
                 transitionSpec = {
@@ -156,7 +156,7 @@ fun LegacyApp(core: CoreApi, model: EditorModel, updates: UpdateModel) {
                         Box(Modifier.weight(1f)) {
                             if (tab == "editor") LegacyEditorList(model, profile, editorList, onBrowse = { openSheet(LegacySheet.BOT) })
                             else LegacyPreview(model, profile)
-                            if (tab == "editor") HistoryPill(model, Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 24.dp)) { dialog = EditorDialog.History }
+                            if (tab == "editor") HistoryPill(model, Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 24.dp)) { openSheet(LegacySheet.HISTORY) }
                             PreviewFab(tab == "editor", Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)) {
                                 tab = if (tab == "editor") "preview" else "editor"
                             }
@@ -351,7 +351,7 @@ private fun LegacyTopBar(
     val hasEdits = messages.any { it.reference.isNotBlank() }
     var confirm by remember { mutableStateOf(false) }
     val sendAll = { if (settings?.bool("confirmBeforeSend") == true) confirm = true else model.send() }
-    Column(Modifier.fillMaxWidth().background(t.palette.bgAlt)) {
+    Column(Modifier.fillMaxWidth().background(app.fluxerhooks.ui.theme.LocalStyleRules.current.color("header") ?: t.palette.bgAlt)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

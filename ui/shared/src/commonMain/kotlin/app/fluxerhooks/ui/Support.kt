@@ -32,6 +32,8 @@ sealed interface EditorDialog {
     data object Send : EditorDialog
     data object Templates : EditorDialog
     data object History : EditorDialog
+    /** Guides : bien rédiger ses messages (ancienne app). */
+    data object Guides : EditorDialog
     /** « Ajouter un message » : standard ou Components V2. */
     data object AddMessage : EditorDialog
 }

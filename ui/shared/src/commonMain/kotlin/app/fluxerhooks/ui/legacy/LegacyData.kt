@@ -48,6 +48,10 @@ import app.fluxerhooks.ui.editor.EditorModel
 import app.fluxerhooks.ui.hand
 import app.fluxerhooks.ui.long
 import app.fluxerhooks.ui.profile.BackupRow
+import app.fluxerhooks.ui.profile.FolderBar
+import app.fluxerhooks.ui.profile.FolderRow
+import app.fluxerhooks.ui.profile.MoveToFolderMenu
+import app.fluxerhooks.ui.profile.inFolder
 import app.fluxerhooks.ui.profile.ProfileModel
 import app.fluxerhooks.ui.settings.SettingsSection
 import app.fluxerhooks.ui.str
@@ -70,7 +74,7 @@ internal fun LegacyDataPage(core: CoreApi, profile: ProfileModel, editor: Editor
     val userTemplates = tplList.count { it.bool("builtin") != true }
     LegacyPageFrame(
         "Données", onClose,
-        subtitle = tr("{0} sauvegardes · {1} modèles", "0" to profile.backups.size, "1" to userTemplates),
+        subtitle = tr("{0} sauvegardes · {1} modèles · {2} dossiers", "0" to profile.backups.size, "1" to userTemplates, "2" to profile.folders.size),
         headerRight = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SquareButton("download-outline", tr("Importer"), false) { dialogs(EditorDialog.Import()) }
@@ -125,15 +129,20 @@ private fun Library(
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") }
     var sortByName by remember { mutableStateOf(false) }
+    // dossier affiché : null = tous, "" = sans dossier (les modèles intégrés ne sont dans aucun dossier)
+    var folder by remember { mutableStateOf<String?>(null) }
+    val folders = profile.folders
     val q = query.trim().lowercase()
     val backups = profile.backups
+        .filter { inFolder(it.folder, folder, folders) }
         .filter { q.isEmpty() || it.name.lowercase().contains(q) || it.preview.lowercase().contains(q) }
         .filter { filter == "all" || filter == "backups" || (filter == "pinned" && it.pinned) }
         .let { l -> if (sortByName) l.sortedBy { it.name.lowercase() } else l.sortedWith(compareByDescending<BackupRow> { it.pinned }.thenByDescending { it.updatedMs }) }
     val (mine, builtin) = tplList
         .filter { q.isEmpty() || it.str("name").orEmpty().lowercase().contains(q) || it.str("description").orEmpty().lowercase().contains(q) }
-        .filter { filter == "all" || filter == "templates" }
-        .let { l -> if (sortByName) l.sortedBy { it.str("name").orEmpty().lowercase() } else l }
+        .filter { filter == "all" || filter == "templates" || (filter == "pinned" && it.bool("pinned") == true) }
+        .filter { it.bool("builtin") != true && inFolder(it.str("folder"), folder, folders) || it.bool("builtin") == true && folder == null }
+        .let { l -> if (sortByName) l.sortedBy { it.str("name").orEmpty().lowercase() } else l.sortedByDescending { it.bool("pinned") == true } }
         .partition { it.bool("builtin") != true }
     val total = backups.size + mine.size + builtin.size
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(t.gap)) {
@@ -145,6 +154,7 @@ private fun Library(
                 }
             }
         }
+        item(key = "folders") { FolderBar(profile, folder, { folder = it }) }
         item(key = "count") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr(when (filter) { "backups" -> "Sauvegardes"; "templates" -> "Modèles"; "pinned" -> "Épinglés"; else -> "Tout" }), color = t.text, fontWeight = FontWeight.Black, fontSize = 20.sp)
@@ -154,15 +164,15 @@ private fun Library(
         }
         if (backups.isNotEmpty()) {
             item(key = "h-backups") { SectionHeader("mci:archive-outline", "Sauvegardes", backups.size) }
-            items(backups, key = { "b" + it.id }) { b -> BackupCard(profile, editor, b, onRename, onOpenEditor) }
+            items(backups, key = { "b" + it.id }) { b -> BackupCard(profile, editor, b, folders, onRename, onOpenEditor) }
         }
         if (mine.isNotEmpty()) {
             item(key = "h-mine") { SectionHeader("albums-outline", "Mes modèles", mine.size) }
-            items(mine, key = { "m" + it.str("id") }) { tpl -> TemplateCard(core, editor, tpl, onTemplatesChanged, onOpenEditor) }
+            items(mine, key = { "m" + it.str("id") }) { tpl -> TemplateCard(core, profile, editor, tpl, onTemplatesChanged, onOpenEditor) }
         }
         if (builtin.isNotEmpty()) {
             item(key = "h-builtin") { SectionHeader("sparkles-outline", "Modèles intégrés", builtin.size) }
-            items(builtin, key = { "t" + it.str("id") }) { tpl -> TemplateCard(core, editor, tpl, onTemplatesChanged, onOpenEditor) }
+            items(builtin, key = { "t" + it.str("id") }) { tpl -> TemplateCard(core, profile, editor, tpl, onTemplatesChanged, onOpenEditor) }
         }
         if (total == 0) {
             item(key = "empty") {
@@ -214,13 +224,15 @@ private fun LibraryCard(icon: String, accentIcon: Boolean, title: String, meta: 
 }
 
 @Composable
-private fun BackupCard(profile: ProfileModel, editor: EditorModel, b: BackupRow, onRename: (Pair<String?, String>) -> Unit, onOpenEditor: () -> Unit) {
+private fun BackupCard(profile: ProfileModel, editor: EditorModel, b: BackupRow, folders: List<FolderRow>, onRename: (Pair<String?, String>) -> Unit, onOpenEditor: () -> Unit) {
     val clip = LocalClipboardManager.current
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var moving by remember { mutableStateOf(false) }
     val date = if (b.updatedMs > 0) app.fluxerhooks.ui.previewTimeLabel(b.updatedMs) else null
+    val folderName = folders.firstOrNull { it.id == b.folder }?.name
     LibraryCard(
         "mci:archive-arrow-down-outline", false, (if (b.pinned) "📌 " else "") + b.name,
-        listOfNotNull(tr(if (b.messageCount > 1) "{0} messages" else "{0} message", "0" to b.messageCount), date).joinToString(" · "),
+        listOfNotNull(tr(if (b.messageCount > 1) "{0} messages" else "{0} message", "0" to b.messageCount), date, folderName?.let { "📁 $it" }).joinToString(" · "),
         b.preview, onClick = { if (editor.loadBackup(b.id) == null) onOpenEditor() },
     ) { dismiss ->
         DMenuItem("Charger dans l'éditeur", Ic.Download, { dismiss(); if (editor.loadBackup(b.id) == null) onOpenEditor() })
@@ -233,6 +245,8 @@ private fun BackupCard(profile: ProfileModel, editor: EditorModel, b: BackupRow,
         MenuDivider()
         DMenuItem("Renommer", Ic.Edit, { dismiss(); onRename(b.id to b.name) })
         MenuDivider()
+        DMenuItem("Déplacer vers un dossier", Ic.Folder, { dismiss(); moving = true })
+        MenuDivider()
         DMenuItem("Copier le JSON", Ic.Duplicate, {
             dismiss(); profile.exportBackup(b.id)?.let { clip.setText(AnnotatedString(it)); editor.notice = app.fluxerhooks.ui.editor.Notice(true, tr("JSON copié")) }
         })
@@ -240,12 +254,15 @@ private fun BackupCard(profile: ProfileModel, editor: EditorModel, b: BackupRow,
         DMenuItem("Supprimer", Ic.Delete, { dismiss(); confirm = tr("Supprimer définitivement « {0} » ?", "0" to b.name) to { profile.deleteBackup(b.id) } }, danger = true)
     }
     confirm?.let { (text, action) -> ConfirmDialog(text, "", confirm = "Confirmer", onConfirm = action, onDismiss = { confirm = null }) }
+    if (moving) MoveToFolderMenu(profile, b.folder, true, { moving = false }) { f -> profile.moveBackup(b.id, f) }
 }
 
 @Composable
-private fun TemplateCard(core: CoreApi, editor: EditorModel, tpl: JsonObject, onChanged: () -> Unit, onOpenEditor: () -> Unit) {
+private fun TemplateCard(core: CoreApi, profile: ProfileModel, editor: EditorModel, tpl: JsonObject, onChanged: () -> Unit, onOpenEditor: () -> Unit) {
     val id = tpl.str("id").orEmpty()
     val builtin = tpl.bool("builtin") == true
+    val pinned = tpl.bool("pinned") == true
+    var moving by remember { mutableStateOf(false) }
     var choose by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val count = tpl.long("messageCount") ?: 0
@@ -254,7 +271,7 @@ private fun TemplateCard(core: CoreApi, editor: EditorModel, tpl: JsonObject, on
         if (err != null) editor.notice = app.fluxerhooks.ui.editor.Notice(false, err) else onOpenEditor()
     }
     LibraryCard(
-        tpl.str("icon") ?: "document-text-outline", true, tpl.str("name").orEmpty(),
+        tpl.str("icon") ?: "document-text-outline", true, (if (pinned) "📌 " else "") + tpl.str("name").orEmpty(),
         tr(if (count > 1) "{0} messages" else "{0} message", "0" to count), tpl.str("description"),
         onClick = { choose = true },
     ) { dismiss ->
@@ -263,9 +280,14 @@ private fun TemplateCard(core: CoreApi, editor: EditorModel, tpl: JsonObject, on
         DMenuItem("Ajouter à la suite", Ic.Add, { dismiss(); use(true) })
         if (!builtin) {
             MenuDivider()
+            DMenuItem(if (pinned) "Désépingler" else "Épingler", Ic.PushPin, { dismiss(); profile.pinTemplate(id, !pinned); onChanged() })
+            MenuDivider()
+            DMenuItem("Déplacer vers un dossier", Ic.Folder, { dismiss(); moving = true })
+            MenuDivider()
             DMenuItem("Supprimer", Ic.Delete, { dismiss(); confirmDelete = true }, danger = true)
         }
     }
+    if (moving) MoveToFolderMenu(profile, tpl.str("folder"), true, { moving = false }) { f -> profile.moveTemplate(id, f); onChanged() }
     if (choose) {
         DDialog(tpl.str("name").orEmpty(), { choose = false }, confirmText = "Remplacer les messages", onConfirm = { choose = false; use(false) }) {
             tpl.str("description")?.takeIf { it.isNotBlank() }?.let { app.fluxerhooks.ui.Hint(it) }

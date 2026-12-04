@@ -227,6 +227,7 @@ open class RustCore(
     override fun docInsertJson(arrayPath: String, json: String, index: Long) = core { raw.docInsertJson(arrayPath, json, index).toState() }
     override fun docHistoryJson(): String = safe("[]") { raw.docHistoryJson() }
     override fun docGoTo(offset: Long) = core { raw.docGoTo(offset).toState() }
+    override fun docClearHistory() = core { raw.docClearHistory().toState() }
     override fun docAttachFile(index: Int, sourcePath: String, name: String, mime: String) =
         core { raw.docAttachFile(index.toUInt(), sourcePath, name, mime).toState() }
     override fun docAppend(text: String) = core { raw.docAppend(text).toState() }
@@ -263,6 +264,18 @@ open class RustCore(
     override fun pinBackup(id: String, pinned: Boolean) = core { raw.pinBackup(id, pinned) }
     override fun loadBackup(id: String) = core { raw.loadBackup(id).toState() }
     override fun exportBackupJson(id: String): String = core { raw.exportBackupJson(id) }
+
+    override suspend fun browseGuilds(bot: Boolean): String = core { raw.browseGuilds(bot) }
+    override suspend fun browseGuild(bot: Boolean, guildId: String): String = core { raw.browseGuild(bot, guildId) }
+    override suspend fun browseChannel(bot: Boolean, channelId: String): String = core { raw.browseChannel(bot, channelId) }
+    override suspend fun createChannelWebhook(bot: Boolean, channelId: String, name: String): String = core { raw.createChannelWebhook(bot, channelId, name) }
+
+    override fun foldersJson(): String = safe("[]") { raw.foldersJson() }
+    override fun createFolder(name: String, color: String): String = core { raw.createFolder(name, color) }
+    override fun renameFolder(id: String, name: String, color: String?) = core { raw.renameFolder(id, name, color) }
+    override fun deleteFolder(id: String) = core { raw.deleteFolder(id) }
+    override fun setItemFolder(kind: String, id: String, folder: String?) = core { raw.setItemFolder(kind, id, folder) }
+    override fun pinTemplate(id: String, pinned: Boolean) = core { raw.pinTemplate(id, pinned) }
 
     override fun botSystemsJson(): String = safe("[]") { raw.botSystemsJson() }
     override suspend fun botGuildData(guildId: String): String = core { raw.botGuildData(guildId) }

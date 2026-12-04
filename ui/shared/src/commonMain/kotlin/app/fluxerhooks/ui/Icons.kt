@@ -61,6 +61,7 @@ import com.adamglin.phosphoricons.bold.FileText as FileTextBold
 import com.adamglin.phosphoricons.bold.Files as FilesBold
 import com.adamglin.phosphoricons.bold.FilmStrip as FilmStripBold
 import com.adamglin.phosphoricons.bold.Flag as FlagBold
+import com.adamglin.phosphoricons.bold.FolderOpen as FolderOpenBold
 import com.adamglin.phosphoricons.bold.FloppyDisk as FloppyDiskBold
 import com.adamglin.phosphoricons.bold.GameController as GameControllerBold
 import com.adamglin.phosphoricons.bold.GearSix as GearSixBold
@@ -324,6 +325,7 @@ object Ic {
     val ArrowDown: ImageVector get() = PhosphorIcons.Bold.ArrowDownBold
     val Backup: ImageVector get() = PhosphorIcons.Bold.BookmarkSimpleBold
     val NoColor: ImageVector get() = PhosphorIcons.Bold.DropSlashBold
+    val Folder: ImageVector get() = PhosphorIcons.Bold.FolderOpenBold
 
     /* catégories du sélecteur d'émojis : versions pleines */
     val EmojiUsed: ImageVector get() = PhosphorIcons.Fill.ClockCounterClockwiseFill

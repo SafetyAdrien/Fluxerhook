@@ -102,7 +102,7 @@ private val iconNames: Map<ImageVector, String> by lazy {
         Ic.CompGallery to "images-outline", Ic.CompSeparator to "remove-outline", Ic.CompFile to "attach",
         Ic.CompButtons to "hand-left-outline", Ic.CompSelect to "chevron-down-circle-outline", Ic.Backup to "mci:archive-outline",
         Ic.Grip to "reorder-three-outline", Ic.Wrench to "construct-outline", Ic.Chart to "stats-chart-outline",
-        Ic.Crown to "ribbon-outline", Ic.Gif to "mci:file-gif-box", Ic.Synced to "cloud-done-outline", Ic.NoColor to "close-circle-outline",
+        Ic.Crown to "ribbon-outline", Ic.Gif to "mci:file-gif-box", Ic.Synced to "cloud-done-outline", Ic.NoColor to "close-circle-outline", Ic.Folder to "folder-open-outline",
     )
 }
 
@@ -143,20 +143,21 @@ fun LegacyBox(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = lt
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
     val surface2 = level % 2 == 1
-    val shape = RoundedCornerShape(t.radius)
+    val shape = RoundedCornerShape(css.size("box", "borderRadius")?.dp ?: t.radius)
     val borderColor = when {
         dragging -> t.accent
         severity == Severity.ERROR -> t.danger
         severity == Severity.WARNING -> t.warning
-        else -> t.border
+        else -> css.color("box", "borderColor") ?: t.border
     }
     Column(
         modifier
             .fillMaxWidth()
             .then(if (dragging) Modifier.shadow(10.dp, shape, clip = false) else Modifier)
             .clip(shape)
-            .background(if (surface2) t.surface2 else t.surface)
+            .background(if (surface2) css.color("box-nested") ?: t.surface2 else css.color("box") ?: t.surface)
             .border(if (severity != null || dragging) 1.dp else Dp.Hairline, borderColor, shape)
             .then(
                 if (accent != null) Modifier.drawBehind {
@@ -177,10 +178,13 @@ fun LegacyBox(
                 if (onToggle != null) LIcon(if (open) "chevron-down" else "chevron-forward", 18.dp, t.textMuted)
                 if (icon != null) LNamedIcon(icon, 18.dp, accent ?: t.accent)
                 Column(Modifier.weight(1f)) {
-                    Text(tr(title), color = t.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        tr(title), color = css.color("title", "color") ?: t.text, fontWeight = FontWeight.Bold,
+                        fontSize = css.size("title", "fontSize")?.sp ?: 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
-                            tr(subtitle), color = t.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            tr(subtitle), color = css.color("subtitle", "color") ?: t.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 1.dp),
                         )
                     }
@@ -216,9 +220,10 @@ fun LegacyBadge(text: String, color: Color? = null) {
 @Composable
 fun LegacySectionLabel(text: String, modifier: Modifier = Modifier, right: @Composable RowScope.() -> Unit = {}) {
     val t = lt
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
     Row(modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            tr(text).uppercase(), color = t.textMuted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp,
+            tr(text).uppercase(), color = css.color("label", "color") ?: t.textMuted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp,
             modifier = Modifier.weight(1f),
         )
         right()
@@ -240,25 +245,26 @@ fun LegacyButton(
     loading: Boolean = false,
 ) {
     val t = lt
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
     val bg = when (kind) {
-        BtnKind.BRAND -> t.accent
+        BtnKind.BRAND -> css.color("button-primary") ?: t.accent
         BtnKind.DANGER -> t.danger
         BtnKind.SUCCESS -> t.success
-        BtnKind.SECONDARY -> t.surface2
+        BtnKind.SECONDARY -> css.color("button") ?: t.surface2
         BtnKind.GHOST -> Color.Transparent
     }
     val fg = when (kind) {
         BtnKind.BRAND -> t.onAccent
         BtnKind.DANGER, BtnKind.SUCCESS -> Color.White
         BtnKind.GHOST -> t.accent
-        BtnKind.SECONDARY -> t.text
+        BtnKind.SECONDARY -> css.color("button-text", "color") ?: t.text
     }
     val active = enabled && !loading
     Row(
         modifier
             .heightIn(min = if (small) 34.dp else 44.dp)
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(RoundedCornerShape(t.radiusSm))
+            .clip(RoundedCornerShape(css.size("button", "borderRadius")?.dp ?: t.radiusSm))
             .background(bg)
             .hand(active).clickable(enabled = active, onClick = onClick)
             .padding(horizontal = if (small) 10.dp else 16.dp),
@@ -348,8 +354,9 @@ fun LegacyToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit
 fun <T> LegacySegmented(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, modifier: Modifier = Modifier, icons: List<String?>? = null) {
     val t = lt
     val surface2 = LocalLegacySurface2.current
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(t.radiusSm)).background(if (surface2) t.surface else t.surface2).padding(3.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(t.radiusSm)).background(css.color("segmented") ?: if (surface2) t.surface else t.surface2).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         options.forEachIndexed { i, (value, label) ->
@@ -377,11 +384,12 @@ fun <T> LegacySegmented(options: List<Pair<T, String>>, selected: T?, onSelect: 
 fun LegacyChip(label: String, selected: Boolean, onClick: () -> Unit, color: Color? = null, icon: String? = null) {
     val t = lt
     val on = color ?: t.accent
+    val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
     Row(
         Modifier
             .heightIn(min = 32.dp)
             .clip(CircleShape)
-            .background(if (selected) on else t.surface2)
+            .background(if (selected) on else css.color("chip") ?: t.surface2)
             .border(1.dp, if (selected) on else t.border, CircleShape)
             .hand().clickable(onClick = onClick)
             .padding(horizontal = 12.dp),

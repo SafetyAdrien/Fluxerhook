@@ -158,6 +158,126 @@ pub struct Document {
     undo_at: Vec<i64>,
     redo_at: Vec<i64>,
     doc_at: i64,
+    /// Ce qui a mené à chaque état (piles et état actuel), pour l'historique.
+    undo_why: Vec<StepLabel>,
+    redo_why: Vec<StepLabel>,
+    doc_why: StepLabel,
+}
+
+/// Ce qu'a fait une étape : genre (edit, add, remove, move, restore, initial), texte français
+/// à traduire (avec {0}, {1}) et ses valeurs.
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
+pub struct StepLabel {
+    pub kind: String,
+    pub label: String,
+    pub args: Vec<String>,
+}
+
+fn why(kind: &str, label: &str, args: &[usize]) -> StepLabel {
+    StepLabel { kind: kind.into(), label: label.into(), args: args.iter().map(|n| n.to_string()).collect() }
+}
+
+fn ids(v: Option<&Value>) -> Vec<String> {
+    v.and_then(Value::as_array).into_iter().flatten().map(|x| x.get("id").and_then(Value::as_str).unwrap_or_default().to_string()).collect()
+}
+
+fn count(v: Option<&Value>) -> usize {
+    v.and_then(Value::as_array).map_or(0, Vec::len)
+}
+
+/// Décrit le passage de `a` à `b` (première différence trouvée).
+fn describe(a: &Value, b: &Value) -> StepLabel {
+    let (ma, mb) = (a.get("messages"), b.get("messages"));
+    let (na, nb) = (count(ma), count(mb));
+    if nb > na {
+        return why("add", "Message {0} ajouté", &[nb]);
+    }
+    if nb < na {
+        return why("remove", "Message supprimé", &[]);
+    }
+    if ids(ma) != ids(mb) {
+        let (sa, sb) = (ids(ma), ids(mb));
+        let mut x = sa.clone();
+        x.sort();
+        let mut y = sb.clone();
+        y.sort();
+        if x == y {
+            return why("move", "Messages réordonnés", &[]);
+        }
+    }
+    let (ta, tb) = (a.get("targets"), b.get("targets"));
+    if ta != tb {
+        return match count(tb).cmp(&count(ta)) {
+            std::cmp::Ordering::Greater => why("add", "Destination ajoutée", &[]),
+            std::cmp::Ordering::Less => why("remove", "Destination retirée", &[]),
+            std::cmp::Ordering::Equal => why("edit", "Destinations modifiées", &[]),
+        };
+    }
+    let empty = vec![];
+    let la = ma.and_then(Value::as_array).unwrap_or(&empty);
+    let lb = mb.and_then(Value::as_array).unwrap_or(&empty);
+    for (i, (x, y)) in la.iter().zip(lb).enumerate() {
+        if x == y {
+            continue;
+        }
+        let n = i + 1;
+        let (ea, eb) = (x.get("embeds"), y.get("embeds"));
+        if count(eb) > count(ea) {
+            return why("add", "Embed ajouté au message {0}", &[n]);
+        }
+        if count(eb) < count(ea) {
+            return why("remove", "Embed retiré du message {0}", &[n]);
+        }
+        let (ca, cb) = (x.get("components"), y.get("components"));
+        if count(cb) > count(ca) {
+            return why("add", "Composant ajouté au message {0}", &[n]);
+        }
+        if count(cb) < count(ca) {
+            return why("remove", "Composant retiré du message {0}", &[n]);
+        }
+        if count(x.get("attachments")) != count(y.get("attachments")) {
+            return why("edit", "Fichiers du message {0} modifiés", &[n]);
+        }
+        if ea != eb {
+            let (lea, leb) = (ea.and_then(Value::as_array).unwrap_or(&empty), eb.and_then(Value::as_array).unwrap_or(&empty));
+            if ids(ea) != ids(eb) {
+                return why("move", "Embeds du message {0} réordonnés", &[n]);
+            }
+            for (j, (p, q)) in lea.iter().zip(leb).enumerate() {
+                if p == q {
+                    continue;
+                }
+                let (fa, fb) = (count(p.get("fields")), count(q.get("fields")));
+                if fb > fa {
+                    return why("add", "Champ ajouté à l'embed {1} du message {0}", &[n, j + 1]);
+                }
+                if fb < fa {
+                    return why("remove", "Champ retiré de l'embed {1} du message {0}", &[n, j + 1]);
+                }
+                return why("edit", "Embed {1} du message {0} modifié", &[n, j + 1]);
+            }
+        }
+        if ca != cb {
+            return why("edit", "Composants du message {0} modifiés", &[n]);
+        }
+        if x.get("content") != y.get("content") {
+            return why("edit", "Contenu du message {0} modifié", &[n]);
+        }
+        if x.get("username") != y.get("username") || x.get("avatar_url") != y.get("avatar_url") {
+            return why("edit", "Profil du message {0} modifié", &[n]);
+        }
+        if ["thread_id", "thread_name", "applied_tags", "_thread", "threadMode"].iter().any(|k| x.get(*k) != y.get(*k)) {
+            return why("edit", "Destination du message {0} modifiée", &[n]);
+        }
+        if x.get("reference") != y.get("reference") {
+            return why("edit", "Modification d'un message envoyé ({0})", &[n]);
+        }
+        if x.get("_name") != y.get("_name") {
+            return why("edit", "Message {0} renommé", &[n]);
+        }
+        return why("edit", "Options du message {0} modifiées", &[n]);
+    }
+    why("edit", "Brouillon modifié", &[])
 }
 
 /// Étape de l'historique : `offset` < 0 pour annuler, > 0 pour rétablir, 0 pour l'état actuel.
@@ -169,14 +289,17 @@ pub struct HistoryStep {
     pub messages: u32,
     pub embeds: u32,
     pub chars: u32,
+    /// Ce qu'a fait l'étape qui a mené à cet état.
+    #[serde(flatten)]
+    pub why: StepLabel,
 }
 
-fn step(offset: i64, at_ms: i64, doc: &Value) -> HistoryStep {
+fn step(offset: i64, at_ms: i64, doc: &Value, why: &StepLabel) -> HistoryStep {
     let messages = doc.get("messages").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
     let len = |v: Option<&Value>| v.and_then(Value::as_str).map_or(0, |s| s.chars().count() as u32);
     let embeds: Vec<&Value> = messages.iter().flat_map(|m| m.get("embeds").and_then(Value::as_array).into_iter().flatten()).collect();
     let chars = messages.iter().map(|m| len(m.get("content"))).sum::<u32>() + embeds.iter().map(|e| len(e.get("title")) + len(e.get("description"))).sum::<u32>();
-    HistoryStep { offset, at_ms, messages: messages.len() as u32, embeds: embeds.len() as u32, chars }
+    HistoryStep { offset, at_ms, messages: messages.len() as u32, embeds: embeds.len() as u32, chars, why: why.clone() }
 }
 
 fn now_ms() -> i64 {
@@ -189,7 +312,19 @@ impl Document {
             doc = blank_doc();
         }
         assign_ids(&mut doc);
-        Self { doc, undo: vec![], redo: vec![], last_text_edit: None, revision: 1, undo_at: vec![], redo_at: vec![], doc_at: now_ms() }
+        Self {
+            doc,
+            undo: vec![],
+            redo: vec![],
+            last_text_edit: None,
+            revision: 1,
+            undo_at: vec![],
+            redo_at: vec![],
+            doc_at: now_ms(),
+            undo_why: vec![],
+            redo_why: vec![],
+            doc_why: why("initial", "Début de la session", &[]),
+        }
     }
 
     pub fn can_undo(&self) -> bool {
@@ -208,26 +343,51 @@ impl Document {
             self.last_text_edit = Some((path.to_string(), Instant::now()));
             self.redo.clear();
             self.redo_at.clear();
+            self.redo_why.clear();
             return;
         }
         self.last_text_edit = text_path.map(|p| (p.to_string(), Instant::now()));
         self.undo.push(self.doc.clone());
         self.undo_at.push(self.doc_at);
+        self.undo_why.push(self.doc_why.clone());
         if self.undo.len() > MAX_UNDO {
             self.undo.remove(0);
             self.undo_at.remove(0);
+            self.undo_why.remove(0);
         }
         self.redo.clear();
         self.redo_at.clear();
+        self.redo_why.clear();
     }
 
     /// Toutes les étapes, de la plus ancienne à la plus récente (annulables, actuelle, rétablissables).
     pub fn history(&self) -> Vec<HistoryStep> {
         let n = self.undo.len() as i64;
-        let mut out: Vec<HistoryStep> = self.undo.iter().zip(&self.undo_at).enumerate().map(|(i, (d, at))| step(i as i64 - n, *at, d)).collect();
-        out.push(step(0, self.doc_at, &self.doc));
-        out.extend(self.redo.iter().zip(&self.redo_at).rev().enumerate().map(|(i, (d, at))| step(i as i64 + 1, *at, d)));
+        let blank = StepLabel::default();
+        let mut out: Vec<HistoryStep> = self
+            .undo
+            .iter()
+            .zip(&self.undo_at)
+            .enumerate()
+            .map(|(i, (d, at))| step(i as i64 - n, *at, d, self.undo_why.get(i).unwrap_or(&blank)))
+            .collect();
+        out.push(step(0, self.doc_at, &self.doc, &self.doc_why));
+        let r = self.redo.len();
+        out.extend(self.redo.iter().zip(&self.redo_at).rev().enumerate().map(|(i, (d, at))| step(i as i64 + 1, *at, d, self.redo_why.get(r - 1 - i).unwrap_or(&blank))));
         out
+    }
+
+    /// Vide l'historique : l'état actuel devient le point de départ.
+    pub fn clear_history(&mut self) {
+        self.undo.clear();
+        self.undo_at.clear();
+        self.undo_why.clear();
+        self.redo.clear();
+        self.redo_at.clear();
+        self.redo_why.clear();
+        self.last_text_edit = None;
+        self.doc_why = why("initial", "Nouveau point de départ", &[]);
+        self.revision += 1;
     }
 
     /// Va à l'étape `offset` (négatif : annuler autant de fois ; positif : rétablir).
@@ -248,7 +408,9 @@ impl Document {
         if next == self.doc {
             return Ok(());
         }
+        let label = describe(&self.doc, &next);
         self.checkpoint(text_path);
+        self.doc_why = label;
         self.doc = next;
         self.doc_at = now_ms();
         self.revision += 1;
@@ -389,6 +551,7 @@ impl Document {
     pub fn replace(&mut self, mut doc: Value) {
         assign_ids(&mut doc);
         self.checkpoint(None);
+        self.doc_why = why("restore", "Brouillon remplacé", &[]);
         self.doc = doc;
         self.doc_at = now_ms();
         self.revision += 1;
@@ -398,6 +561,7 @@ impl Document {
         let Some(prev) = self.undo.pop() else { return false };
         self.redo.push(std::mem::replace(&mut self.doc, prev));
         self.redo_at.push(std::mem::replace(&mut self.doc_at, self.undo_at.pop().unwrap_or_default()));
+        self.redo_why.push(std::mem::replace(&mut self.doc_why, self.undo_why.pop().unwrap_or_default()));
         self.last_text_edit = None;
         self.revision += 1;
         true
@@ -407,6 +571,7 @@ impl Document {
         let Some(next) = self.redo.pop() else { return false };
         self.undo.push(std::mem::replace(&mut self.doc, next));
         self.undo_at.push(std::mem::replace(&mut self.doc_at, self.redo_at.pop().unwrap_or_default()));
+        self.undo_why.push(std::mem::replace(&mut self.doc_why, self.redo_why.pop().unwrap_or_default()));
         self.last_text_edit = None;
         self.revision += 1;
         true
@@ -547,6 +712,29 @@ mod history_tests {
         assert_eq!(h[3].chars, 3);
         d.go_to(2);
         assert_eq!(d.doc["messages"][0]["content"], "abc");
+    }
+
+    #[test]
+    fn history_steps_say_what_changed() {
+        let mut d = Document::new(blank_doc());
+        d.set("/messages/0/content", "a".into()).unwrap();
+        d.insert("/messages/0/embeds", -1, template("embed").unwrap()).unwrap();
+        d.insert("/messages", -1, template("message").unwrap()).unwrap();
+        let h = d.history();
+        let labels: Vec<_> = h.iter().map(|s| (s.why.kind.as_str(), s.why.label.as_str(), s.why.args.clone())).collect();
+        assert_eq!(labels[0], ("initial", "Début de la session", vec![]));
+        assert_eq!(labels[1], ("edit", "Contenu du message {0} modifié", vec!["1".to_string()]));
+        assert_eq!(labels[2], ("add", "Embed ajouté au message {0}", vec!["1".to_string()]));
+        assert_eq!(labels[3], ("add", "Message {0} ajouté", vec!["2".to_string()]));
+        // annuler garde l'étiquette de l'étape rétablissable
+        d.undo();
+        let h = d.history();
+        assert_eq!(h.last().unwrap().why.label, "Message {0} ajouté");
+        assert_eq!(h.last().unwrap().offset, 1);
+        d.clear_history();
+        let h = d.history();
+        assert_eq!(h.len(), 1);
+        assert_eq!(h[0].why.kind, "initial");
     }
 }
 

@@ -629,15 +629,17 @@ private fun PreviewPanel(model: EditorModel, profile: ProfileModel, ds: DesktopS
         }
         HorizontalDivider(color = dc.divider)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            PreviewPane(
-                model.messagesJson,
-                Modifier.fillMaxSize(),
-                profile = previewProfile(model, profile),
-                display = display,
-                // même règle que l'envoi : destination forum, ou inconnue (le titre crée alors un post)
-                isForum = model.forumDestination != null || !model.destinationKnown,
-                forumTags = model.forumDestination?.tags.orEmpty(),
-            )
+            app.fluxerhooks.ui.theme.PreviewStyle {
+                PreviewPane(
+                    model.messagesJson,
+                    Modifier.fillMaxSize(),
+                    profile = previewProfile(model, profile),
+                    display = display,
+                    // même règle que l'envoi : destination forum, ou inconnue (le titre crée alors un post)
+                    isForum = model.forumDestination != null || !model.destinationKnown,
+                    forumTags = model.forumDestination?.tags.orEmpty(),
+                )
+            }
         }
     }
 }

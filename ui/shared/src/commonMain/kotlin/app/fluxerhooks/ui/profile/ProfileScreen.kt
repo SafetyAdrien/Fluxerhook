@@ -520,11 +520,16 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
     var naming by remember { mutableStateOf<Pair<String?, String>?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var menuFor by remember { mutableStateOf<BackupRow?>(null) }
+    var moving by remember { mutableStateOf<BackupRow?>(null) }
+    // dossier affiché : null = tous, "" = sans dossier
+    var folder by remember { mutableStateOf<String?>(null) }
+    val shown = model.backups.filter { inFolder(it.folder, folder, model.folders) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         DButton("Sauvegarder l'éditeur actuel", { naming = null to "" }, icon = Ic.Save, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
         Hint("Les sauvegardes sont gardées sur cet appareil (et sur tes appareils liés). Exporte-les en JSON pour les partager.")
-        if (model.backups.isEmpty()) {
+        FolderBar(model, folder, { folder = it })
+        if (shown.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ThingIcon(Ic.Bookmarks, 64.dp, dc.bgSecondary, dc.interactive)
                 Spacer(Modifier.height(12.dp))
@@ -532,7 +537,7 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
                 Hint("Garde tes messages favoris ici pour les renvoyer plus tard.", Modifier.padding(top = 4.dp))
             }
         }
-        for (b in model.backups) key(b.id) {
+        for (b in shown) key(b.id) {
             Row(
                 Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
                     .hand().clickable {
@@ -564,6 +569,8 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
             MenuDivider()
             DMenuItem("Renommer", Ic.Edit, { menuFor = null; naming = b.id to b.name })
             MenuDivider()
+            DMenuItem("Déplacer vers un dossier", Ic.Folder, { menuFor = null; moving = b })
+            MenuDivider()
             DMenuItem("Copier le JSON", Ic.Duplicate, {
                 menuFor = null; model.exportBackup(b.id)?.let { clip.setText(androidx.compose.ui.text.AnnotatedString(it)); toast("JSON copié") }
             })
@@ -571,10 +578,13 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
             DMenuItem("Supprimer", Ic.Delete, { menuFor = null; confirm = "Supprimer définitivement « ${b.name} » ?" to { model.deleteBackup(b.id) } }, danger = true)
         }
     }
+    moving?.let { b -> MoveToFolderMenu(model, b.folder, true, { moving = null }) { f -> model.moveBackup(b.id, f) } }
     naming?.let { (id, initial) ->
         var name by remember { mutableStateOf(initial) }
         DDialog(if (id == null) "Nouvelle sauvegarde" else "Renommer", { naming = null }, confirmText = "Enregistrer", onConfirm = {
-            if (id == null) model.saveBackup(name) else model.renameBackup(id, name)
+            // une nouvelle sauvegarde va dans le dossier affiché
+            if (id == null) model.saveBackup(name)?.let { nid -> folder?.takeIf { it.isNotEmpty() }?.let { f -> model.moveBackup(nid, f) } }
+            else model.renameBackup(id, name)
             naming = null
         }) { DField(name, { name = it }, "Nom", placeholder = "Annonce du serveur") }
     }

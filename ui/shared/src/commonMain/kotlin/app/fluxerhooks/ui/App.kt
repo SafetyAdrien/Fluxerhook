@@ -80,6 +80,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.fluxerhooks.ui.legacy.dcolors
+import app.fluxerhooks.ui.theme.styleRules
+import app.fluxerhooks.ui.theme.withRules
 import androidx.compose.ui.unit.sp
 import app.fluxerhooks.ui.editor.EditorModel
 import app.fluxerhooks.ui.editor.EditorPane
@@ -155,7 +157,8 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
         app.fluxerhooks.ui.legacy.legacyTokens(
             settings.str("theme", "dark"), systemDark, settings.str("accent", "#4641D9"), settings.num("radius", 12.0),
             settings.str("density", "comfortable"),
-            wallpaperUri?.let { (wallpaper["surfaceOpacity"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull()?.coerceIn(0.55f, 1f) ?: 0.85f },
+            vars = (settings.json["themeVars"] as? kotlinx.serialization.json.JsonObject)?.takeIf { settings.bool("customCssEnabled", true) },
+            wallpaperOpacity = wallpaperUri?.let { (wallpaper["surfaceOpacity"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull()?.coerceIn(0.55f, 1f) ?: 0.85f },
         )
     }
     val colors = if (legacyTokens != null) remember(legacyTokens) {
@@ -168,6 +171,8 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
                 ?.mapNotNull { (k, v) -> (v as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.let { k to it.content } }?.toMap().orEmpty()
             c = c.withVars(vars)
         }
+        // « Couleurs et styles » : fond de l'application et des fenêtres
+        c = c.withRules(styleRules(settings.json))
         if (wallpaperUri != null) {
             val opacity = (wallpaper["surfaceOpacity"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull() ?: 0.85f
             c = c.withWallpaper(opacity.coerceIn(0.55f, 1f))
@@ -186,6 +191,7 @@ fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
         val dc = Dc.c
         CompositionLocalProvider(
             app.fluxerhooks.ui.legacy.LocalLegacy provides legacyTokens,
+            app.fluxerhooks.ui.theme.LocalStyleRules provides remember(settings.json) { app.fluxerhooks.ui.theme.styleRules(settings.json) },
             LocalSettings provides settings,
             LocalToast provides toast,
             app.fluxerhooks.ui.updates.LocalUpdates provides updates,
@@ -233,7 +239,8 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
     val openDialog = remember { { d: EditorDialog -> dialog = d } }
     val scope = rememberCoroutineScope()
     val profile = remember { app.fluxerhooks.ui.profile.ProfileModel(core, scope) }
-    var settingsOpen by remember { mutableStateOf(false) }
+    // ouverts d'emblée quand on arrive d'un changement d'interface (Paramètres › Apparence)
+    var settingsOpen by remember { mutableStateOf(app.fluxerhooks.ui.legacy.InterfaceSwitch.consume()) }
     // « À propos » demandé d'ailleurs (popup de mise à jour) : cible et compteur (même cible deux fois).
     var settingsJump by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val goToAbout = { settingsOpen = true; settingsJump = "about" to ((settingsJump?.second ?: 0) + 1) }
@@ -283,6 +290,8 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
         FloatingTabBar(section, model.errorCount, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { section = it }
     }
 
+    // retour d'Android : ferme les paramètres
+    app.fluxerhooks.ui.legacy.LegacyBackHandler(settingsOpen) { settingsOpen = false; settingsJump = null }
     if (settingsOpen) {
         Box(Modifier.fillMaxSize()) {
             app.fluxerhooks.ui.settings.SettingsScreen(core, jump = settingsJump) { settingsOpen = false; settingsJump = null }
@@ -310,6 +319,8 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
         DMenuItem("Modèles", Ic.Templates, { menu = false; dialog = EditorDialog.Templates })
         MenuDivider()
         DMenuItem("Historique", Ic.Restore, { menu = false; dialog = EditorDialog.History })
+        MenuDivider()
+        DMenuItem("Guides", Ic.About, { menu = false; dialog = EditorDialog.Guides })
         MenuDivider()
         DMenuItem("Importer", Ic.Import, { menu = false; dialog = EditorDialog.Import() })
         DMenuItem("Exporter", Ic.Export, { menu = false; dialog = EditorDialog.Export })
@@ -350,6 +361,7 @@ internal fun EditorOverlays(
         EditorDialog.Send -> app.fluxerhooks.ui.editor.SendSheet(model, closeDialog)
         EditorDialog.Templates -> app.fluxerhooks.ui.editor.TemplatesSheet(model, core, closeDialog)
         EditorDialog.History -> app.fluxerhooks.ui.editor.HistorySheet(model, closeDialog)
+        EditorDialog.Guides -> app.fluxerhooks.ui.editor.GuidesSheet(model, closeDialog)
         EditorDialog.AddMessage -> app.fluxerhooks.ui.editor.AddMessageDialog(model, closeDialog)
     }
 }
@@ -562,6 +574,7 @@ private fun PreviewSheet(model: EditorModel, profile: app.fluxerhooks.ui.profile
                 IconAction(Ic.Close, "Fermer l'aperçu", onDismiss)
             }
             HorizontalDivider(color = dc.divider)
+            app.fluxerhooks.ui.theme.PreviewStyle {
             PreviewPane(
                 model.messagesJson, Modifier.weight(1f),
                 profile = previewProfile(model, profile),
@@ -569,6 +582,7 @@ private fun PreviewSheet(model: EditorModel, profile: app.fluxerhooks.ui.profile
                 isForum = model.forumDestination != null || !model.destinationKnown,
                 forumTags = model.forumDestination?.tags.orEmpty(),
             )
+            }
         }
     }
 }

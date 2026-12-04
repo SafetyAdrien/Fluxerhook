@@ -41,6 +41,8 @@ interface CoreApi {
     /** Historique d'édition (JSON : offset, atMs, messages, embeds, chars). */
     fun docHistoryJson(): String
     fun docGoTo(offset: Long): DocState
+    /** Vide l'historique d'édition (le brouillon devient le point de départ). */
+    fun docClearHistory(): DocState
     /** Titre du post ou fil existant (`thread_name` / `thread_id`) : le mode d'envoi suit les champs. */
     fun docSetThreadText(index: Int, key: String, text: String): DocState
     /** Insère un élément JSON dans une liste du document (-1 : à la fin). */
@@ -91,6 +93,25 @@ interface CoreApi {
     fun pinBackup(id: String, pinned: Boolean)
     fun loadBackup(id: String): DocState
     fun exportBackupJson(id: String): String
+
+    /* Parcourir ses serveurs, avec le compte (bot = false) ou le bot. */
+    /** Serveurs (JSON : id, name, iconUrl, role : owner, admin, webhooks, member). */
+    suspend fun browseGuilds(bot: Boolean): String
+    /** Salons, fils actifs et webhooks d'un serveur (JSON : channels, threads, webhooks, webhooksError). */
+    suspend fun browseGuild(bot: Boolean, guildId: String): String
+    /** Webhooks d'un salon et posts archivés d'un forum (JSON : webhooks, archived). */
+    suspend fun browseChannel(bot: Boolean, channelId: String): String
+    /** Crée un webhook ; renvoie le webhook (JSON : id, name, channelId, avatarUrl, url). */
+    suspend fun createChannelWebhook(bot: Boolean, channelId: String, name: String): String
+
+    /* Dossiers de la bibliothèque (JSON : id, name, color, createdAt). */
+    fun foldersJson(): String
+    fun createFolder(name: String, color: String): String
+    fun renameFolder(id: String, name: String, color: String?)
+    fun deleteFolder(id: String)
+    /** Range une sauvegarde (`kind` = "backup") ou un modèle ("template") ; `folder` null : sans dossier. */
+    fun setItemFolder(kind: String, id: String, folder: String?)
+    fun pinTemplate(id: String, pinned: Boolean)
 
     /* Systèmes du bot (JSON de l'ancienne app). */
     fun botSystemsJson(): String

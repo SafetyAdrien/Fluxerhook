@@ -261,6 +261,7 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     /** Étapes de l'historique (JSON du cœur). */
     fun historyJson(): String = core.docHistoryJson()
     fun goTo(offset: Long) = apply { core.docGoTo(offset) }
+    fun clearHistory() = apply { core.docClearHistory() }
     fun redo() = apply { core.docRedo() }
     fun reset() = apply { core.docReset() }
     fun setProfile(key: String, text: String) = apply { core.docSetProfile(key, text) }

@@ -789,15 +789,18 @@ fun LegacyPreview(model: EditorModel, profile: ProfileModel) {
             }
         }
         Box(
-            Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(t.radius)).background(t.preview)
+            Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(t.radius))
+                .background(app.fluxerhooks.ui.theme.LocalStyleRules.current.color("preview") ?: t.preview)
                 .border(1.dp, t.border, RoundedCornerShape(t.radius)),
         ) {
+            app.fluxerhooks.ui.theme.PreviewStyle {
             app.fluxerhooks.ui.preview.PreviewPane(
                 model.messagesJson, Modifier.fillMaxWidth(),
                 profile = app.fluxerhooks.ui.previewProfile(model, profile),
                 isForum = model.forumDestination != null || !model.destinationKnown,
                 forumTags = model.forumDestination?.tags.orEmpty(),
             )
+            }
         }
         Text(tr("Aperçu indicatif : le rendu final dépend du client Fluxer."), color = t.textFaint, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
