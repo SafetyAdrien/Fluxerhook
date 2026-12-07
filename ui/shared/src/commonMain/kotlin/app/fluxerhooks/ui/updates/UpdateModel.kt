@@ -246,6 +246,8 @@ fun describeUpdateError(e: Throwable): String {
             "update_too_large" -> "Fichier de mise à jour trop volumineux."
             "update_incomplete" -> "Téléchargement incomplet : réessaie."
             "update_checksum_mismatch" -> "Fichier de mise à jour abîmé (empreinte différente) : réessaie."
+            "update_unsigned" -> "Cette version n'est pas signée par FluxerHooks : elle n'a pas été installée."
+            "update_bad_signature" -> "Signature de la mise à jour invalide : elle n'a pas été installée."
             "bad_appimage_path" -> "Emplacement de l'AppImage introuvable."
             else -> when (c?.kind) {
                 "network" -> "Connexion impossible au serveur des mises à jour."

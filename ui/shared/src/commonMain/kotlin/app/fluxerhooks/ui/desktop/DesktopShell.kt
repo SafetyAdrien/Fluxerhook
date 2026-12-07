@@ -199,7 +199,7 @@ fun DesktopShell(core: CoreApi, model: EditorModel, updates: UpdateModel) {
 @Composable
 internal fun DesktopShellContent(core: CoreApi, model: EditorModel, updates: UpdateModel, ds: DesktopState) {
     val dc = Dc.c
-    val scope = rememberCoroutineScope()
+    val scope = app.fluxerhooks.ui.rememberSafeScope()
     val profile = remember { ProfileModel(core, scope) }
     val toast = LocalToast.current
     val snackbar = remember { SnackbarHostState() }

@@ -81,7 +81,12 @@ fun InterfaceStyleChoice() {
                     Modifier.weight(1f).clip(shape).border(2.dp, if (selected) accent else legacy?.border ?: dc.divider, shape)
                         .hand().clickable {
                             // l'autre interface s'ouvre sur ses paramètres : on n'en sort que par « retour »
-                            if (!selected) { InterfaceSwitch.reopenSettings = true; s.patch(UI_STYLE_SETTING to JsonPrimitive(id)) }
+                            if (!selected) {
+                                InterfaceSwitch.reopenSettings = true
+                                s.patch(UI_STYLE_SETTING to JsonPrimitive(id))
+                                // réglage non enregistré : l'interface ne change pas, rien à rouvrir
+                                if (s.str(UI_STYLE_SETTING, "new") != id) InterfaceSwitch.reopenSettings = false
+                            }
                         },
                 ) {
                     InterfaceThumb(id)

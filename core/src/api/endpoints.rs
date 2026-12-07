@@ -49,7 +49,24 @@ pub fn normalize_instance(instance: &str) -> Result<String> {
     if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() {
         return Err(CoreError::Invalid("bad_instance"));
     }
+    // en clair, les tokens seraient lisibles en chemin : http seulement sur le réseau local
+    if u.scheme() == "http" && !is_local_url(&u) {
+        return Err(CoreError::Invalid("insecure_instance"));
+    }
     Ok(s.to_string())
+}
+
+/// Adresse de cet appareil ou du réseau local (localhost, `.local`, adresse privée).
+fn is_local_url(u: &url::Url) -> bool {
+    match u.host() {
+        Some(url::Host::Domain(d)) => {
+            let d = d.to_ascii_lowercase();
+            d == "localhost" || d.ends_with(".localhost") || d.ends_with(".local") || d.ends_with(".lan") || d.ends_with(".home.arpa")
+        }
+        Some(url::Host::Ipv4(ip)) => !crate::net::is_public_ip(ip.into()),
+        Some(url::Host::Ipv6(ip)) => !crate::net::is_public_ip(ip.into()),
+        None => false,
+    }
 }
 
 pub fn is_official(origin: &str) -> bool {
@@ -59,7 +76,9 @@ pub fn is_official(origin: &str) -> bool {
 fn endpoint(v: &Value, key: &str, schemes: &[&str]) -> Option<String> {
     let s = v.pointer(&format!("/endpoints/{key}")).and_then(Value::as_str)?.trim().trim_end_matches('/');
     let u = url::Url::parse(s).ok()?;
-    schemes.contains(&u.scheme()).then(|| s.to_string())
+    // points d'accès en clair (http, ws) : seulement sur le réseau local
+    let plain = matches!(u.scheme(), "http" | "ws");
+    (schemes.contains(&u.scheme()) && (!plain || is_local_url(&u))).then(|| s.to_string())
 }
 
 /// Lit la réponse de `.well-known/fluxer`. Pour une instance auto-hébergée, l'API et le gateway
@@ -140,6 +159,10 @@ mod tests {
         assert_eq!(normalize_instance("  ").unwrap(), OFFICIAL_INSTANCE);
         assert_eq!(normalize_instance("https://chat.example.org/").unwrap(), "https://chat.example.org");
         assert!(normalize_instance("ftp://x").is_err());
+        assert!(matches!(normalize_instance("http://chat.example.org"), Err(CoreError::Invalid("insecure_instance"))), "token en clair refusé");
+        assert!(normalize_instance("http://localhost:8080").is_ok());
+        assert!(normalize_instance("http://192.168.1.20:8080").is_ok());
+        assert!(normalize_instance("http://fluxer.local").is_ok());
         assert!(is_official("https://fluxer.app"));
         assert!(is_official("https://fluxer.com"));
         assert!(!is_official("https://fluxer.app.evil.example"));

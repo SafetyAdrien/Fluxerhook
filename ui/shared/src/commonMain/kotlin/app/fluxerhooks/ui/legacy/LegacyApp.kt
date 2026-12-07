@@ -100,7 +100,7 @@ enum class LegacySheet { SETTINGS, BOT, JSON, DATA, ACCOUNT, CSS, HISTORY }
 @Composable
 fun LegacyApp(core: CoreApi, model: EditorModel, updates: UpdateModel) {
     val t = lt
-    val scope = rememberCoroutineScope()
+    val scope = app.fluxerhooks.ui.rememberSafeScope()
     val profile = remember { ProfileModel(core, scope) }
     LaunchedEffect(profile.hasUser) { if (profile.hasUser && profile.account == null) profile.loadAccount() }
     var page by remember { mutableStateOf(LegacyStart.page) }

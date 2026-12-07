@@ -45,3 +45,26 @@ val LocalDialogs = staticCompositionLocalOf<(EditorDialog) -> Unit> { {} }
 fun RemoteImage(url: String?, modifier: Modifier, scale: ContentScale) {
     if (url.isNullOrBlank()) Box(modifier) else coil3.compose.AsyncImage(url, null, modifier, contentScale = scale)
 }
+
+
+/** Erreur inattendue dans une tâche de fond : signalée à l'écran au lieu de fermer l'app. */
+object UnexpectedErrors {
+    var report: (Throwable) -> Unit = {}
+}
+
+/**
+ * Portée de tâches des modèles : une tâche qui échoue sans être attrapée n'arrête ni les autres ni
+ * l'app (Android ferme l'app sur une exception non attrapée), l'erreur est affichée.
+ */
+@androidx.compose.runtime.Composable
+fun rememberSafeScope(): kotlinx.coroutines.CoroutineScope {
+    val base = androidx.compose.runtime.rememberCoroutineScope()
+    return androidx.compose.runtime.remember(base) {
+        kotlinx.coroutines.CoroutineScope(
+            base.coroutineContext + kotlinx.coroutines.SupervisorJob(base.coroutineContext[kotlinx.coroutines.Job]) +
+                kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+                    if (e !is kotlinx.coroutines.CancellationException) UnexpectedErrors.report(e)
+                },
+        )
+    }
+}

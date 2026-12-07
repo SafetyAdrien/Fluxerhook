@@ -225,7 +225,8 @@ pub fn parse_feed(v: &Value, kind: AssetKind) -> Option<UpdateInfo> {
     if let Some(tag) = get_str(v, "tag_name") {
         let assets = get_arr(v, "assets");
         let asset = assets.iter().find(|a| get_str(a, "name").is_some_and(|n| kind.matches(n)));
-        let sums = assets.iter().find(|a| get_str(a, "name").is_some_and(|n| n.to_uppercase().starts_with("SHA256SUMS")));
+        // les empreintes, pas leur signature (`SHA256SUMS.txt.sig`, lue à côté)
+        let sums = assets.iter().find(|a| get_str(a, "name").is_some_and(|n| n.to_uppercase().starts_with("SHA256SUMS") && !n.to_lowercase().ends_with(".sig")));
         return Some(UpdateInfo {
             version: clean_version(tag),
             title: get_str(v, "name").unwrap_or(tag).into(),
@@ -326,6 +327,18 @@ pub async fn latest_tag(client: &reqwest::Client, source: &str) -> Result<Option
     Ok(parse_atom_latest(&res.text().await?))
 }
 
+/// Clé publique Ed25519 qui signe `SHA256SUMS.txt` à chaque version (scripts/release.sh ; la clé
+/// privée reste sur le poste qui publie). Une mise à jour sans signature valide n'est pas installée.
+pub const UPDATE_SIGNING_KEY: &str = "Vn6ca/AMN+yafW0YyoPqkXErbYpiagXueXEOibVRiWg=";
+
+/// La signature (base64) de `data` est celle de la clé publique `key` (base64).
+pub fn signature_ok(data: &[u8], signature_b64: &str, key_b64: &str) -> bool {
+    use base64::Engine;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let (Ok(sig), Ok(key)) = (b64.decode(signature_b64.trim()), b64.decode(key_b64.trim())) else { return false };
+    ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key).verify(data, &sig).is_ok()
+}
+
 /// Empreinte SHA-256 de `name` dans un fichier `SHA256SUMS` (`<hex>  <nom>` ou `<hex> *<nom>`).
 pub fn checksum_for(sums: &str, name: &str) -> Option<String> {
     sums.lines().find_map(|line| {
@@ -347,6 +360,23 @@ pub async fn download(
     checksums_url: Option<&str>,
     asset_name: Option<&str>,
 ) -> Result<u64> {
+    download_signed_by(client, url, dest, expected_size, checksums_url, asset_name, UPDATE_SIGNING_KEY).await
+}
+
+/// [download] avec une clé publique donnée (tests).
+async fn download_signed_by(
+    client: &reqwest::Client,
+    url: &str,
+    dest: &Path,
+    expected_size: u64,
+    checksums_url: Option<&str>,
+    asset_name: Option<&str>,
+    key: &str,
+) -> Result<u64> {
+    // sans empreintes signées, rien n'est téléchargé
+    let (Some(sums_url), Some(name)) = (checksums_url, asset_name) else {
+        return Err(CoreError::Invalid("update_unsigned"));
+    };
     let part = dest.with_file_name(format!("{}.part", dest.file_name().and_then(|n| n.to_str()).unwrap_or("update")));
     let res = client.get(url).send().await?;
     if !res.status().is_success() {
@@ -388,25 +418,26 @@ pub async fn download(
     if expected_size > 0 && total != expected_size {
         return fail(CoreError::Invalid("update_incomplete")).await;
     }
-    if let (Some(sums_url), Some(name)) = (checksums_url, asset_name) {
-        let sums = async {
-            let r = client.get(sums_url).timeout(Duration::from_secs(30)).send().await?;
-            if !r.status().is_success() {
-                return Err(http_error("Empreintes de la version", r.status()));
-            }
-            Ok(r.text().await?)
+    let fetch = |u: String| async move {
+        let r = client.get(&u).timeout(Duration::from_secs(30)).send().await?;
+        if !r.status().is_success() {
+            return Err(http_error("Empreintes de la version", r.status()));
         }
-        .await;
-        let sums = match sums {
-            Ok(s) => s,
-            Err(e) => return fail(e).await,
-        };
-        // Une empreinte publiée pour ce fichier doit correspondre ; sans empreinte, la taille suffit.
-        if let Some(expected) = checksum_for(&sums, name)
-            && hex::encode(hasher.finalize()) != expected
-        {
-            return fail(CoreError::Invalid("update_checksum_mismatch")).await;
-        }
+        Ok(r.text().await?)
+    };
+    let (sums, sig) = match (fetch(sums_url.to_string()).await, fetch(format!("{sums_url}.sig")).await) {
+        (Ok(s), Ok(g)) => (s, g),
+        (Err(e), _) => return fail(e).await,
+        (_, Err(_)) => return fail(CoreError::Invalid("update_unsigned")).await,
+    };
+    // empreintes signées par la clé de FluxerHooks, puis empreinte du fichier obligatoire
+    if !signature_ok(sums.as_bytes(), &sig, key) {
+        return fail(CoreError::Invalid("update_bad_signature")).await;
+    }
+    match checksum_for(&sums, name) {
+        Some(expected) if hex::encode(hasher.finalize()) == expected => {}
+        Some(_) => return fail(CoreError::Invalid("update_checksum_mismatch")).await,
+        None => return fail(CoreError::Invalid("update_unsigned")).await,
     }
     tokio::fs::rename(&part, dest).await?;
     Ok(total)
@@ -598,21 +629,47 @@ mod tests {
         let server = MockServer::start().await;
         let body = b"nouvelle version".to_vec();
         let good = hex::encode(Sha256::digest(&body));
+        use base64::Engine;
+        use ring::signature::KeyPair;
+        let b64 = base64::engine::general_purpose::STANDARD;
+        let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new()).unwrap();
+        let pair = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+        let key = b64.encode(pair.public_key().as_ref());
+        let sign = |t: &str| b64.encode(pair.sign(t.as_bytes()).as_ref());
+        let sums = format!("{good}  app.apk\n");
+        let bad = format!("{}  app.apk\n", "0".repeat(64));
         Mock::given(path("/app.apk")).respond_with(ResponseTemplate::new(200).set_body_bytes(body.clone())).mount(&server).await;
-        Mock::given(path("/sums")).respond_with(ResponseTemplate::new(200).set_body_string(format!("{good}  app.apk\n"))).mount(&server).await;
-        Mock::given(path("/bad-sums")).respond_with(ResponseTemplate::new(200).set_body_string(format!("{}  app.apk\n", "0".repeat(64)))).mount(&server).await;
+        Mock::given(path("/sums")).respond_with(ResponseTemplate::new(200).set_body_string(sums.clone())).mount(&server).await;
+        Mock::given(path("/sums.sig")).respond_with(ResponseTemplate::new(200).set_body_string(sign(&sums))).mount(&server).await;
+        Mock::given(path("/bad-sums")).respond_with(ResponseTemplate::new(200).set_body_string(bad.clone())).mount(&server).await;
+        Mock::given(path("/bad-sums.sig")).respond_with(ResponseTemplate::new(200).set_body_string(sign(&bad))).mount(&server).await;
+        // empreintes modifiées après signature
+        Mock::given(path("/forged")).respond_with(ResponseTemplate::new(200).set_body_string(sums.replace("app.apk", "app.apk\nx  y"))).mount(&server).await;
+        Mock::given(path("/forged.sig")).respond_with(ResponseTemplate::new(200).set_body_string(sign(&sums))).mount(&server).await;
+        Mock::given(path("/nosig")).respond_with(ResponseTemplate::new(200).set_body_string(sums.clone())).mount(&server).await;
         let dir = std::env::temp_dir().join(format!("fh-update-{}", std::process::id()));
         let dest = dir.join("app.apk");
         let c = client("test").unwrap();
         let url = format!("{}/app.apk", server.uri());
 
-        let n = download(&c, &url, &dest, body.len() as u64, Some(&format!("{}/sums", server.uri())), Some("app.apk")).await.unwrap();
+        let sums_url = |p: &str| format!("{}/{p}", server.uri());
+        let n = download_signed_by(&c, &url, &dest, body.len() as u64, Some(&sums_url("sums")), Some("app.apk"), &key).await.unwrap();
         assert_eq!(n, body.len() as u64);
         assert_eq!(std::fs::read(&dest).unwrap(), body);
 
-        let e = download(&c, &url, &dest, 0, Some(&format!("{}/bad-sums", server.uri())), Some("app.apk")).await.unwrap_err();
+        let e = download_signed_by(&c, &url, &dest, 0, Some(&sums_url("bad-sums")), Some("app.apk"), &key).await.unwrap_err();
         assert!(matches!(e, CoreError::Invalid("update_checksum_mismatch")));
+        let e = download_signed_by(&c, &url, &dest, 0, Some(&sums_url("forged")), Some("app.apk"), &key).await.unwrap_err();
+        assert!(matches!(e, CoreError::Invalid("update_bad_signature")));
+        let e = download_signed_by(&c, &url, &dest, 0, Some(&sums_url("nosig")), Some("app.apk"), &key).await.unwrap_err();
+        assert!(matches!(e, CoreError::Invalid("update_unsigned")), "pas de signature : refusé");
+        let e = download_signed_by(&c, &url, &dest, 0, Some(&sums_url("sums")), Some("other.apk"), &key).await.unwrap_err();
+        assert!(matches!(e, CoreError::Invalid("update_unsigned")), "fichier absent des empreintes : refusé");
+        let e = download(&c, &url, &dest, 0, Some(&sums_url("sums")), Some("app.apk")).await.unwrap_err();
+        assert!(matches!(e, CoreError::Invalid("update_bad_signature")), "autre clé que celle de FluxerHooks : refusé");
         let e = download(&c, &url, &dest, 999, None, None).await.unwrap_err();
+        assert!(matches!(e, CoreError::Invalid("update_unsigned")));
+        let e = download_signed_by(&c, &url, &dest, 999, Some(&sums_url("sums")), Some("app.apk"), &key).await.unwrap_err();
         assert!(matches!(e, CoreError::Invalid("update_incomplete")));
         assert!(!dir.join("app.apk.part").exists(), "le fichier partiel est supprimé");
 

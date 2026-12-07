@@ -129,8 +129,12 @@ val LocalBottomInset = staticCompositionLocalOf { 0.dp }
 fun FluxerHooksApp(core: CoreApi, host: AppHost = NoHost) {
     // curseurs de souris de bureau (Modifier.hand) : seulement dans l'app de bureau
     DesktopPlatform.active = host.desktopLayout
-    val scope = rememberCoroutineScope()
+    val scope = app.fluxerhooks.ui.rememberSafeScope()
     val model = remember { EditorModel(core, scope) }
+    // erreur inattendue d'une tâche : un message, pas une fermeture de l'app
+    remember(model) {
+        UnexpectedErrors.report = { e -> model.notice = app.fluxerhooks.ui.editor.Notice(false, tr("Erreur inattendue : {0}", "0" to (e.message ?: e::class.simpleName ?: "?"))) }
+    }
     val settings = remember { SettingsModel(core) }
     val updates = remember { app.fluxerhooks.ui.updates.UpdateModel(core, host, scope) { model.notice = app.fluxerhooks.ui.editor.Notice(true, it) } }
     // Icône de l'app : modèle du processus, pour qu'un changement en cours survive à l'écran.
@@ -237,7 +241,7 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
     var confirmReset by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<EditorDialog?>(null) }
     val openDialog = remember { { d: EditorDialog -> dialog = d } }
-    val scope = rememberCoroutineScope()
+    val scope = app.fluxerhooks.ui.rememberSafeScope()
     val profile = remember { app.fluxerhooks.ui.profile.ProfileModel(core, scope) }
     // ouverts d'emblée quand on arrive d'un changement d'interface (Paramètres › Apparence)
     var settingsOpen by remember { mutableStateOf(app.fluxerhooks.ui.legacy.InterfaceSwitch.consume()) }

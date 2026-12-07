@@ -8,6 +8,7 @@
 #   FluxerHooks-Dev-<version>-x86_64.AppImage  Linux, FluxerHooks Dev (même app, canal Dev, données à part)
 #   fluxerhooks_<version deb>_amd64.deb      Linux, installé par apt (si dpkg-deb est présent)
 #   SHA256SUMS.txt                           empreintes, vérifiées par l'app avant d'installer
+#   SHA256SUMS.txt.sig                       leur signature Ed25519 (clé ~/.config/fluxerhooks/release-signing.key)
 #
 #   1. Ajoute la nouvelle version en tête de core/data/changelog.json (seule source du numéro)
 #   2. Commite et pousse
@@ -121,6 +122,13 @@ fi
 
 # 4. Empreintes vérifiées par l'app après le téléchargement
 (cd "$DIST" && sha256sum -- *.apk *.AppImage $(ls *.deb 2>/dev/null) > SHA256SUMS.txt)
+# …signées (Ed25519) : sans signature valide, l'app refuse la mise à jour.
+SIGNING_KEY="${FLUXERHOOKS_SIGNING_KEY:-$HOME/.config/fluxerhooks/release-signing.key}"
+if [ ! -f "$SIGNING_KEY" ]; then
+  echo "Clé de signature introuvable ($SIGNING_KEY) : publication annulée." >&2
+  exit 1
+fi
+(cd "$ROOT" && cargo run -q -p fluxerhooks-core --example release_sign -- sign "$SIGNING_KEY" "$DIST/SHA256SUMS.txt")
 
 # 5. Notes de version façon release GitHub, tirées du journal :
 #    Quoi de neuf / Changements détaillés (Ajouts, Modifications, Corrections) / Contributeurs —
@@ -165,7 +173,7 @@ git -C "$ROOT" push origin "$VERSION"
 PRETTY=$(python3 -c "import re,sys;v=sys.argv[1];m=re.match(r'(?i)^(alpha|beta|rc)[-_.]?(.*)$',v);print(f'{m.group(1).capitalize()} {m.group(2)}' if m else v)" "$VERSION")
 FLAG=--latest
 echo "$VERSION" | grep -qiE 'alpha|beta|rc|pre' && FLAG=--prerelease
-FILES=("$DIST/FluxerHooks-$VERSION.apk" "$DIST/FluxerHooks-$VERSION-x86_64.AppImage" "$DIST"/SHA256SUMS.txt)
+FILES=("$DIST/FluxerHooks-$VERSION.apk" "$DIST/FluxerHooks-$VERSION-x86_64.AppImage" "$DIST"/SHA256SUMS.txt "$DIST"/SHA256SUMS.txt.sig)
 compgen -G "$DIST/*.deb" >/dev/null && FILES+=("$DIST"/*.deb)
 gh release create "$VERSION" "${FILES[@]}" --repo "$REPO" --verify-tag --draft \
   --title "FluxerHooks $PRETTY${TITLE:+ — $TITLE}" --notes-file "$NOTES" $FLAG

@@ -31,6 +31,17 @@ use crate::net::http_tls;
 pub const MAX_BODY: usize = 64 * 1024 * 1024;
 /// Connexions traitées en même temps par le serveur local : un appareil du réseau ne peut pas l'épuiser.
 const MAX_CONNECTIONS: usize = 32;
+/// Connexions en direct (WebSocket) ouvertes en même temps, authentifiées ou non.
+const MAX_LIVE: usize = 8;
+/// Corps de requête lus en même temps : la mémoire reste bornée (MAX_BODY chacun).
+const MAX_BODIES: usize = 4;
+
+/// Places du serveur : connexions en direct et corps de requête en cours de lecture.
+#[derive(Clone)]
+struct Slots {
+    live: Arc<Semaphore>,
+    bodies: Arc<Semaphore>,
+}
 const SCAN_BATCH: usize = 48;
 const SCAN_EVERY: Duration = Duration::from_secs(120);
 
@@ -104,7 +115,7 @@ fn response(status: u16, body: String) -> Response<Full<Bytes>> {
 }
 
 /// Passage en WebSocket (`/fluxerhooks/live`) : réponse 101, puis la connexion est confiée au hub.
-fn upgrade(hub: Arc<LiveHub>, req: Request<Incoming>) -> Response<Full<Bytes>> {
+fn upgrade(hub: Arc<LiveHub>, req: Request<Incoming>, slot: tokio::sync::OwnedSemaphorePermit) -> Response<Full<Bytes>> {
     use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
     use tokio_tungstenite::tungstenite::protocol::Role;
     let header = |k: &str| req.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
@@ -119,6 +130,8 @@ fn upgrade(hub: Arc<LiveHub>, req: Request<Incoming>) -> Response<Full<Bytes>> {
             let ws = tokio_tungstenite::WebSocketStream::from_raw_socket(TokioIo::new(io), Role::Server, None).await;
             hub.run(ws, None).await;
         }
+        // la place se libère à la fermeture de la connexion en direct
+        drop(slot);
     });
     let mut r = Response::new(Full::new(Bytes::new()));
     *r.status_mut() = hyper::StatusCode::SWITCHING_PROTOCOLS;
@@ -131,7 +144,7 @@ fn upgrade(hub: Arc<LiveHub>, req: Request<Incoming>) -> Response<Full<Bytes>> {
     r
 }
 
-async fn handle(core: Arc<SyncCore>, live: Option<Arc<LiveHub>>, req: Request<Incoming>) -> std::result::Result<Response<Full<Bytes>>, Infallible> {
+async fn handle(core: Arc<SyncCore>, live: Option<Arc<LiveHub>>, slots: Slots, req: Request<Incoming>) -> std::result::Result<Response<Full<Bytes>>, Infallible> {
     let method = req.method().as_str().to_string();
     let path = req.uri().path_and_query().map(|p| p.as_str().to_string()).unwrap_or_default();
     if !path.starts_with("/fluxerhooks/") {
@@ -139,10 +152,16 @@ async fn handle(core: Arc<SyncCore>, live: Option<Arc<LiveHub>>, req: Request<In
     }
     if path.starts_with(LIVE_PATH) {
         return Ok(match live {
-            Some(hub) => upgrade(hub, req),
+            Some(hub) => match slots.live.clone().try_acquire_owned() {
+                Ok(slot) => upgrade(hub, req, slot),
+                Err(_) => response(503, r#"{"error":"busy"}"#.into()),
+            },
             None => response(404, r#"{"error":"not_found"}"#.into()),
         });
     }
+    let Ok(_reading) = slots.bodies.clone().acquire_owned().await else {
+        return Ok(response(503, r#"{"error":"busy"}"#.into()));
+    };
     let body = match Limited::new(req.into_body(), MAX_BODY).collect().await {
         Ok(c) => c.to_bytes(),
         Err(_) => return Ok(response(413, r#"{"error":"too_large"}"#.into())),
@@ -165,14 +184,23 @@ impl LinkServer {
         let listener = listener.ok_or_else(|| CoreError::Network("aucun port libre pour la liaison".into()))?;
         let port = listener.local_addr()?.port();
         let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+        let shared = Slots { live: Arc::new(Semaphore::new(MAX_LIVE)), bodies: Arc::new(Semaphore::new(MAX_BODIES)) };
         let task = tokio::spawn(async move {
             loop {
-                let Ok((tcp, _)) = listener.accept().await else { continue };
+                let tcp = match listener.accept().await {
+                    Ok((tcp, _)) => tcp,
+                    // erreur durable (trop de fichiers ouverts…) : on souffle au lieu de tourner à vide
+                    Err(_) => {
+                        tokio::time::sleep(Duration::from_millis(250)).await;
+                        continue;
+                    }
+                };
                 let Ok(permit) = slots.clone().try_acquire_owned() else { continue };
                 let core = core.clone();
                 let live = live.clone();
+                let shared = shared.clone();
                 tokio::spawn(async move {
-                    let svc = service_fn(move |req| handle(core.clone(), live.clone(), req));
+                    let svc = service_fn(move |req| handle(core.clone(), live.clone(), shared.clone(), req));
                     let conn = http1::Builder::new().serve_connection(TokioIo::new(tcp), svc).with_upgrades();
                     let _ = tokio::time::timeout(Duration::from_secs(120), conn).await;
                     drop(permit);

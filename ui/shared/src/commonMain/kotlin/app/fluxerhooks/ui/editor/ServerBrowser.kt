@@ -154,7 +154,9 @@ class ServerBrowserModel(private val core: CoreApi, private val editor: EditorMo
         loading = true
         error = null
         scope.launch {
-            try { block() } catch (e: CoreException) { error = e.message } finally { loading = false }
+            try { block() } catch (e: CoreException) { error = e.message } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                error = tr("Réponse inattendue du serveur.")
+            } finally { loading = false }
         }
     }
 
@@ -323,7 +325,7 @@ private fun OptionLead(o: PickOption) {
 /** Choisir un webhook d'un de ses serveurs (interface actuelle). */
 @Composable
 fun ServerBrowserSheet(core: CoreApi, editor: EditorModel, profile: ProfileModel, onDismiss: () -> Unit) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = app.fluxerhooks.ui.rememberSafeScope()
     val m = remember { ServerBrowserModel(core, editor, profile, scope) }
     LaunchedEffect(Unit) { m.load() }
     DSheet(onDismiss) {

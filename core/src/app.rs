@@ -108,10 +108,42 @@ pub struct App {
     cfg: AppConfig,
 }
 
+/// Dossier réservé à son propriétaire (Unix) : dossiers en 700, fichiers en 600, existants compris.
+/// Sans effet ailleurs ; une erreur de droits n'empêche pas l'app de démarrer.
+pub fn restrict_to_owner(dir: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fn walk(p: &std::path::Path, depth: u32) {
+            let Ok(meta) = std::fs::symlink_metadata(p) else { return };
+            if meta.file_type().is_symlink() {
+                return;
+            }
+            let mode = if meta.is_dir() { 0o700 } else { 0o600 };
+            if meta.permissions().mode() & 0o777 != mode {
+                let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode));
+            }
+            if meta.is_dir() && depth < 4
+                && let Ok(entries) = std::fs::read_dir(p)
+            {
+                for e in entries.flatten() {
+                    walk(&e.path(), depth + 1);
+                }
+            }
+        }
+        walk(dir, 0);
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+}
+
 impl App {
     pub fn open(cfg: AppConfig, secrets: Arc<dyn SecretStore>) -> Result<Arc<Self>> {
         std::fs::create_dir_all(&cfg.data_dir)?;
         std::fs::create_dir_all(&cfg.cache_dir)?;
+        // Les données (webhooks, clés des appareils liés, sauvegardes) ne regardent que cet utilisateur.
+        restrict_to_owner(&cfg.data_dir);
+        restrict_to_owner(&cfg.cache_dir);
         let store = Store::open(cfg.data_dir.join("fluxerhooks.db"))?;
         let platform = if cfg.platform == "android" { "Android" } else { "Linux" };
         let http = crate::net::api_client(platform)?;
@@ -249,6 +281,9 @@ impl App {
                 thread = Some((t.name.trim().to_string(), minutes));
             }
         }
+        // seuls les fichiers copiés dans l'app partent : un document importé (JSON, sauvegarde,
+        // appareil lié) ne peut pas faire envoyer un autre fichier de l'appareil
+        m.attachments.retain(|a| self.is_app_file(&a.uri));
         let mut out = api.send_to_target(url, &m, bot.as_deref(), channel_kind, Some(&self.images)).await?;
         if let Some((name, minutes)) = thread.filter(|_| !out.edited) {
             out.note = Some(match bot.as_deref() {
@@ -613,6 +648,15 @@ impl App {
         self.doc_edit(|d| d.set(&format!("/messages/{index}"), value))
     }
 
+    /// Fichier joint gardé par l'app (copié dans `attachments` ou dans le cache) ; liens résolus.
+    pub fn is_app_file(&self, uri: &str) -> bool {
+        let Ok(path) = std::fs::canonicalize(crate::api::http::local_path(uri)) else { return false };
+        [self.cfg.data_dir.join("attachments"), self.cfg.cache_dir.clone()]
+            .iter()
+            .filter_map(|root| std::fs::canonicalize(root).ok())
+            .any(|root| path.starts_with(&root))
+    }
+
     /// Joint un fichier au message `index`. Le fichier est copié dans les données de l'app : l'original
     /// peut être déplacé ou supprimé, l'envoi lira la copie.
     pub fn doc_attach_file(&self, index: usize, source: &str, name: &str, mime: &str) -> Result<DocSnapshot> {
@@ -931,6 +975,28 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("fh-app-{}", crate::ids::uid()));
         let cfg = AppConfig { data_dir: dir.join("data"), cache_dir: dir.join("cache"), platform: "linux".into(), device_name: "test".into(), can_host: true };
         (App::open(cfg, Arc::new(MemorySecrets::default())).unwrap(), dir)
+    }
+
+    #[test]
+    fn only_app_files_are_sendable() {
+        let dir = std::env::temp_dir().join(format!("fh-sendable-{}", crate::ids::uid()));
+        let cfg = AppConfig { data_dir: dir.join("data"), cache_dir: dir.join("cache"), platform: "linux".into(), device_name: "t".into(), can_host: false };
+        let app = App::open(cfg, Arc::new(crate::secrets::MemorySecrets::default())).unwrap();
+        let outside = dir.join("secret.txt");
+        std::fs::write(&outside, "x").unwrap();
+        assert!(!app.is_app_file(outside.to_str().unwrap()), "fichier hors de l'app refusé");
+        assert!(!app.is_app_file(&format!("file://{}", outside.display())));
+        let inside = dir.join("data/attachments/ok.txt");
+        std::fs::create_dir_all(inside.parent().unwrap()).unwrap();
+        std::fs::write(&inside, "x").unwrap();
+        assert!(app.is_app_file(inside.to_str().unwrap()));
+        assert!(!app.is_app_file(dir.join("data/attachments/../../secret.txt").to_str().unwrap()), "pas de remontée");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.join("data")).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o700, "dossier de données réservé au propriétaire");
+        }
     }
 
     #[test]

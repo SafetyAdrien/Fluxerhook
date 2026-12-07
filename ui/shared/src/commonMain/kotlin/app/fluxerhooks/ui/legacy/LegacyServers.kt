@@ -42,7 +42,7 @@ import app.fluxerhooks.ui.tr
 @Composable
 internal fun LegacyServersPage(core: CoreApi, editor: EditorModel, profile: ProfileModel, onClose: () -> Unit, onOpenAccount: () -> Unit) {
     val t = lt
-    val scope = rememberCoroutineScope()
+    val scope = app.fluxerhooks.ui.rememberSafeScope()
     val m = remember { ServerBrowserModel(core, editor, profile, scope) }
     LaunchedEffect(Unit) { m.load() }
     val done = { text: String -> editor.notice = Notice(true, text); onClose() }

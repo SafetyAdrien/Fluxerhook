@@ -477,7 +477,8 @@ impl SyncCore {
             ("POST", "/fluxerhooks/pair") => self.handle_pair(&sealed).await,
             ("POST", "/fluxerhooks/sync/index" | "/fluxerhooks/sync/push") => {
                 let peer = body.get("d").and_then(Value::as_str).unwrap_or_default();
-                self.handle_sync(path, peer, &sealed).await.unwrap_or_else(|e| reply(500, json!({ "error": e.to_string() })))
+                // le détail de l'erreur reste sur cet appareil
+                self.handle_sync(path, peer, &sealed).await.unwrap_or_else(|_| reply(500, json!({ "error": "internal" })))
             }
             _ => reply(404, json!({ "error": "not_found" })),
         }

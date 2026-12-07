@@ -172,7 +172,7 @@ internal fun editablePath(rawPath: String, hasProfile: Boolean): String = when {
 /** Bot et compte (Intégrations) quand l'écran n'en fournit pas (tests, aperçus). */
 @Composable
 private fun rememberProfile(model: EditorModel): ProfileModel {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = app.fluxerhooks.ui.rememberSafeScope()
     return remember(model) { ProfileModel(model.core, scope) }
 }
 
