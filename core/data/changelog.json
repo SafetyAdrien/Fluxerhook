@@ -1,6 +1,18 @@
 {
   "versions": [
     {
+      "version": "beta-0.12",
+      "date": "2026-12-09",
+      "title": "Compte Fluxer instantané",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "change", "text": "Compte Fluxer et bot : profil et serveurs affichés dès l'ouverture de l'app, puis actualisés dès le lancement (l'onglet « Vous » est prêt avant d'être ouvert)." },
+        { "kind": "change", "text": "Changement de compte immédiat : le profil du compte choisi s'affiche tout de suite, son token est vérifié ensuite ; s'il est refusé, retour au compte d'avant et reconnexion proposée." },
+        { "kind": "change", "text": "« Mes serveurs » : serveurs, salons et webhooks affichés tout de suite (derniers connus), puis actualisés." },
+        { "kind": "technical", "text": "Connexion à l'API ouverte dès le lancement ; profil et serveurs du bot chargés en même temps à sa connexion." }
+      ]
+    },
+    {
       "version": "beta-0.11",
       "date": "2026-12-09",
       "title": "Plus rapide, surtout sur le compte Fluxer, et mises à jour signées",
