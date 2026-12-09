@@ -564,7 +564,7 @@ private fun BotsBox(model: EditorModel, profile: ProfileModel) {
     val dc = Dc.c
     val user = profile.bot
     val guilds = profile.botGuilds.orEmpty().map { it.id to it.name }
-    androidx.compose.runtime.LaunchedEffect(profile.hasBot) { if (profile.hasBot && profile.bot == null) profile.loadBot() }
+    androidx.compose.runtime.LaunchedEffect(profile.hasBot) { if (profile.hasBot) profile.loadBot(force = false) }
     androidx.compose.runtime.LaunchedEffect(guilds) { if (profile.hasBot) model.loadBotGuild(guilds) }
     val destination = model.channel(model.botChannelId)
     var confirmDisconnect by remember { mutableStateOf(false) }

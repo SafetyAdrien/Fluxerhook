@@ -91,6 +91,18 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
     var busy by mutableStateOf(false)
         private set
 
+    init {
+        // dès la première image : dernières données connues (lecture locale, sans réseau)
+        if (hasUser) {
+            account = core.cachedViewJson("profile", false)?.let(::parseProfile)
+            accountGuilds = core.cachedViewJson("guilds", false)?.let(::guilds)
+        }
+        if (hasBot) {
+            bot = core.cachedViewJson("profile", true)?.let(::parseProfile)
+            botGuilds = core.cachedViewJson("guilds", true)?.let(::guilds)
+        }
+    }
+
     private fun readAccounts() = objects(core.savedAccountsJson()).map {
         SavedAccountRow(it.str("id").orEmpty(), it.str("global_name") ?: it.str("username").orEmpty(), it.str("username").orEmpty(), it.str("avatar"))
     }
@@ -169,11 +181,22 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
     fun cancelLogin() = core.cancelLogin()
 
     /** `onReauth` : il faut se reconnecter à ce compte. */
+    /** Changement de compte immédiat : profil et serveurs du compte en cache tout de suite, token
+     *  vérifié ensuite ; refusé, on revient au compte d'avant et on propose de se reconnecter. */
     fun switchAccount(id: String, onReauth: (SavedAccountRow) -> Unit) {
         val row = accounts.firstOrNull { it.id == id }
+        val previous = account?.id?.takeIf { it != id }
+        if (!core.switchAccountLocal(id)) { row?.let(onReauth); return }
+        account = null; accountGuilds = null; accountAt = null
+        loadAccount()
         scope.launch {
-            val ok = runCatching { core.switchAccount(id) }.getOrDefault(false)
-            if (ok) { account = null; accountGuilds = null; loadAccount() } else row?.let(onReauth)
+            val ok = runCatching { core.switchAccount(id) }.getOrDefault(true)
+            if (!ok) {
+                previous?.let { core.switchAccountLocal(it) }
+                account = null; accountGuilds = null; accountAt = null
+                loadAccount()
+                row?.let(onReauth)
+            }
         }
     }
 
@@ -216,9 +239,10 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
         scope.launch {
             try {
                 core.setBotToken(token)
+                val g = async { runCatching { core.guildsJson(true) } }
                 bot = parseProfile(core.profileJson(true))
                 hasBot = true
-                botGuilds = guilds(core.guildsJson(true))
+                botGuilds = g.await().getOrNull()?.let(::guilds) ?: emptyList()
                 botAt = TimeSource.Monotonic.markNow()
                 onDone()
             } catch (e: CoreException) {

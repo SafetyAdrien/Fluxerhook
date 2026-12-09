@@ -505,6 +505,17 @@ impl App {
     /// Tâches de fond : envoi en direct des modifications, battement de cœur, connexions manquantes,
     /// automatisations échues. À lancer une fois, dans le runtime tokio de l'app.
     pub fn start_background(self: &Arc<Self>) {
+        // Connexion à l'API ouverte dès le lancement (DNS, TCP, TLS, HTTP/2) : la première vraie
+        // requête (profil, serveurs) part sur une connexion prête au lieu d'en payer l'ouverture.
+        let app = self.clone();
+        tokio::spawn(async move {
+            if app.secret(USER_TOKEN).is_none() && app.secret(BOT_TOKEN).is_none() {
+                return;
+            }
+            if let Ok(ep) = app.endpoints().await {
+                let _ = tokio::time::timeout(Duration::from_secs(10), app.http.head(format!("{}/v1/gateway", ep.api)).send()).await;
+            }
+        });
         let _ = self.live.watch_local_changes();
         let app = self.clone();
         let mut changes = self.store.subscribe();

@@ -85,7 +85,7 @@ internal fun LegacyAccountPage(profile: ProfileModel, editor: EditorModel, onClo
     var switcher by remember { mutableStateOf(false) }
     var confirmOut by remember { mutableStateOf(false) }
     val showProfile = profile.hasUser && !adding
-    LaunchedEffect(profile.hasUser) { if (profile.hasUser && profile.accountGuilds == null) profile.loadAccount() }
+    LaunchedEffect(profile.hasUser) { if (profile.hasUser) profile.loadAccount(force = false) }
     Box(Modifier.fillMaxSize()) {
         LegacyPageFrame(
             when {

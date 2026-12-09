@@ -58,20 +58,28 @@ impl App {
         let cred = self.credential_of(source(bot)).ok_or(CoreError::Invalid("no_credential"))?;
         let api = self.api().await?;
         let ep = self.endpoints().await?;
-        let me = if bot { None } else { self.sync.account() };
         let list = api.guilds(&cred).await?;
-        Ok(Value::Array(
-            list.into_iter()
+        Ok(self.store_browse_guilds(&ep, bot, &list))
+    }
+
+    /// Liste de « Mes serveurs » à partir des serveurs lus, mise en cache (aussi remplie par le
+    /// chargement du profil : la page s'ouvre alors sans attendre le réseau).
+    pub(crate) fn store_browse_guilds(&self, ep: &Endpoints, bot: bool, list: &[crate::api::types::ApiGuild]) -> Value {
+        let me = if bot { None } else { self.sync.account() };
+        let v = Value::Array(
+            list.iter()
                 .map(|g| {
                     json!({
                         "id": g.id,
                         "name": g.name,
-                        "iconUrl": media(&ep, "icons", &g.id, g.icon.as_deref()),
+                        "iconUrl": media(ep, "icons", &g.id, g.icon.as_deref()),
                         "role": guild_role(g.owner_id.as_deref(), me.as_deref(), g.permissions.as_deref()),
                     })
                 })
                 .collect(),
-        ))
+        );
+        self.put_cache("browse-guilds", source(bot), &v);
+        v
     }
 
     /// Salons et fils actifs d'un serveur, et ses webhooks (null s'ils sont inaccessibles).
@@ -86,7 +94,9 @@ impl App {
             Ok(h) => (Value::Array(h.iter().filter_map(|w| hook_json(&ep, w)).collect()), Value::Null),
             Err(e) => (Value::Null, Value::String(e.to_string())),
         };
-        Ok(json!({ "channels": channels, "threads": threads, "webhooks": webhooks, "webhooksError": hooks_error }))
+        let v = json!({ "channels": channels, "threads": threads, "webhooks": webhooks, "webhooksError": hooks_error });
+        self.put_cache(&format!("browse-guild:{guild_id}"), source(bot), &v);
+        Ok(v)
     }
 
     /// Webhooks d'un salon, et ses posts archivés si c'est un forum.
@@ -105,7 +115,9 @@ impl App {
             Ok(c) if [15, 16].contains(&c.kind) => api.archived_threads(&cred, channel_id).await.unwrap_or_default(),
             _ => vec![],
         };
-        Ok(json!({ "webhooks": webhooks, "archived": archived }))
+        let v = json!({ "webhooks": webhooks, "archived": archived });
+        self.put_cache(&format!("browse-channel:{channel_id}"), source(bot), &v);
+        Ok(v)
     }
 
     /// Crée un webhook dans un salon (permission « Gérer les webhooks ») ; renvoie le webhook.

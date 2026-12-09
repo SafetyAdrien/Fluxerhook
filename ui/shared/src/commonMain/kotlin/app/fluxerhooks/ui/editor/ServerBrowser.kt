@@ -164,7 +164,20 @@ class ServerBrowserModel(private val core: CoreApi, private val editor: EditorMo
         guildId = null; channelId = null; channels = null; guildHooks = null; channelHooks = emptyList()
         if (!hasSource) return
         allGuilds = bot
-        run { guilds = objects(core.browseGuilds(bot)).map { BrowseGuild(it.str("id").orEmpty(), it.str("name").orEmpty(), it.str("iconUrl"), it.str("role")) } }
+        // dernière liste connue tout de suite (remplie aussi par le chargement du profil), puis le réseau
+        core.cachedViewJson("browse-guilds", bot)?.let { guilds = parseGuilds(it) }
+        run { guilds = parseGuilds(core.browseGuilds(bot)) }
+    }
+
+    private fun parseGuilds(json: String) = objects(json).map { BrowseGuild(it.str("id").orEmpty(), it.str("name").orEmpty(), it.str("iconUrl"), it.str("role")) }
+
+    private fun applyGuild(json: String) {
+        val o = Lenient.parseToJsonElement(json) as JsonObject
+        rawChannels = objects(o.toString(), "channels")
+        rawThreads = objects(o.toString(), "threads")
+        channels = orderChannels(rawChannels, rawThreads)
+        guildHooks = (o["webhooks"] as? kotlinx.serialization.json.JsonArray)?.let { hooks(it.mapNotNull { e -> e as? JsonObject }) }
+        hooksError = o.str("webhooksError")
     }
 
     fun switchSource(toBot: Boolean) {
@@ -175,13 +188,10 @@ class ServerBrowserModel(private val core: CoreApi, private val editor: EditorMo
 
     fun pickGuild(id: String) {
         guildId = id; channelId = null; channels = null; guildHooks = null; hooksError = null; channelHooks = emptyList()
+        core.cachedViewJson("browse-guild:$id", bot)?.let { runCatching { applyGuild(it) } }
         run {
-            val o = Lenient.parseToJsonElement(core.browseGuild(bot, id)) as JsonObject
-            rawChannels = objects(o.toString(), "channels")
-            rawThreads = objects(o.toString(), "threads")
-            channels = orderChannels(rawChannels, rawThreads)
-            guildHooks = (o["webhooks"] as? kotlinx.serialization.json.JsonArray)?.let { hooks(it.mapNotNull { e -> e as? JsonObject }) }
-            hooksError = o.str("webhooksError")
+            val json = core.browseGuild(bot, id)
+            if (guildId == id) applyGuild(json)
         }
     }
 
@@ -190,14 +200,19 @@ class ServerBrowserModel(private val core: CoreApi, private val editor: EditorMo
         val ch = channels?.firstOrNull { it.id == id } ?: return
         val hookChannel = if (ch.isThread) ch.parentId ?: id else id
         val known = guildHooks
-        run {
-            val o = Lenient.parseToJsonElement(core.browseChannel(bot, hookChannel)) as JsonObject
+        fun apply(json: String) {
+            val o = Lenient.parseToJsonElement(json) as JsonObject
             channelHooks = known?.filter { it.channelId == hookChannel } ?: hooks(objects(o.toString(), "webhooks"))
             val archived = objects(o.toString(), "archived").filter { a -> rawThreads.none { it.str("id") == a.str("id") } }
             if (archived.isNotEmpty()) {
                 rawThreads = rawThreads + archived
                 channels = orderChannels(rawChannels, rawThreads)
             }
+        }
+        core.cachedViewJson("browse-channel:$hookChannel", bot)?.let { runCatching { apply(it) } }
+        run {
+            val json = core.browseChannel(bot, hookChannel)
+            if (channelId == id) apply(json)
         }
     }
 

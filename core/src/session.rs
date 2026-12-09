@@ -53,7 +53,7 @@ impl App {
         Some(format!("{CACHE_PREFIX}{kind}:{}", hex::encode(&digest[..12])))
     }
 
-    fn put_cache(&self, kind: &str, source: Source, value: &Value) {
+    pub(crate) fn put_cache(&self, kind: &str, source: Source, value: &Value) {
         if let Some(k) = self.cache_key(kind, source) {
             let _ = self.store.set(&k, &value.to_string());
         }
@@ -144,6 +144,7 @@ impl App {
         let api = self.api().await?;
         let ep = self.endpoints().await?;
         let list = api.guilds(&cred).await?;
+        self.store_browse_guilds(&ep, source == Source::Bot, &list);
         let me = self.sync.account();
         let views: Vec<Value> = list
             .into_iter()
@@ -194,28 +195,39 @@ impl App {
     pub async fn switch_account(&self, id: &str) -> Result<bool> {
         let Some(token) = self.secret(&account_token_key(id)) else { return Ok(false) };
         let api = self.api().await?;
-        match api.me(&Credential::User(token.clone())).await {
-            Ok(me) if me.id != id => {
+        let refused = match api.me(&Credential::User(token.clone())).await {
+            Ok(me) => me.id != id,
+            Err(CoreError::Api(e)) => matches!(e.status, 401 | 403),
+            Err(_) => false,
+        };
+        match refused {
+            true => {
                 let _ = self.set_secret(&account_token_key(id), None);
-                Ok(false)
-            }
-            Err(CoreError::Api(e)) if matches!(e.status, 401 | 403) => {
-                let _ = self.set_secret(&account_token_key(id), None);
+                // déjà basculé par [`Self::switch_account_local`] : la session refusée est fermée
+                if self.secret(USER_TOKEN).as_deref() == Some(token.as_str()) {
+                    self.set_secret(USER_TOKEN, None)?;
+                    self.sync.set_account(None);
+                }
                 Ok(false)
             }
             // réponse correcte, ou erreur réseau : on bascule quand même
-            _ => {
-                self.set_secret(USER_TOKEN, Some(&token))?;
-                self.sync.set_account(Some(id.to_string()));
-                let mut list = self.saved_accounts();
-                if let Some(a) = list.iter_mut().find(|a| a.id == id) {
-                    a.last_used = chrono::Utc::now().timestamp_millis();
-                }
-                list.sort_by_key(|a| -a.last_used);
-                self.save_accounts(&list);
-                Ok(true)
-            }
+            false => self.switch_account_local(id),
         }
+    }
+
+    /// Bascule tout de suite sur un compte enregistré, sans réseau (false : pas de token gardé).
+    /// L'interface affiche son profil en cache et vérifie le token ensuite ([`Self::switch_account`]).
+    pub fn switch_account_local(&self, id: &str) -> Result<bool> {
+        let Some(token) = self.secret(&account_token_key(id)) else { return Ok(false) };
+        self.set_secret(USER_TOKEN, Some(&token))?;
+        self.sync.set_account(Some(id.to_string()));
+        let mut list = self.saved_accounts();
+        if let Some(a) = list.iter_mut().find(|a| a.id == id) {
+            a.last_used = chrono::Utc::now().timestamp_millis();
+        }
+        list.sort_by_key(|a| -a.last_used);
+        self.save_accounts(&list);
+        Ok(true)
     }
 
     /// Oublie un compte enregistré (sans fermer sa session côté serveur).
@@ -269,5 +281,21 @@ mod cache_tests {
         assert!(app.cached_view("guilds", Source::Bot).is_none());
         app.clear_view_cache();
         assert!(app.store.entries_with_prefix(CACHE_PREFIX).unwrap().is_empty());
+    }
+
+    #[test]
+    fn local_switch_needs_a_saved_token_and_shows_that_account() {
+        let dir = std::env::temp_dir().join(format!("fh-switch-{}", crate::ids::uid()));
+        let cfg = crate::app::AppConfig { data_dir: dir.join("data"), cache_dir: dir.join("cache"), platform: "linux".into(), device_name: "t".into(), can_host: false };
+        let app = App::open(cfg, std::sync::Arc::new(crate::secrets::MemorySecrets::default())).unwrap();
+        assert!(!app.switch_account_local("42").unwrap());
+        app.set_secret(&account_token_key("42"), Some("tok-42")).unwrap();
+        app.set_secret(USER_TOKEN, Some("tok-42")).unwrap();
+        app.put_cache("profile", Source::User, &json!({ "name": "Quarante-deux" }));
+        app.set_secret(USER_TOKEN, Some("tok-other")).unwrap();
+        assert!(app.switch_account_local("42").unwrap());
+        assert_eq!(app.secret(USER_TOKEN).as_deref(), Some("tok-42"));
+        assert_eq!(app.sync.account().as_deref(), Some("42"));
+        assert!(app.cached_view("profile", Source::User).unwrap().contains("Quarante-deux"));
     }
 }

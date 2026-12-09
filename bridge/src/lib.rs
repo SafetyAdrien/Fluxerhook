@@ -1272,6 +1272,11 @@ impl FluxerCore {
         serde_json::to_string(&self.app.saved_accounts()).unwrap_or_else(|_| "[]".into())
     }
 
+    /// Passe tout de suite sur un compte enregistré, sans réseau ; false : pas de token gardé.
+    pub fn switch_account_local(&self, id: String) -> R<bool> {
+        Ok(self.app.switch_account_local(&id)?)
+    }
+
     /// Passe sur un compte enregistré ; false : il faut se reconnecter.
     pub async fn switch_account(&self, id: String) -> R<bool> {
         let app = self.app.clone();

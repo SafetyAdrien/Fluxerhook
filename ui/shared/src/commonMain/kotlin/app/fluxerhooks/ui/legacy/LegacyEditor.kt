@@ -209,7 +209,7 @@ private fun BotCard(model: EditorModel, profile: ProfileModel, onBrowse: () -> U
     val t = lt
     val bots = model.state.targets.withIndex().filter { it.value.url.trim().startsWith("bot:") }
     val st = profile.botState?.status ?: "offline"
-    LaunchedEffect(profile.hasBot) { if (profile.hasBot && profile.bot == null) profile.loadBot() }
+    LaunchedEffect(profile.hasBot) { if (profile.hasBot) profile.loadBot(force = false) }
     MemBox(
         "legacy:bot", "Bot Fluxer", "hardware-chip-outline",
         subtitle = if (profile.hasBot) {

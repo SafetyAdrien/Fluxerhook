@@ -84,6 +84,8 @@ interface CoreApi {
     fun savedAccountsJson(): String
     /** false : il faut se reconnecter à ce compte. */
     suspend fun switchAccount(id: String): Boolean
+    /** Bascule sans réseau (profil en cache), à vérifier ensuite avec [switchAccount]. */
+    fun switchAccountLocal(id: String): Boolean = false
     fun forgetAccount(id: String)
     suspend fun signOut()
     suspend fun login(login: String, password: String): LoginResult

@@ -102,7 +102,7 @@ fun LegacyApp(core: CoreApi, model: EditorModel, updates: UpdateModel) {
     val t = lt
     val scope = app.fluxerhooks.ui.rememberSafeScope()
     val profile = remember { ProfileModel(core, scope) }
-    LaunchedEffect(profile.hasUser) { if (profile.hasUser && profile.account == null) profile.loadAccount() }
+    LaunchedEffect(profile.hasUser) { if (profile.hasUser) profile.loadAccount(force = false); profile.loadBot(force = false) }
     var page by remember { mutableStateOf(LegacyStart.page) }
     var tab by remember { mutableStateOf(LegacyStart.tab) }
     var sheet by remember { mutableStateOf(if (InterfaceSwitch.consume()) LegacySheet.SETTINGS else LegacyStart.sheet) }

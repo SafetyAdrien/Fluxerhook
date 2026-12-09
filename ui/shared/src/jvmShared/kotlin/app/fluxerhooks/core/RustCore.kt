@@ -254,6 +254,7 @@ open class RustCore(
     override fun cachedViewJson(kind: String, bot: Boolean): String? = safe(null) { raw.cachedViewJson(kind, bot) }
     override fun savedAccountsJson(): String = safe("[]") { raw.savedAccountsJson() }
     override suspend fun switchAccount(id: String): Boolean = core { raw.switchAccount(id) }
+    override fun switchAccountLocal(id: String): Boolean = safe(false) { raw.switchAccountLocal(id) }
     override fun forgetAccount(id: String) = core { raw.forgetAccount(id) }
     override suspend fun signOut() = core { raw.signOut() }
     override suspend fun login(login: String, password: String) = core { raw.login(login, password).toResult() }
