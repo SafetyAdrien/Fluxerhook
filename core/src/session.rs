@@ -62,7 +62,24 @@ impl App {
     /// Dernier profil (`kind` = "profile") ou dernière liste de serveurs ("guilds") connus, pour un
     /// affichage immédiat avant l'actualisation réseau.
     pub fn cached_view(&self, kind: &str, source: Source) -> Option<String> {
-        self.store.get(&self.cache_key(kind, source)?).ok().flatten()
+        let raw = self.store.get(&self.cache_key(kind, source)?).ok().flatten()?;
+        // image gardée effacée entre-temps (cache vidé par le système) : adresse distante
+        let Ok(mut v) = serde_json::from_str::<Value>(&raw) else { return Some(raw) };
+        fn fix(o: &mut Value) {
+            for (shown, remote) in [("avatarUrl", "avatarRemote"), ("bannerUrl", "bannerRemote"), ("iconUrl", "iconRemote")] {
+                let gone = o.get(shown).and_then(Value::as_str).and_then(|u| u.strip_prefix("file://")).is_some_and(|p| !std::path::Path::new(p).is_file());
+                if gone {
+                    let r = o.get(remote).cloned().unwrap_or(Value::Null);
+                    o[shown] = r;
+                }
+            }
+        }
+        match &mut v {
+            Value::Array(list) => list.iter_mut().for_each(fix),
+            o @ Value::Object(_) => fix(o),
+            _ => {}
+        }
+        Some(v.to_string())
     }
 
     /// Oublie le profil et les serveurs mis en cache pour le token actuel (bot retiré, compte oublié).
@@ -122,12 +139,24 @@ impl App {
         }
         let p = profile.as_ref().map(|p| &p.user_profile);
         let banner = me.banner.clone().or_else(|| p.and_then(|p| p.banner.clone()));
+        // avatar et bannière gardés sur l'appareil : affichés sans réseau aux prochains lancements
+        let avatar_url = media(&ep, "avatars", &me.id, me.avatar.as_deref(), 256);
+        let banner_url = media(&ep, "banners", &me.id, banner.as_deref(), 600);
+        let fetch = |u: Option<String>| async move {
+            match u {
+                Some(u) => self.fetch_media(&u).await.or(Some(u)),
+                None => None,
+            }
+        };
+        let (avatar_shown, banner_shown) = tokio::join!(fetch(avatar_url.clone()), fetch(banner_url.clone()));
         let view = json!({
             "id": me.id,
             "username": me.username,
             "name": me.global_name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| me.username.clone()),
-            "avatarUrl": media(&ep, "avatars", &me.id, me.avatar.as_deref(), 256),
-            "bannerUrl": media(&ep, "banners", &me.id, banner.as_deref(), 600),
+            "avatarUrl": avatar_shown,
+            "bannerUrl": banner_shown,
+            "avatarRemote": avatar_url,
+            "bannerRemote": banner_url,
             "accentColor": me.accent_color.or_else(|| p.and_then(|p| p.accent_color.or(p.banner_color))),
             "bio": me.bio.clone().or_else(|| p.and_then(|p| p.bio.clone())).filter(|b| !b.trim().is_empty()),
             "pronouns": me.pronouns.clone().or_else(|| p.and_then(|p| p.pronouns.clone())).filter(|b| !b.trim().is_empty()),
@@ -139,18 +168,24 @@ impl App {
     }
 
     /// Serveurs du compte ou du bot, avec leur icône.
-    pub async fn guilds_view(&self, source: Source) -> Result<Vec<Value>> {
+    pub async fn guilds_view(self: &std::sync::Arc<Self>, source: Source) -> Result<Vec<Value>> {
         let cred = self.credential_of(source).ok_or(CoreError::Invalid("no_credential"))?;
         let api = self.api().await?;
         let ep = self.endpoints().await?;
         let list = api.guilds(&cred).await?;
         self.store_browse_guilds(&ep, source == Source::Bot, &list);
         let me = self.sync.account();
+        let icons: Vec<Option<String>> = list.iter().map(|g| media(&ep, "icons", &g.id, g.icon.as_deref(), 96)).collect();
+        // icônes gardées sur l'appareil ; celles qui manquent arrivent en arrière-plan
+        let local = self.localize_later(icons.iter().flatten().cloned().collect());
+        let mut local = local.into_iter();
         let views: Vec<Value> = list
             .into_iter()
-            .map(|g| {
+            .zip(icons)
+            .map(|(g, icon)| {
                 let owner = g.owner_id.as_deref().is_some_and(|o| Some(o) == me.as_deref());
-                json!({ "id": g.id, "name": g.name, "iconUrl": media(&ep, "icons", &g.id, g.icon.as_deref(), 96), "owner": owner })
+                let shown = icon.as_ref().map(|remote| local.next().flatten().unwrap_or_else(|| remote.clone()));
+                json!({ "id": g.id, "name": g.name, "iconUrl": shown, "iconRemote": icon, "owner": owner })
             })
             .collect();
         self.put_cache("guilds", source, &Value::Array(views.clone()));
@@ -252,6 +287,7 @@ impl App {
         self.set_secret(USER_TOKEN, None)?;
         self.sync.set_account(None);
         self.clear_view_cache();
+        self.clear_profile_media();
         Ok(())
     }
 }

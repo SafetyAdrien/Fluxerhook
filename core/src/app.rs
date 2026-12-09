@@ -94,7 +94,7 @@ pub struct App {
     pub store: Store,
     secrets: Arc<dyn SecretStore>,
     resolver: EndpointResolver,
-    http: reqwest::Client,
+    pub(crate) http: reqwest::Client,
     images: LinkedImages,
     pub sync: Arc<SyncCore>,
     pub live: Arc<LiveHub>,
@@ -107,7 +107,7 @@ pub struct App {
     editor: std::sync::Mutex<Option<crate::document::Document>>,
     /// Écriture différée du brouillon (pas une écriture SQLite par frappe).
     draft: DraftWriter,
-    cfg: AppConfig,
+    pub(crate) cfg: AppConfig,
 }
 
 /// Dossier réservé à son propriétaire (Unix) : dossiers en 700, fichiers en 600, existants compris.

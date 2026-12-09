@@ -201,6 +201,7 @@ internal fun DesktopShellContent(core: CoreApi, model: EditorModel, updates: Upd
     val dc = Dc.c
     val scope = app.fluxerhooks.ui.rememberSafeScope()
     val profile = remember { ProfileModel(core, scope) }
+    app.fluxerhooks.ui.profile.PrefetchProfileImages(profile)
     val toast = LocalToast.current
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(model.notice) {

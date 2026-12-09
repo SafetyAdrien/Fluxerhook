@@ -102,6 +102,7 @@ fun LegacyApp(core: CoreApi, model: EditorModel, updates: UpdateModel) {
     val t = lt
     val scope = app.fluxerhooks.ui.rememberSafeScope()
     val profile = remember { ProfileModel(core, scope) }
+    app.fluxerhooks.ui.profile.PrefetchProfileImages(profile)
     LaunchedEffect(profile.hasUser) { if (profile.hasUser) profile.loadAccount(force = false); profile.loadBot(force = false) }
     var page by remember { mutableStateOf(LegacyStart.page) }
     var tab by remember { mutableStateOf(LegacyStart.tab) }

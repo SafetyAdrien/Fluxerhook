@@ -72,7 +72,8 @@ impl App {
                     json!({
                         "id": g.id,
                         "name": g.name,
-                        "iconUrl": media(ep, "icons", &g.id, g.icon.as_deref()),
+                        "iconUrl": media(ep, "icons", &g.id, g.icon.as_deref()).map(|u| self.local_media(&u).unwrap_or(u)),
+                        "iconRemote": media(ep, "icons", &g.id, g.icon.as_deref()),
                         "role": guild_role(g.owner_id.as_deref(), me.as_deref(), g.permissions.as_deref()),
                     })
                 })

@@ -323,3 +323,17 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
 private val FRESH_FOR = kotlin.time.Duration.parse("2m")
 
 private fun JsonObject.child(k: String) = this[k] as? JsonObject
+
+/**
+ * Avatar et bannière (compte, bot) décodés en mémoire dès le lancement : à l'ouverture du profil,
+ * ils sont déjà prêts à dessiner (fichiers gardés par le cœur, voir `profile_media.rs`).
+ */
+@androidx.compose.runtime.Composable
+fun PrefetchProfileImages(profile: ProfileModel) {
+    val context = coil3.compose.LocalPlatformContext.current
+    val urls = listOfNotNull(profile.account?.avatarUrl, profile.account?.bannerUrl, profile.bot?.avatarUrl, profile.bot?.bannerUrl)
+    androidx.compose.runtime.LaunchedEffect(urls) {
+        val loader = coil3.SingletonImageLoader.get(context)
+        urls.forEach { loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).build()) }
+    }
+}

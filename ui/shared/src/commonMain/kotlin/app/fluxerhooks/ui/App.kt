@@ -245,6 +245,7 @@ private fun MainScreen(core: CoreApi, model: EditorModel, updates: app.fluxerhoo
     val profile = remember { app.fluxerhooks.ui.profile.ProfileModel(core, scope) }
     // compte et bot actualisés dès le lancement : l'onglet « Vous » est prêt avant qu'on l'ouvre
     LaunchedEffect(profile) { profile.loadAccount(force = false); profile.loadBot(force = false) }
+    app.fluxerhooks.ui.profile.PrefetchProfileImages(profile)
     // ouverts d'emblée quand on arrive d'un changement d'interface (Paramètres › Apparence)
     var settingsOpen by remember { mutableStateOf(app.fluxerhooks.ui.legacy.InterfaceSwitch.consume()) }
     // « À propos » demandé d'ailleurs (popup de mise à jour) : cible et compteur (même cible deux fois).
