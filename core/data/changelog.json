@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "beta-0.11",
+      "date": "2026-12-09",
+      "title": "Plus rapide, surtout sur le compte Fluxer, et mises à jour signées",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "change", "text": "Compte Fluxer et bot : profil et serveurs s'affichent tout de suite (dernières données connues), puis s'actualisent ; profil et serveurs se chargent en même temps, et rien n'est rechargé si les données ont moins de 2 minutes (« Actualiser » recharge toujours)." },
+        { "kind": "change", "text": "Éditeur : rôles, salons et émojis du serveur des webhooks disponibles dès l'ouverture ; le serveur de chaque webhook est mémorisé." },
+        { "kind": "change", "text": "Éditeur : saisie plus fluide sur les gros brouillons (enregistrement en arrière-plan, sans perte à la fermeture) ; seuls les messages à l'écran sont dessinés." },
+        { "kind": "change", "text": "Linux : la fenêtre s'ouvre immédiatement, sans attendre le trousseau. Instance officielle : connexion à l'API sans attente." },
+        { "kind": "technical", "text": "Mises à jour signées (Ed25519) : l'app refuse une mise à jour non signée ou dont la signature ou l'empreinte ne correspond pas." },
+        { "kind": "fix", "text": "Sécurité et stabilité : fichiers de l'app réservés à l'utilisateur, pièces jointes limitées aux fichiers choisis, instance personnalisée refusée en HTTP hors réseau local, liaison entre appareils protégée contre la surcharge, erreurs inattendues sans plantage." }
+      ]
+    },
+    {
       "version": "beta-0.10",
       "date": "2026-12-04",
       "title": "Retour de l'ancienne interface, champs agrandissables et renommage rapide",
