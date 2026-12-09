@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "beta-0.13",
+      "date": "2026-12-09",
+      "title": "Avatar et bannière instantanés, profil du bureau comme sur téléphone",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "change", "text": "Avatar et bannière (compte et bot) gardés sur l'appareil et préparés dès le lancement : ils s'affichent tout de suite au lieu d'être retéléchargés à chaque ouverture. Icônes des serveurs gardées aussi." },
+        { "kind": "visual", "text": "Linux : la colonne « Compte actif » montre la bannière et l'avatar à la même place que sur téléphone, avec le nom et le pseudo dessous." },
+        { "kind": "fix", "text": "Linux, page Comptes : l'avatar de chaque compte enregistré s'affiche (il restait vide), tout de suite pour ceux déjà vus." }
+      ]
+    },
+    {
       "version": "beta-0.12",
       "date": "2026-12-09",
       "title": "Compte Fluxer instantané",
