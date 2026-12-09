@@ -351,6 +351,8 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
     /** Charge le serveur des destinations (une fois, ou de nouveau avec [refresh]). */
     fun loadGuild(refresh: Boolean = false) {
         if (guildLoading || (guild != null && !refresh)) return
+        // dernier serveur connu tout de suite (mentions, émojis, noms), le réseau actualise
+        if (guild == null) core.cachedEditorGuild()?.let { c -> runCatching { app.fluxerhooks.ui.parseGuild(c) }.getOrNull()?.let { guild = it } }
         guildLoading = true
         guildError = null
         scope.launch {

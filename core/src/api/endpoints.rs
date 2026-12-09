@@ -102,12 +102,12 @@ pub fn parse_well_known(v: &Value, official: bool) -> Result<Endpoints> {
 #[derive(Debug)]
 pub struct EndpointResolver {
     http: reqwest::Client,
-    cache: Mutex<HashMap<String, Endpoints>>,
+    cache: std::sync::Arc<Mutex<HashMap<String, Endpoints>>>,
 }
 
 impl EndpointResolver {
     pub fn new(http: reqwest::Client) -> Self {
-        Self { http, cache: Mutex::new(HashMap::new()) }
+        Self { http, cache: std::sync::Arc::new(Mutex::new(HashMap::new())) }
     }
 
     /// Points d'accès de l'instance. Si l'instance officielle ne répond pas, ses adresses connues
@@ -118,6 +118,19 @@ impl EndpointResolver {
             return Ok(hit.clone());
         }
         let official = is_official(&origin);
+        // Instance officielle : ses adresses sont connues, on s'en sert tout de suite et on lit
+        // `.well-known` en arrière-plan (pas d'aller-retour réseau avant le premier appel).
+        if official && let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let ep = Endpoints::official();
+            self.cache.lock().unwrap_or_else(|e| e.into_inner()).insert(origin.clone(), ep.clone());
+            let (http, cache) = (self.http.clone(), self.cache.clone());
+            handle.spawn(async move {
+                if let Ok(fresh) = (EndpointResolver { http, cache: cache.clone() }).fetch(&origin, true).await {
+                    cache.lock().unwrap_or_else(|e| e.into_inner()).insert(origin, fresh);
+                }
+            });
+            return Ok(ep);
+        }
         match self.fetch(&origin, official).await {
             Ok(ep) => {
                 self.cache.lock().unwrap_or_else(|e| e.into_inner()).insert(origin, ep.clone());

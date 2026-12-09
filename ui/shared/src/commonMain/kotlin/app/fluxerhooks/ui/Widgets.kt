@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -574,32 +575,49 @@ fun <T> ReorderBoxes(
     spacing: Dp = 10.dp,
     content: @Composable (index: Int, item: T, handle: Modifier, dragging: Boolean) -> Unit,
 ) {
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val spacingPx = with(androidx.compose.ui.platform.LocalDensity.current) { spacing.toPx() }
     val keys = items.map(itemKey)
-    val latestKeys by rememberUpdatedState(keys)
-    val latestOnMove by rememberUpdatedState(onMove)
-    // Layout of every item in the column: key → (top, height)
-    val bounds = remember { mutableMapOf<String, Pair<Float, Int>>() }
-    var draggingKey by remember { mutableStateOf<String?>(null) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val state = rememberReorderState(keys, onMove, spacing)
+    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+        items.forEachIndexed { index, item ->
+            key(keys[index]) {
+                ReorderSlot(state, index, keys[index]) { handle, dragging -> content(index, item, handle, dragging) }
+            }
+        }
+    }
+}
+
+/**
+ * État d'une liste réordonnable : partagé par ses éléments, qu'ils soient dans une `Column`
+ * ([ReorderBoxes]) ou chacun dans son propre élément d'une `LazyColumn` (seuls les éléments visibles
+ * sont alors composés). Positions mesurées dans la fenêtre : identiques dans les deux cas.
+ */
+class ReorderState internal constructor(
+    internal val scope: kotlinx.coroutines.CoroutineScope,
+    internal val haptic: androidx.compose.ui.hapticfeedback.HapticFeedback,
+    internal val spacingPx: Float,
+    internal val desktop: Boolean,
+) {
+    internal var keys: List<String> = emptyList()
+    internal var onMove: (Int, Int) -> Unit = { _, _ -> }
+    // Layout of every item: key → (top, height)
+    internal val bounds = mutableMapOf<String, Pair<Float, Int>>()
+    internal var draggingKey by mutableStateOf<String?>(null)
+    internal var dragOffset by mutableFloatStateOf(0f)
     // Dropped item: glides from where it was released to its new slot.
-    val settle = remember { androidx.compose.animation.core.Animatable(0f) }
-    var settlingKey by remember { mutableStateOf<String?>(null) }
+    internal val settle = androidx.compose.animation.core.Animatable(0f)
+    internal var settlingKey by mutableStateOf<String?>(null)
     // Bureau : l'élément suit la souris dans tous les sens (glisser-déposer libre) et se prend d'un
     // simple cliquer-glisser ; l'ordre ne dépend que de la hauteur, comme sur téléphone.
-    val desktop = LocalDesktop.current
-    var dragX by remember { mutableFloatStateOf(0f) }
-    val settleX = remember { androidx.compose.animation.core.Animatable(0f) }
+    internal var dragX by mutableFloatStateOf(0f)
+    internal val settleX = androidx.compose.animation.core.Animatable(0f)
 
-    fun targetIndex(): Int {
+    internal fun targetIndex(): Int {
         val k = draggingKey ?: return -1
-        val from = latestKeys.indexOf(k)
+        val from = keys.indexOf(k)
         val (top, height) = bounds[k] ?: return from
         val center = top + dragOffset + height / 2f
         var to = from
-        latestKeys.forEachIndexed { i, other ->
+        keys.forEachIndexed { i, other ->
             if (other == k) return@forEachIndexed
             val (t, hgt) = bounds[other] ?: return@forEachIndexed
             val mid = t + hgt / 2f
@@ -609,93 +627,106 @@ fun <T> ReorderBoxes(
         return to
     }
 
-    val from = draggingKey?.let { keys.indexOf(it) } ?: -1
-    val to = if (from >= 0) targetIndex() else -1
-    val draggedHeight = draggingKey?.let { bounds[it]?.second }?.toFloat() ?: 0f
+    internal fun start(k: String) {
+        draggingKey = k; dragOffset = 0f; dragX = 0f
+        if (!desktop) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+    }
+
+    internal fun end(k: String) {
+        val f = keys.indexOf(k)
+        val t = targetIndex()
+        val startX = dragX
+        val startY = if (f >= 0 && t >= 0 && t != f) {
+            // where the item is now vs. where its slot will be
+            val (top, h) = bounds[k] ?: (0f to 0)
+            val (tTop, tH) = bounds[keys[t]] ?: (0f to 0)
+            val newTop = if (t > f) tTop + tH - h else tTop
+            top + dragOffset - newTop
+        } else dragOffset
+        settlingKey = k
+        draggingKey = null; dragOffset = 0f; dragX = 0f
+        scope.launch { settle.snapTo(startY); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
+        if (desktop) scope.launch { settleX.snapTo(startX); settleX.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)) }
+        if (f >= 0 && t >= 0 && t != f) onMove(f, t)
+    }
+
+    internal fun cancel() { draggingKey = null; dragOffset = 0f; dragX = 0f }
+}
+
+@Composable
+fun rememberReorderState(keys: List<String>, onMove: (from: Int, to: Int) -> Unit, spacing: Dp): ReorderState {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val spacingPx = with(androidx.compose.ui.platform.LocalDensity.current) { spacing.toPx() }
+    val desktop = LocalDesktop.current
+    val state = remember(scope, desktop) { ReorderState(scope, haptic, spacingPx, desktop) }
+    state.keys = keys
+    state.onMove = onMove
+    val from = state.draggingKey?.let { keys.indexOf(it) } ?: -1
+    val to = if (from >= 0) state.targetIndex() else -1
     var lastTarget by remember { mutableIntStateOf(-1) }
     LaunchedEffect(to) {
         if (to >= 0 && lastTarget >= 0 && to != lastTarget) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
         lastTarget = to
     }
+    return state
+}
 
-    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-        items.forEachIndexed { index, item ->
-            val k = keys[index]
-            key(k) {
-                val isDragging = k == draggingKey
-                // Neighbours make room for the dragged item.
-                val shiftTarget = when {
-                    from < 0 || isDragging -> 0f
-                    index in (from + 1)..to -> -(draggedHeight + spacingPx)
-                    index in to until from -> draggedHeight + spacingPx
-                    else -> 0f
-                }
-                val shift by animateFloatAsState(
-                    shiftTarget,
-                    // back to 0 instantly when the drop reorders the list (the layout moved them)
-                    animationSpec = if (from < 0) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(stiffness = 600f),
-                    label = "shift",
-                )
-                // Gardée d'un affichage à l'autre : le contenu (un message entier) n'est pas redessiné
-                // à chaque frappe ailleurs dans l'éditeur.
-                val handle = remember(k, desktop) { Modifier.cursor(MoveCursor).pointerInput(k, desktop) {
-                    val start = {
-                        draggingKey = k; dragOffset = 0f; dragX = 0f
-                        if (!desktop) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    }
-                    val end = {
-                        val f = latestKeys.indexOf(k)
-                        val t = targetIndex()
-                        val startX = dragX
-                        if (f >= 0 && t >= 0 && t != f) {
-                            // where the item is now vs. where its slot will be
-                            val (top, h) = bounds[k] ?: (0f to 0)
-                            val (tTop, tH) = bounds[latestKeys[t]] ?: (0f to 0)
-                            val newTop = if (t > f) tTop + tH - h else tTop
-                            val startY = top + dragOffset - newTop
-                            draggingKey = null; dragOffset = 0f; dragX = 0f
-                            settlingKey = k
-                            scope.launch { settle.snapTo(startY); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
-                            if (desktop) scope.launch { settleX.snapTo(startX); settleX.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)) }
-                            latestOnMove(f, t)
-                        } else {
-                            settlingKey = k
-                            val startY = dragOffset
-                            draggingKey = null; dragOffset = 0f; dragX = 0f
-                            scope.launch { settle.snapTo(startY); settle.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)); settlingKey = null }
-                            if (desktop) scope.launch { settleX.snapTo(startX); settleX.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 700f)) }
-                        }
-                    }
-                    val cancel = { draggingKey = null; dragOffset = 0f; dragX = 0f }
-                    if (desktop) {
-                        detectDragGestures(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, amount ->
-                            change.consume()
-                            dragOffset += amount.y
-                            dragX += amount.x
-                        }
-                    } else {
-                        detectDragGesturesAfterLongPress(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, amount ->
-                            change.consume()
-                            dragOffset += amount.y
-                        }
-                    }
-                } }
-                Box(
-                    Modifier
-                        .onGloballyPositioned { bounds[k] = it.positionInParent().y to it.size.height }
-                        .zIndex(if (isDragging || k == settlingKey) 1f else 0f)
-                        .graphicsLayer {
-                            translationY = when {
-                                isDragging -> dragOffset
-                                k == settlingKey -> settle.value
-                                else -> shift
-                            }
-                            if (desktop) translationX = if (isDragging) dragX else if (k == settlingKey) settleX.value else 0f
-                        },
-                ) { content(index, item, handle, isDragging) }
+/** Un élément d'une liste réordonnable ([rememberReorderState]). */
+@Composable
+fun ReorderSlot(state: ReorderState, index: Int, k: String, content: @Composable (handle: Modifier, dragging: Boolean) -> Unit) {
+    val desktop = state.desktop
+    val isDragging = k == state.draggingKey
+    val from = state.draggingKey?.let { state.keys.indexOf(it) } ?: -1
+    val to = if (from >= 0) state.targetIndex() else -1
+    val draggedHeight = state.draggingKey?.let { state.bounds[it]?.second }?.toFloat() ?: 0f
+    // Neighbours make room for the dragged item.
+    val shiftTarget = when {
+        from < 0 || isDragging -> 0f
+        index in (from + 1)..to -> -(draggedHeight + state.spacingPx)
+        index in to until from -> draggedHeight + state.spacingPx
+        else -> 0f
+    }
+    val shift by animateFloatAsState(
+        shiftTarget,
+        // back to 0 instantly when the drop reorders the list (the layout moved them)
+        animationSpec = if (from < 0) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(stiffness = 600f),
+        label = "shift",
+    )
+    // élément sorti de l'écran (liste paresseuse) : sa position n'est plus connue
+    androidx.compose.runtime.DisposableEffect(state, k) { onDispose { state.bounds.remove(k) } }
+    // Gardée d'un affichage à l'autre : le contenu (un message entier) n'est pas redessiné
+    // à chaque frappe ailleurs dans l'éditeur.
+    val handle = remember(state, k, desktop) { Modifier.cursor(MoveCursor).pointerInput(k, desktop) {
+        if (desktop) {
+            detectDragGestures(onDragStart = { state.start(k) }, onDragEnd = { state.end(k) }, onDragCancel = { state.cancel() }) { change, amount ->
+                change.consume()
+                state.dragOffset += amount.y
+                state.dragX += amount.x
+            }
+        } else {
+            detectDragGesturesAfterLongPress(onDragStart = { state.start(k) }, onDragEnd = { state.end(k) }, onDragCancel = { state.cancel() }) { change, amount ->
+                change.consume()
+                state.dragOffset += amount.y
             }
         }
-    }
+    } }
+    Box(
+        Modifier
+            .onGloballyPositioned {
+                // positions mesurées hors glissement (l'élément glissé est décalé par graphicsLayer, sans effet ici)
+                state.bounds[k] = it.positionInRoot().y to it.size.height
+            }
+            .zIndex(if (isDragging || k == state.settlingKey) 1f else 0f)
+            .graphicsLayer {
+                translationY = when {
+                    isDragging -> state.dragOffset
+                    k == state.settlingKey -> state.settle.value
+                    else -> shift
+                }
+                if (desktop) translationX = if (isDragging) state.dragX else if (k == state.settlingKey) state.settleX.value else 0f
+            },
+    ) { content(handle, isDragging) }
 }
 
 @Composable

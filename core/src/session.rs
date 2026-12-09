@@ -37,7 +37,52 @@ fn media(ep: &Endpoints, kind: &str, id: &str, hash: Option<&str>, size: u32) ->
     Some(format!("{}/{kind}/{id}/{h}.{ext}?size={size}", ep.media))
 }
 
+/// Préfixe du cache local d'affichage (profil, serveurs) : ni synchronisé ni sauvegardé.
+pub const CACHE_PREFIX: &str = "fh-cache:";
+
 impl App {
+    /// Clé de cache liée au token (empreinte, jamais le token) : changer de compte ou de bot
+    /// change de clé, sans risque d'afficher le profil d'un autre.
+    fn cache_key(&self, kind: &str, source: Source) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        let token = match source {
+            Source::User => self.secret(USER_TOKEN)?,
+            Source::Bot => self.secret(BOT_TOKEN)?,
+        };
+        let digest = Sha256::digest(token.as_bytes());
+        Some(format!("{CACHE_PREFIX}{kind}:{}", hex::encode(&digest[..12])))
+    }
+
+    fn put_cache(&self, kind: &str, source: Source, value: &Value) {
+        if let Some(k) = self.cache_key(kind, source) {
+            let _ = self.store.set(&k, &value.to_string());
+        }
+    }
+
+    /// Dernier profil (`kind` = "profile") ou dernière liste de serveurs ("guilds") connus, pour un
+    /// affichage immédiat avant l'actualisation réseau.
+    pub fn cached_view(&self, kind: &str, source: Source) -> Option<String> {
+        self.store.get(&self.cache_key(kind, source)?).ok().flatten()
+    }
+
+    /// Oublie le profil et les serveurs mis en cache pour le token actuel (bot retiré, compte oublié).
+    pub(crate) fn forget_view_cache(&self, source: Source) {
+        for kind in ["profile", "guilds"] {
+            if let Some(k) = self.cache_key(kind, source) {
+                let _ = self.store.remove(&k);
+            }
+        }
+    }
+
+    /// Vide le cache d'affichage (déconnexion).
+    pub fn clear_view_cache(&self) {
+        if let Ok(list) = self.store.entries_with_prefix(CACHE_PREFIX) {
+            for (k, _) in list {
+                let _ = self.store.remove(&k);
+            }
+        }
+    }
+
     pub(crate) fn credential_of(&self, source: Source) -> Option<Credential> {
         match source {
             Source::User => self.secret(USER_TOKEN).map(Credential::User),
@@ -54,15 +99,30 @@ impl App {
         let cred = self.credential_of(source).ok_or(CoreError::Invalid("no_credential"))?;
         let api = self.api().await?;
         let ep = self.endpoints().await?;
-        let me = api.me(&cred).await?;
+        // Compte et profil complet en même temps quand l'identifiant du compte est déjà connu
+        // (un aller-retour au lieu de deux) ; sinon, le profil attend le compte.
+        let known = if source == Source::User { self.sync.account() } else { None };
+        let (me, profile) = match known {
+            Some(id) => {
+                let (me, profile) = tokio::join!(api.me(&cred), api.profile(&cred, &id));
+                let me = me?;
+                // compte changé entre-temps : le profil lu n'est pas le sien
+                let profile = if me.id == id { profile.ok() } else { api.profile(&cred, &me.id).await.ok() };
+                (me, profile)
+            }
+            None => {
+                let me = api.me(&cred).await?;
+                // Le profil complet (bio, bannière) : au mieux, il peut être refusé.
+                let profile = api.profile(&cred, &me.id).await.ok();
+                (me, profile)
+            }
+        };
         if source == Source::User {
             self.register_account(&me);
         }
-        // Le profil complet (bio, bannière) : au mieux, il peut être refusé.
-        let profile = api.profile(&cred, &me.id).await.ok();
         let p = profile.as_ref().map(|p| &p.user_profile);
         let banner = me.banner.clone().or_else(|| p.and_then(|p| p.banner.clone()));
-        Ok(json!({
+        let view = json!({
             "id": me.id,
             "username": me.username,
             "name": me.global_name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| me.username.clone()),
@@ -73,7 +133,9 @@ impl App {
             "pronouns": me.pronouns.clone().or_else(|| p.and_then(|p| p.pronouns.clone())).filter(|b| !b.trim().is_empty()),
             "premium": profile.as_ref().and_then(|p| p.premium_type).unwrap_or(0) > 0,
             "bot": source == Source::Bot,
-        }))
+        });
+        self.put_cache("profile", source, &view);
+        Ok(view)
     }
 
     /// Serveurs du compte ou du bot, avec leur icône.
@@ -82,13 +144,16 @@ impl App {
         let api = self.api().await?;
         let ep = self.endpoints().await?;
         let list = api.guilds(&cred).await?;
-        Ok(list
+        let me = self.sync.account();
+        let views: Vec<Value> = list
             .into_iter()
             .map(|g| {
-                let owner = g.owner_id.as_deref().is_some_and(|o| Some(o) == self.sync.account().as_deref());
+                let owner = g.owner_id.as_deref().is_some_and(|o| Some(o) == me.as_deref());
                 json!({ "id": g.id, "name": g.name, "iconUrl": media(&ep, "icons", &g.id, g.icon.as_deref(), 96), "owner": owner })
             })
-            .collect())
+            .collect();
+        self.put_cache("guilds", source, &Value::Array(views.clone()));
+        Ok(views)
     }
 
     /* ---------- Comptes enregistrés ---------- */
@@ -105,7 +170,10 @@ impl App {
 
     /// Mémorise le compte actif (en tête de liste), après une réponse du serveur pour son token.
     fn register_account(&self, me: &FluxerUser) {
-        if let Some(token) = self.secret(USER_TOKEN) {
+        // le token n'est réécrit (chiffrement du trousseau) que s'il a changé
+        if let Some(token) = self.secret(USER_TOKEN)
+            && self.secret(&account_token_key(&me.id)).as_deref() != Some(token.as_str())
+        {
             let _ = self.set_secret(&account_token_key(&me.id), Some(&token));
         }
         let entry = SavedAccount {
@@ -171,6 +239,35 @@ impl App {
         }
         self.set_secret(USER_TOKEN, None)?;
         self.sync.set_account(None);
+        self.clear_view_cache();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    #[test]
+    fn view_cache_is_bound_to_the_token_and_cleared_on_sign_out() {
+        let dir = std::env::temp_dir().join(format!("fh-cache-{}", crate::ids::uid()));
+        let cfg = crate::app::AppConfig { data_dir: dir.join("data"), cache_dir: dir.join("cache"), platform: "linux".into(), device_name: "t".into(), can_host: false };
+        let app = App::open(cfg, std::sync::Arc::new(crate::secrets::MemorySecrets::default())).unwrap();
+        assert!(app.cached_view("profile", Source::User).is_none());
+        app.set_secret(USER_TOKEN, Some("tok-a")).unwrap();
+        app.put_cache("profile", Source::User, &json!({ "name": "A" }));
+        assert!(app.cached_view("profile", Source::User).unwrap().contains("\"A\""));
+        // autre compte : pas le profil du précédent
+        app.set_secret(USER_TOKEN, Some("tok-b")).unwrap();
+        assert!(app.cached_view("profile", Source::User).is_none());
+        // jamais le token en clair dans la clé
+        assert!(app.store.entries_with_prefix(CACHE_PREFIX).unwrap().iter().all(|(k, _)| !k.contains("tok-")));
+        app.set_bot_token(Some("bot-1")).unwrap();
+        app.put_cache("guilds", Source::Bot, &json!([]));
+        app.set_bot_token(None).unwrap();
+        app.set_bot_token(Some("bot-1")).unwrap();
+        assert!(app.cached_view("guilds", Source::Bot).is_none());
+        app.clear_view_cache();
+        assert!(app.store.entries_with_prefix(CACHE_PREFIX).unwrap().is_empty());
     }
 }

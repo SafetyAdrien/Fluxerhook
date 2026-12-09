@@ -105,11 +105,72 @@ pub struct App {
     bot: tokio::sync::Mutex<Option<BotRun>>,
     bot_relay: Arc<BotRelay>,
     editor: std::sync::Mutex<Option<crate::document::Document>>,
+    /// Écriture différée du brouillon (pas une écriture SQLite par frappe).
+    draft: DraftWriter,
     cfg: AppConfig,
 }
 
 /// Dossier réservé à son propriétaire (Unix) : dossiers en 700, fichiers en 600, existants compris.
 /// Sans effet ailleurs ; une erreur de droits n'empêche pas l'app de démarrer.
+/// Écrit le brouillon en arrière-plan : garde la dernière version et l'enregistre après
+/// [DRAFT_QUIET] sans modification (les frappes rapprochées ne font qu'une écriture).
+struct DraftWriter {
+    state: Arc<(std::sync::Mutex<(Option<String>, u64)>, std::sync::Condvar)>,
+    store: Store,
+}
+
+const DRAFT_QUIET: Duration = Duration::from_millis(300);
+
+impl DraftWriter {
+    fn new(store: Store) -> Self {
+        let state = Arc::new((std::sync::Mutex::new((None::<String>, 0u64)), std::sync::Condvar::new()));
+        let (st, db) = (state.clone(), store.clone());
+        let _ = std::thread::Builder::new().name("fh-draft".into()).spawn(move || {
+            let (lock, cv) = &*st;
+            loop {
+                let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
+                while g.0.is_none() {
+                    g = cv.wait(g).unwrap_or_else(|e| e.into_inner());
+                }
+                // attendre un moment calme : chaque nouvelle version relance l'attente
+                loop {
+                    let seen = g.1;
+                    let (next, _) = cv.wait_timeout(g, DRAFT_QUIET).unwrap_or_else(|e| e.into_inner());
+                    g = next;
+                    if g.1 == seen || g.0.is_none() {
+                        break;
+                    }
+                }
+                let Some(json) = g.0.take() else { continue };
+                drop(g);
+                let _ = db.set(EDITOR_KEY, &json);
+            }
+        });
+        Self { state, store }
+    }
+
+    fn write(&self, json: String) {
+        let (lock, cv) = &*self.state;
+        let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
+        g.0 = Some(json);
+        g.1 = g.1.wrapping_add(1);
+        cv.notify_all();
+    }
+
+    fn flush(&self) {
+        let pending = self.state.0.lock().unwrap_or_else(|e| e.into_inner()).0.take();
+        if let Some(json) = pending {
+            let _ = self.store.set(EDITOR_KEY, &json);
+        }
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        self.draft.flush();
+    }
+}
+
 pub fn restrict_to_owner(dir: &std::path::Path) {
     #[cfg(unix)]
     {
@@ -149,6 +210,7 @@ impl App {
         let http = crate::net::api_client(platform)?;
         let images = LinkedImages::new(crate::net::public_client(platform)?, cfg.cache_dir.join("links"));
         let sync = Arc::new(SyncCore::new(store.clone(), DeviceInfo { name: cfg.device_name.clone(), platform: cfg.platform.clone() })?);
+        let draft = DraftWriter::new(store.clone());
         Ok(Arc::new(Self {
             resolver: EndpointResolver::new(http.clone()),
             live: LiveHub::new(sync.clone()),
@@ -164,6 +226,7 @@ impl App {
             bot: tokio::sync::Mutex::new(None),
             bot_relay: Arc::new(BotRelay::default()),
             editor: std::sync::Mutex::new(None),
+            draft,
             cfg,
         }))
     }
@@ -238,6 +301,7 @@ impl App {
     /// Token du bot (le préfixe « Bot » collé par erreur est retiré).
     pub fn set_bot_token(&self, token: Option<&str>) -> Result<()> {
         let t = token.map(|t| t.trim().trim_start_matches("Bot ").trim_start_matches("bot ").trim().to_string());
+        self.forget_view_cache(crate::session::Source::Bot);
         self.set_secret(BOT_TOKEN, t.as_deref())
     }
 
@@ -488,16 +552,23 @@ impl App {
 
     /// Applique une opération au brouillon, l'enregistre si elle l'a modifié, et renvoie l'état.
     pub fn doc_edit(&self, f: impl FnOnce(&mut crate::document::Document) -> Result<()>) -> Result<DocSnapshot> {
-        let (snap, changed, json) = self.with_doc(|d| {
+        let (snap, changed) = self.with_doc(|d| {
             let before = d.revision;
             let r = f(d);
-            (r.map(|_| Self::snapshot_of(d)), d.revision != before, d.doc.to_string())
+            (r.map(|_| Self::snapshot_of(d)), d.revision != before)
         });
+        // le JSON de l'état sert aussi à l'enregistrement (une seule sérialisation par frappe)
+        let json = snap.as_ref().map(|s| s.doc_json.clone()).unwrap_or_default();
         let snap = snap?;
         if changed {
-            self.store.set(EDITOR_KEY, &json)?;
+            self.draft.write(json);
         }
         Ok(snap)
+    }
+
+    /// Écrit tout de suite le brouillon en attente (app mise en arrière-plan, fermeture).
+    pub fn flush_draft(&self) {
+        self.draft.flush();
     }
 
     /// Historique d'édition (étapes annulables, actuelle, rétablissables).
@@ -719,24 +790,47 @@ impl App {
                 .map(String::from)
                 .collect()
         });
-        let mut guild_id = None;
-        for u in &urls {
-            guild_id = match crate::parse::parse_bot_target(u) {
-                Some(ch) => api.channel(&cred, &ch).await.ok().and_then(|c| c.guild_id),
-                None => api.get_webhook(u).await.ok().map(|w| w.guild_id).filter(|g| !g.is_empty()),
-            };
-            if guild_id.is_some() {
-                break;
+        // le serveur d'un webhook ou d'un salon ne change jamais : identifiant mis en cache,
+        // ce qui évite un aller-retour par destination à chaque ouverture
+        let mut guild_id = urls.iter().find_map(|u| self.cached_guild_of(u));
+        if guild_id.is_none() {
+            for u in &urls {
+                guild_id = match crate::parse::parse_bot_target(u) {
+                    Some(ch) => api.channel(&cred, &ch).await.ok().and_then(|c| c.guild_id),
+                    None => api.get_webhook(u).await.ok().map(|w| w.guild_id).filter(|g| !g.is_empty()),
+                };
+                if let Some(g) = &guild_id {
+                    let _ = self.store.set(&guild_of_key(u), g);
+                    break;
+                }
             }
         }
         let gid = guild_id.ok_or(CoreError::Invalid("no_guild"))?;
         let (roles, channels, emojis) = tokio::join!(api.roles(&cred, &gid), api.channels(&cred, &gid), api.emojis(&cred, &gid));
-        Ok(serde_json::json!({
+        let view = serde_json::json!({
             "id": gid,
             "roles": roles.unwrap_or_default(),
             "channels": channels?,
             "emojis": emojis.unwrap_or_default(),
-        }))
+        });
+        let _ = self.store.set(&format!("{}guild:{gid}", crate::session::CACHE_PREFIX), &view.to_string());
+        Ok(view)
+    }
+
+    fn cached_guild_of(&self, url: &str) -> Option<String> {
+        self.store.get(&guild_of_key(url)).ok().flatten().filter(|g| !g.is_empty())
+    }
+
+    /// Dernier serveur connu des destinations (rôles, salons, émojis), sans réseau.
+    pub fn cached_editor_guild(&self) -> Option<String> {
+        let urls: Vec<String> = self.with_doc(|d| {
+            d.doc.get("targets").and_then(Value::as_array).into_iter().flatten()
+                .filter_map(|t| t.get("url").and_then(Value::as_str))
+                .map(|u| u.trim().to_string())
+                .collect()
+        });
+        let gid = urls.iter().find_map(|u| self.cached_guild_of(u))?;
+        self.store.get(&format!("{}guild:{gid}", crate::session::CACHE_PREFIX)).ok().flatten()
     }
 
     /// Supprime sur Fluxer un message envoyé par une destination.
@@ -1091,6 +1185,7 @@ mod tests {
         let snap = a.doc_edit(|d| d.set_text("/messages/0/content", "Bonjour".into())).unwrap();
         assert!(snap.can_undo);
         a.doc_set_profile("username", "Annonces").unwrap();
+        a.flush_draft();
         assert!(a.store.get(EDITOR_KEY).unwrap().unwrap().contains("Annonces"));
         // Nouvelle ouverture : le brouillon est relu depuis le stockage.
         let cfg = a.config().clone();
@@ -1166,4 +1261,11 @@ mod tests {
         assert_eq!(log.len(), 1);
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+/// Clé du serveur d'une destination : empreinte de l'URL (le token du webhook n'est pas stocké en clair).
+fn guild_of_key(url: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let d = Sha256::digest(url.trim().as_bytes());
+    format!("{}wh-guild:{}", crate::session::CACHE_PREFIX, hex::encode(&d[..12]))
 }

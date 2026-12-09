@@ -43,6 +43,8 @@ interface CoreApi {
     fun docGoTo(offset: Long): DocState
     /** Vide l'historique d'édition (le brouillon devient le point de départ). */
     fun docClearHistory(): DocState
+    /** Écrit tout de suite le brouillon en attente (app en arrière-plan, fermeture). */
+    fun flushDraft()
     /** Titre du post ou fil existant (`thread_name` / `thread_id`) : le mode d'envoi suit les champs. */
     fun docSetThreadText(index: Int, key: String, text: String): DocState
     /** Insère un élément JSON dans une liste du document (-1 : à la fin). */
@@ -76,6 +78,9 @@ interface CoreApi {
     fun hasUser(): Boolean
     suspend fun profileJson(bot: Boolean): String
     suspend fun guildsJson(bot: Boolean): String
+    /** Dernier profil (`kind` = "profile") ou derniers serveurs ("guilds") connus, sans réseau. */
+    fun cachedEditorGuild(): String? = null
+    fun cachedViewJson(kind: String, bot: Boolean): String? = null
     fun savedAccountsJson(): String
     /** false : il faut se reconnecter à ce compte. */
     suspend fun switchAccount(id: String): Boolean

@@ -1000,6 +1000,11 @@ impl FluxerCore {
         Ok(self.app.doc_go_to(offset)?.into())
     }
 
+    /// Écrit tout de suite le brouillon en attente (sinon écrit après 300 ms sans frappe).
+    pub fn flush_draft(&self) {
+        self.app.flush_draft();
+    }
+
     /// Vide l'historique d'édition (le brouillon devient le point de départ).
     pub fn doc_clear_history(&self) -> R<DocSnapshot> {
         Ok(self.app.doc_clear_history()?.into())
@@ -1031,6 +1036,11 @@ impl FluxerCore {
         let app = self.app.clone();
         let v = self.run(async move { app.editor_guild().await }).await??;
         Ok(v.to_string())
+    }
+
+    /// Dernier serveur connu des destinations, sans réseau (affichage immédiat).
+    pub fn cached_editor_guild(&self) -> Option<String> {
+        self.app.cached_editor_guild()
     }
 
     /// Supprime sur Fluxer un message envoyé.
@@ -1249,6 +1259,12 @@ impl FluxerCore {
         let src = if bot { fluxerhooks_core::session::Source::Bot } else { fluxerhooks_core::session::Source::User };
         let list = self.run(async move { app.guilds_view(src).await }).await??;
         Ok(serde_json::Value::Array(list).to_string())
+    }
+
+    /// Dernier profil (`kind` = "profile") ou derniers serveurs ("guilds") connus, sans réseau.
+    pub fn cached_view_json(&self, kind: String, bot: bool) -> Option<String> {
+        let src = if bot { fluxerhooks_core::session::Source::Bot } else { fluxerhooks_core::session::Source::User };
+        self.app.cached_view(&kind, src)
     }
 
     /// Comptes enregistrés (JSON de l'ancienne app).

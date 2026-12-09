@@ -206,7 +206,7 @@ internal fun DesktopShellContent(core: CoreApi, model: EditorModel, updates: Upd
     LaunchedEffect(model.notice) {
         model.notice?.let { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it.text); model.notice = null }
     }
-    LaunchedEffect(Unit) { profile.loadAccount(); profile.loadBot(); profile.refreshBackups() }
+    LaunchedEffect(Unit) { profile.loadAccount(force = false); profile.loadBot(force = false); profile.refreshBackups() }
     LaunchedEffect(ds) { ds.persist = { ds.save(core) }; ds.load(core) }
     val openDialog = remember { { d: EditorDialog -> ds.dialog = d } }
     val richActions = remember {

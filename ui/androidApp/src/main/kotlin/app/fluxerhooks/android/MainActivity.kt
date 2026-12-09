@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
         started--
         // Redémarrage (changement d'icône) : la nouvelle activité démarre avant que l'ancienne s'arrête.
         AppLifecycle.foreground = started > 0
+        // le brouillon est écrit tout de suite : Android peut arrêter l'app en arrière-plan
+        CoreHolder.get(this).flushDraft()
         super.onStop()
     }
 

@@ -13,6 +13,8 @@ import app.fluxerhooks.ui.editor.describe
 import app.fluxerhooks.ui.long
 import app.fluxerhooks.ui.str
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -101,18 +103,30 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
 
     /* ---------- compte ---------- */
 
-    fun loadAccount() {
+    /** Dernier chargement réussi (compte, bot) : pas de rechargement réseau à chaque visite. */
+    private var accountAt: TimeSource.Monotonic.ValueTimeMark? = null
+    private var botAt: TimeSource.Monotonic.ValueTimeMark? = null
+    private fun fresh(at: TimeSource.Monotonic.ValueTimeMark?) = at != null && at.elapsedNow() < FRESH_FOR
+
+    /** Profil et serveurs du compte : le cache s'affiche tout de suite, le réseau actualise en parallèle.
+     *  `force` = false (ouverture d'un écran) : rien n'est rechargé si les données ont moins de 2 min. */
+    fun loadAccount(force: Boolean = true) {
         hasUser = core.hasUser()
         accounts = readAccounts()
-        if (!hasUser) { account = null; accountGuilds = null; return }
+        if (!hasUser) { account = null; accountGuilds = null; accountAt = null; return }
+        if (!force && account != null && fresh(accountAt)) return
+        if (account == null) core.cachedViewJson("profile", false)?.let { account = parseProfile(it) }
+        if (accountGuilds == null) core.cachedViewJson("guilds", false)?.let { accountGuilds = guilds(it) }
         accountLoading = true
         accountError = null
         scope.launch {
             if (webapp == null) webapp = runCatching { core.endpoints().webapp }.getOrNull()
             try {
+                val g = async { runCatching { core.guildsJson(false) } }
                 account = parseProfile(core.profileJson(false))
                 accounts = readAccounts()
-                accountGuilds = guilds(core.guildsJson(false))
+                accountGuilds = guilds(g.await().getOrThrow())
+                accountAt = TimeSource.Monotonic.markNow()
             } catch (e: CoreException) {
                 accountError = describe(e)
             } finally {
@@ -121,7 +135,6 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
         }
     }
 
-    /** Connexion : `onMfa` reçoit le ticket quand un code est demandé. */
     fun login(login: String, password: String, onError: (String) -> Unit, onMfa: (String) -> Unit, onDone: () -> Unit) {
         busy = true
         scope.launch {
@@ -160,7 +173,7 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
         val row = accounts.firstOrNull { it.id == id }
         scope.launch {
             val ok = runCatching { core.switchAccount(id) }.getOrDefault(false)
-            if (ok) loadAccount() else row?.let(onReauth)
+            if (ok) { account = null; accountGuilds = null; loadAccount() } else row?.let(onReauth)
         }
     }
 
@@ -178,22 +191,26 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
 
     /* ---------- bot ---------- */
 
-    fun loadBot() {
+    fun loadBot(force: Boolean = true) {
         hasBot = core.hasBotToken()
         botState = core.botState()
-        if (!hasBot) { bot = null; botGuilds = null; return }
+        if (!hasBot) { bot = null; botGuilds = null; botAt = null; return }
+        if (!force && bot != null && fresh(botAt)) return
+        if (bot == null) core.cachedViewJson("profile", true)?.let { bot = parseProfile(it) }
+        if (botGuilds == null) core.cachedViewJson("guilds", true)?.let { botGuilds = guilds(it) }
         botError = null
         scope.launch {
             try {
+                val g = async { runCatching { core.guildsJson(true) } }
                 bot = parseProfile(core.profileJson(true))
-                botGuilds = guilds(core.guildsJson(true))
+                botGuilds = guilds(g.await().getOrThrow())
+                botAt = TimeSource.Monotonic.markNow()
             } catch (e: CoreException) {
                 botError = describe(e)
             }
         }
     }
 
-    /** Enregistre le token du bot puis vérifie qu'il est valide (profil lu). */
     fun connectBot(token: String, onError: (String) -> Unit, onDone: () -> Unit) {
         busy = true
         scope.launch {
@@ -202,6 +219,7 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
                 bot = parseProfile(core.profileJson(true))
                 hasBot = true
                 botGuilds = guilds(core.guildsJson(true))
+                botAt = TimeSource.Monotonic.markNow()
                 onDone()
             } catch (e: CoreException) {
                 runCatching { core.setBotToken(null) }
@@ -277,5 +295,7 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
     fun pinBackup(id: String, pinned: Boolean) { runCatching { core.pinBackup(id, pinned) }; refreshBackups() }
     fun exportBackup(id: String): String? = runCatching { core.exportBackupJson(id) }.getOrNull()
 }
+
+private val FRESH_FOR = kotlin.time.Duration.parse("2m")
 
 private fun JsonObject.child(k: String) = this[k] as? JsonObject

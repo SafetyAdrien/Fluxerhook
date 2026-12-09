@@ -417,7 +417,7 @@ internal fun AutomationsScreen(core: CoreApi, model: EditorModel) {
 @Composable
 internal fun BotScreen(core: CoreApi, profile: ProfileModel, ds: DesktopState) {
     val dc = Dc.c
-    LaunchedEffect(Unit) { profile.loadBot(); while (true) { profile.refreshBotState(); delay(2000) } }
+    LaunchedEffect(Unit) { profile.loadBot(force = false); while (true) { profile.refreshBotState(); delay(2000) } }
     var connecting by remember { mutableStateOf(false) }
     var presenceEditing by remember { mutableStateOf(false) }
     val settings = LocalSettings.current

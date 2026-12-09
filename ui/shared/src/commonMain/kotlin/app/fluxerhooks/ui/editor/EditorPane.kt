@@ -61,6 +61,8 @@ import app.fluxerhooks.ui.LocalIssues
 import app.fluxerhooks.ui.MdLevel
 import app.fluxerhooks.ui.PathField
 import app.fluxerhooks.ui.ReorderBoxes
+import app.fluxerhooks.ui.ReorderSlot
+import androidx.compose.foundation.lazy.itemsIndexed
 import app.fluxerhooks.ui.SectionTitle
 import app.fluxerhooks.ui.Segmented
 import app.fluxerhooks.ui.Severity
@@ -114,6 +116,7 @@ fun EditorPane(
             focusPath(path)
         }
     }
+    val reorder = app.fluxerhooks.ui.rememberReorderState(s.messages.map { it.id }, { a, b -> model.move("/messages", a, b) }, 12.dp)
     CompositionLocalProvider(LocalIssues provides model.issues) {
         Box(modifier.fillMaxSize()) {
             LazyColumn(
@@ -126,8 +129,9 @@ fun EditorPane(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "connections") { ConnectionsCard(model, profile) }
-                item(key = "messages") {
-                    ReorderBoxes(s.messages, { it.id }, onMove = { a, b -> model.move("/messages", a, b) }, spacing = 12.dp) { i, m, handle, dragging ->
+                // un élément par message : seuls les messages à l'écran sont composés et mesurés
+                itemsIndexed(s.messages, key = { _, m -> "msg:" + m.id }) { i, m ->
+                    ReorderSlot(reorder, i, m.id) { handle, dragging ->
                         MessageEditor(model, profile, i, m, s.messages.size, handle, dragging)
                     }
                 }

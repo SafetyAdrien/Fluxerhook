@@ -32,8 +32,19 @@ class KeystoreSecrets(context: Context) : SecretStorage {
         return gen.generateKey()
     }
 
+    /**
+     * Tokens déjà déchiffrés, gardés dans la mémoire du processus : un déchiffrement par le
+     * Keystore (appel au système) par token et par lancement, au lieu d'un à chaque requête.
+     */
+    private val plain = HashMap<String, String?>()
+
     @Synchronized
     override fun get(key: String): String? {
+        if (plain.containsKey(key)) return plain[key]
+        return decrypt(key).also { plain[key] = it }
+    }
+
+    private fun decrypt(key: String): String? {
         val stored = prefs.getString(key, null) ?: return null
         return runCatching {
             val bytes = Base64.decode(stored, Base64.NO_WRAP)
@@ -49,10 +60,12 @@ class KeystoreSecrets(context: Context) : SecretStorage {
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val data = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         prefs.edit().putString(key, Base64.encodeToString(data, Base64.NO_WRAP)).apply()
+        plain[key] = value
     }
 
     @Synchronized
     override fun delete(key: String) {
+        plain[key] = null
         prefs.edit().remove(key).apply()
     }
 

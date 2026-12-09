@@ -228,6 +228,7 @@ open class RustCore(
     override fun docHistoryJson(): String = safe("[]") { raw.docHistoryJson() }
     override fun docGoTo(offset: Long) = core { raw.docGoTo(offset).toState() }
     override fun docClearHistory() = core { raw.docClearHistory().toState() }
+    override fun flushDraft() = safe(Unit) { raw.flushDraft() }
     override fun docAttachFile(index: Int, sourcePath: String, name: String, mime: String) =
         core { raw.docAttachFile(index.toUInt(), sourcePath, name, mime).toState() }
     override fun docAppend(text: String) = core { raw.docAppend(text).toState() }
@@ -249,6 +250,8 @@ open class RustCore(
     override fun hasUser(): Boolean = safe(false) { raw.hasUser() }
     override suspend fun profileJson(bot: Boolean): String = core { raw.profileJson(bot) }
     override suspend fun guildsJson(bot: Boolean): String = core { raw.guildsJson(bot) }
+    override fun cachedEditorGuild(): String? = safe(null) { raw.cachedEditorGuild() }
+    override fun cachedViewJson(kind: String, bot: Boolean): String? = safe(null) { raw.cachedViewJson(kind, bot) }
     override fun savedAccountsJson(): String = safe("[]") { raw.savedAccountsJson() }
     override suspend fun switchAccount(id: String): Boolean = core { raw.switchAccount(id) }
     override fun forgetAccount(id: String) = core { raw.forgetAccount(id) }

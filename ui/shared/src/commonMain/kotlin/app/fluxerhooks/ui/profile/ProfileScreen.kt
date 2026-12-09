@@ -53,7 +53,7 @@ fun statusColor(status: String): Color = when (status) {
 @Composable
 fun ProfileScreen(model: ProfileModel, editor: EditorModel, onOpenSettings: () -> Unit, onBackupLoaded: () -> Unit) {
     var botView by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { model.loadAccount(); model.loadBot(); model.refreshBackups() }
+    LaunchedEffect(Unit) { model.loadAccount(force = false); model.loadBot(force = false); model.refreshBackups() }
     if (botView) BotProfileView(model, onBack = { botView = false })
     else AccountProfileView(model, editor, onOpenBot = { botView = true }, onOpenSettings, onBackupLoaded)
 }
