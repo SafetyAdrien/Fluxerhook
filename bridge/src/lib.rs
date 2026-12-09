@@ -1269,7 +1269,9 @@ impl FluxerCore {
 
     /// Comptes enregistrés (JSON de l'ancienne app).
     pub fn saved_accounts_json(&self) -> String {
-        serde_json::to_string(&self.app.saved_accounts()).unwrap_or_else(|_| "[]".into())
+        // dans le runtime : les avatars manquants se téléchargent en arrière-plan
+        let _g = self.rt.enter();
+        self.app.saved_accounts_view().to_string()
     }
 
     /// Passe tout de suite sur un compte enregistré, sans réseau ; false : pas de token gardé.

@@ -110,6 +110,15 @@ impl EndpointResolver {
         Self { http, cache: std::sync::Arc::new(Mutex::new(HashMap::new())) }
     }
 
+    /// Points d'accès déjà connus, sans réseau (instance officielle : ses adresses connues).
+    pub fn peek(&self, instance: &str) -> Option<Endpoints> {
+        let origin = normalize_instance(instance).ok()?;
+        if let Some(hit) = self.cache.lock().unwrap_or_else(|e| e.into_inner()).get(&origin) {
+            return Some(hit.clone());
+        }
+        is_official(&origin).then(Endpoints::official)
+    }
+
     /// Points d'accès de l'instance. Si l'instance officielle ne répond pas, ses adresses connues
     /// sont utilisées ; une instance auto-hébergée injoignable donne une erreur (jamais de repli).
     pub async fn resolve(&self, instance: &str) -> Result<Endpoints> {

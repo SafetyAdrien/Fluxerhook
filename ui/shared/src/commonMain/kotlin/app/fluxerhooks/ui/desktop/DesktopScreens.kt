@@ -549,8 +549,11 @@ internal fun AccountsScreen(profile: ProfileModel) {
             }
         }
         Column(Modifier.width(420.dp).fillMaxHeight().island(snowKey = "desk-8")) {
-            IslandHeader("Compte actif", account?.let { listOfNotNull(it.username, it.pronouns).joinToString(" • ") })
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            IslandHeader("Compte actif")
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+              // bannière et avatar comme sur téléphone, sur toute la largeur de la colonne
+              app.fluxerhooks.ui.profile.AccountHeaderDesktop(profile)
+              Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 profile.accountError?.let { Hint(it, color = dc.danger) }
                 AccountMainTab(profile)
                 if (profile.hasUser) {
@@ -563,6 +566,7 @@ internal fun AccountsScreen(profile: ProfileModel) {
                     SectionTitle("Serveurs")
                     GuildList(profile.accountGuilds, "Aucun serveur.") { g -> if (profile.botGuilds.orEmpty().any { it.id == g.id }) "BOT" else null }
                 }
+              }
             }
         }
     }

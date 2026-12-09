@@ -34,6 +34,7 @@ data class ProfileInfo(
 )
 
 data class GuildRow(val id: String, val name: String, val iconUrl: String?, val owner: Boolean)
+/** [avatar] : adresse affichable (fichier gardé sur l'appareil, sinon distante). */
 data class SavedAccountRow(val id: String, val name: String, val username: String, val avatar: String?)
 data class BackupRow(val id: String, val name: String, val messageCount: Int, val updatedMs: Long, val preview: String, val pinned: Boolean, val folder: String? = null)
 
@@ -104,7 +105,7 @@ class ProfileModel(val core: CoreApi, private val scope: CoroutineScope) {
     }
 
     private fun readAccounts() = objects(core.savedAccountsJson()).map {
-        SavedAccountRow(it.str("id").orEmpty(), it.str("global_name") ?: it.str("username").orEmpty(), it.str("username").orEmpty(), it.str("avatar"))
+        SavedAccountRow(it.str("id").orEmpty(), it.str("global_name") ?: it.str("username").orEmpty(), it.str("username").orEmpty(), it.str("avatarUrl"))
     }
 
     private fun readBackups() = objects(core.backupsJson()).map {
@@ -331,7 +332,9 @@ private fun JsonObject.child(k: String) = this[k] as? JsonObject
 @androidx.compose.runtime.Composable
 fun PrefetchProfileImages(profile: ProfileModel) {
     val context = coil3.compose.LocalPlatformContext.current
-    val urls = listOfNotNull(profile.account?.avatarUrl, profile.account?.bannerUrl, profile.bot?.avatarUrl, profile.bot?.bannerUrl)
+    // bureau : la page Comptes montre aussi l'avatar de chaque compte enregistré
+    val saved = if (app.fluxerhooks.ui.LocalDesktop.current) profile.accounts.mapNotNull { it.avatar } else emptyList()
+    val urls = listOfNotNull(profile.account?.avatarUrl, profile.account?.bannerUrl, profile.bot?.avatarUrl, profile.bot?.bannerUrl) + saved
     androidx.compose.runtime.LaunchedEffect(urls) {
         val loader = coil3.SingletonImageLoader.get(context)
         urls.forEach { loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).build()) }

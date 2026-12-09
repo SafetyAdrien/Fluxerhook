@@ -69,6 +69,7 @@ private fun ProfileHeader(
     topStart: (@Composable () -> Unit)? = null,
     topEnd: (@Composable () -> Unit)? = null,
     bubble: (@Composable () -> Unit)? = null,
+    ring: Color? = null,
 ) {
     val dc = Dc.c
     Box(Modifier.fillMaxWidth().height(190.dp)) {
@@ -78,7 +79,7 @@ private fun ProfileHeader(
             topEnd?.let { Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { it() } }
         }
         Box(Modifier.padding(start = 12.dp).align(Alignment.BottomStart)) {
-            Box(Modifier.size(104.dp).clip(CircleShape).background(dc.solid(dc.bgPrimary)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(104.dp).clip(CircleShape).background(dc.solid(ring ?: dc.bgPrimary)), contentAlignment = Alignment.Center) {
                 Avatar(avatarUrl, 92.dp)
             }
             if (dot != null) {
@@ -193,6 +194,32 @@ internal fun GuildList(guilds: List<GuildRow>?, empty: String, badge: (GuildRow)
 private fun Long?.bannerColor(default: Color): Color = this?.let { Color(0xFF000000 or it) } ?: default
 
 /* ── le compte ──────────────────────────────────────────────────────────── */
+
+/**
+ * Bureau : bannière, avatar (même taille et même position que sur téléphone), nom et pseudo du
+ * compte actif, en tête de la colonne « Compte actif ».
+ */
+@Composable
+internal fun AccountHeaderDesktop(model: ProfileModel) {
+    val dc = Dc.c
+    val account = model.account
+    ProfileHeader(
+        bannerUrl = account?.bannerUrl,
+        bannerColor = account?.accentColor.bannerColor(dc.brand),
+        avatarUrl = account?.avatarUrl,
+        // anneau de la couleur du panneau, comme celui du téléphone se fond dans la page
+        ring = dc.bgSecondary,
+    )
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Text(account?.name ?: tr("Ton compte Fluxer"), color = dc.header, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (account != null) {
+            Text(listOfNotNull(account.username, account.pronouns).joinToString(" • "), color = dc.text, fontSize = 16.sp)
+        } else {
+            Text(if (model.accountLoading) tr("Chargement du profil…") else tr("Connecte ton compte pour afficher ton profil"), color = dc.text, fontSize = 16.sp)
+        }
+    }
+}
 
 @Composable
 private fun AccountProfileView(

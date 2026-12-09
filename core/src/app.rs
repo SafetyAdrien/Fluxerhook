@@ -311,6 +311,11 @@ impl App {
 
     /* ---------- API ---------- */
 
+    /// Points d'accès déjà connus, sans réseau.
+    pub fn endpoints_now(&self) -> Option<Endpoints> {
+        self.resolver.peek(&self.settings().instance)
+    }
+
     pub async fn endpoints(&self) -> Result<Endpoints> {
         self.resolver.resolve(&self.settings().instance).await
     }

@@ -194,6 +194,29 @@ impl App {
 
     /* ---------- Comptes enregistrés ---------- */
 
+    /// Comptes enregistrés pour l'affichage : JSON de l'ancienne app plus `avatarUrl`, l'avatar
+    /// gardé sur l'appareil (le même fichier que celui du profil) ou, à défaut, son adresse — il est
+    /// alors téléchargé en arrière-plan pour la prochaine fois.
+    pub fn saved_accounts_view(self: &std::sync::Arc<Self>) -> Value {
+        let list = self.saved_accounts();
+        let ep = self.endpoints_now();
+        let remote: Vec<Option<String>> = list.iter().map(|a| ep.as_ref().and_then(|ep| media(ep, "avatars", &a.id, a.avatar.as_deref(), 256))).collect();
+        let mut local = self.localize_later(remote.iter().flatten().cloned().collect()).into_iter();
+        Value::Array(
+            list.iter()
+                .zip(remote)
+                .map(|(a, r)| {
+                    let mut v = serde_json::to_value(a).unwrap_or(Value::Null);
+                    let shown = r.map(|r| local.next().flatten().unwrap_or(r));
+                    if let Value::Object(o) = &mut v {
+                        o.insert("avatarUrl".into(), shown.map(Value::String).unwrap_or(Value::Null));
+                    }
+                    v
+                })
+                .collect(),
+        )
+    }
+
     pub fn saved_accounts(&self) -> Vec<SavedAccount> {
         self.store.get(ACCOUNTS_KEY).ok().flatten().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
     }
