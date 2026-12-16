@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -172,14 +173,35 @@ fun visibilityHint(v: Int): String = when (v) {
 
 /* ── éditeur ───────────────────────────────────────────────────────────── */
 
-/** Boîte « Sondage » d'un message classique (nouvelle interface, téléphone et bureau). */
+/**
+ * Section « Sondage » d'un message classique (nouvelle interface, téléphone et bureau), au même
+ * format que « Embeds » et « Composants » : titre, puis le sondage dans sa boîte, ou le bouton
+ * pleine largeur pour en ajouter un.
+ */
+@Composable
+fun PollSection(model: EditorModel, m: DraftMessage, base: String) {
+    SectionTitle("Sondage")
+    if (m.pollData != null) {
+        PollBox(model, m, base)
+        return
+    }
+    DButton(
+        "Ajouter un sondage", { model.setJson("$base/poll", newPollJson()) }, Modifier.fillMaxWidth(),
+        kind = BtnKind.SECONDARY, icon = Ic.Poll, enabled = !LocalLocked.current && m.reference.isBlank() && !m.componentsV2,
+    )
+    if (m.reference.isNotBlank()) Hint("Ce message modifie un message déjà envoyé : Fluxer ne permet pas d'y ajouter un sondage.")
+    SentPollsSection(model, m)
+}
+
+/** Boîte du sondage (ouverte d'emblée : on vient de l'ajouter ou il est à remplir). */
 @Composable
 fun PollBox(model: EditorModel, m: DraftMessage, base: String) {
     val poll = m.pollData
+    // la section s'appelle déjà « Sondage » : la boîte porte la question, et le résumé à côté
     DBox(
-        "${m.id}-poll", "Sondage", issuePath = "$base/poll", badge = if (poll != null) "${poll.answers.size}/${PollLimits.ANSWERS}" else null,
-        subtitle = poll?.question?.text?.takeIf { it.isNotBlank() } ?: tr("Sondage natif de Fluxer"),
-        legacyIcon = "stats-chart-outline",
+        "${m.id}-poll", poll?.question?.text?.trim()?.takeIf { it.isNotEmpty() } ?: tr("Sans question"), issuePath = "$base/poll",
+        subtitle = poll?.let { listOf(tr("{0}/{1} réponses", "0" to it.answers.size, "1" to PollLimits.ANSWERS), pollDurationLabel(it.duration)).joinToString(" · ") },
+        legacyIcon = "stats-chart-outline", initiallyOpen = true,
     ) {
         PollEditorContent(model, m, base)
     }
@@ -221,6 +243,8 @@ fun ColumnScope.PollEditorContent(model: EditorModel, m: DraftMessage, base: Str
         if (poll.answers.size < PollLimits.ANSWERS) {
             DButton("Ajouter une réponse", { model.insert("$p/answers", "poll_answer") }, kind = BtnKind.SECONDARY, icon = Ic.Add, small = true, enabled = !locked)
         }
+        // problèmes de la liste elle-même (aucune réponse, plus de 10)
+        app.fluxerhooks.ui.issueAt("$p/answers")?.let { app.fluxerhooks.ui.OwnIssueNote(it) }
     }
     DSelect(
         "Durée",
@@ -228,6 +252,7 @@ fun ColumnScope.PollEditorContent(model: EditorModel, m: DraftMessage, base: Str
             .map { it.first to it.second },
         poll.duration, { model.setNumber("$p/duration", it) },
     )
+    app.fluxerhooks.ui.issueAt("$p/duration")?.let { app.fluxerhooks.ui.OwnIssueNote(it) }
     DSwitch(
         "Plusieurs réponses", poll.allowMultiselect, { model.setBool("$p/allow_multiselect", it) },
         subtitle = "Chacun peut choisir plusieurs réponses",
@@ -251,23 +276,30 @@ fun ColumnScope.PollEditorContent(model: EditorModel, m: DraftMessage, base: Str
     SentPollsSection(model, m)
 }
 
-/** Une réponse : émoji (facultatif), texte, retrait ; poignée pour la déplacer. */
+/** Hauteur d'un champ d'une ligne : poignée, émoji et croix s'alignent sur lui, même avec une erreur dessous. */
+private val AnswerRowHeight = 44.dp
+
+/** Une réponse : poignée, émoji (facultatif), texte, retrait ; alignés sur le champ. */
 @Composable
 private fun PollAnswerRow(model: EditorModel, ap: String, i: Int, a: PollAnswer, count: Int, handle: Modifier?) {
     val dc = Dc.c
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.Top) {
         if (handle != null && count > 1) {
-            Box(handle.size(28.dp, 44.dp), contentAlignment = Alignment.Center) {
+            Box(handle.size(24.dp, AnswerRowHeight), contentAlignment = Alignment.Center) {
                 Icon(Ic.Grip, tr("Déplacer la réponse"), tint = dc.muted, modifier = Modifier.size(18.dp))
             }
+            Spacer(Modifier.width(4.dp))
         }
         PollEmojiButton(model, "$ap/poll_media/emoji", a.media.emoji)
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         PathField(
             model, "$ap/poll_media/text", a.media.text, null, Modifier.weight(1f),
             placeholder = tr("Réponse {0}", "0" to (i + 1)), maxLength = PollLimits.ANSWER,
         )
-        IconAction(Ic.Close, "Retirer la réponse", { model.remove(ap) }, enabled = count > 1 && !LocalLocked.current, size = 36.dp)
+        Spacer(Modifier.width(4.dp))
+        Box(Modifier.height(AnswerRowHeight), contentAlignment = Alignment.Center) {
+            IconAction(Ic.Close, "Retirer la réponse", { model.remove(ap) }, enabled = count > 1 && !LocalLocked.current, size = 36.dp)
+        }
     }
 }
 
@@ -279,7 +311,7 @@ private fun PollEmojiButton(model: EditorModel, path: String, emoji: PollEmoji?)
     val locked = LocalLocked.current
     Box {
         Box(
-            Modifier.size(48.dp).clip(app.fluxerhooks.ui.theme.Shapes.md).background(dc.input)
+            Modifier.size(AnswerRowHeight).clip(app.fluxerhooks.ui.theme.Shapes.md).background(dc.input)
                 .border(BorderWidth, dc.border, app.fluxerhooks.ui.theme.Shapes.md)
                 .hand(!locked).clickable(enabled = !locked) { picking = true },
             contentAlignment = Alignment.Center,
@@ -289,7 +321,8 @@ private fun PollEmojiButton(model: EditorModel, path: String, emoji: PollEmoji?)
         }
         if (emoji != null && !locked) {
             Box(
-                Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(dc.danger)
+                Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp).size(18.dp).clip(CircleShape).background(dc.danger)
+                    .border(2.dp, dc.solid(dc.bgSecondary), CircleShape)
                     .hand().clickable { model.remove(path) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Ic.Close, tr("Retirer l'émoji"), tint = Color.White, modifier = Modifier.size(11.dp)) }

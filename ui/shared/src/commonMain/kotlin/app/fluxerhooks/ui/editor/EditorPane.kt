@@ -671,7 +671,7 @@ private fun WebhookProfileBox(model: EditorModel) {
     DBox(
         "webhook-profile", "Profil",
         subtitle = first.username.ifBlank { tr("{0} (profil du webhook)", "0" to hookName) },
-        issuePath = "/messages/0/username",
+        issuePath = "/messages/0/username", showIssue = false,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(first.avatarUrl.ifBlank { null } ?: hookAvatar, 44.dp, fallbackIndex = app.fluxerhooks.ui.defaultAvatarIndex(hook?.let { webhookId(it) }))
@@ -766,7 +766,7 @@ internal fun MessageForm(model: EditorModel, profile: ProfileModel, index: Int, 
     ThreadBox(model, profile, m, index)
     if (!v2) {
         // sondage natif, au-dessus des embeds comme dans le salon (DiscoAppHooks)
-        PollBox(model, m, base)
+        PollSection(model, m, base)
         EmbedsSection(model, m, base)
         // boutons et menus déroulants, sous les embeds (DiscoAppHooks)
         ActionRowsSection(model, m, base)
@@ -810,7 +810,7 @@ private fun ThreadBox(model: EditorModel, profile: ProfileModel, m: DraftMessage
             m.threadId.isNotBlank() -> tr("Dans le fil {0}", "0" to m.threadId)
             else -> "Salon du webhook"
         },
-        issuePath = "$base/thread_id",
+        issuePath = "$base/thread_id", showIssue = false,
     ) {
         // ── post de forum / média : titre et tags. Dans un salon connu qui n'est pas un forum, il
         // ne reste que le fil plus bas (une façon de nommer un fil).
@@ -930,7 +930,7 @@ private fun EmbedEditor(model: EditorModel, m: DraftMessage, base: String, i: In
             PathField(model, "$p/author/url", e.author.url, "URL", keyboardType = KeyboardType.Uri, placeholder = "https://…")
             PathField(model, "$p/author/icon_url", e.author.iconUrl, "URL de l'icône", keyboardType = KeyboardType.Uri, placeholder = "https://…")
         }
-        DBox("${e.id}-body", "Corps", issuePath = "$p/title") {
+        DBox("${e.id}-body", "Corps", issuePath = "$p/title", showIssue = false) {
             PathField(model, "$p/title", e.title, "Titre", maxLength = Limits.TITLE, markdown = MdLevel.TITLE)
             PathField(model, "$p/url", e.url, "URL du titre", keyboardType = KeyboardType.Uri, placeholder = "https://…")
             PathField(model, "$p/description", e.description, "Description", singleLine = false, minLines = 3, maxLength = Limits.DESCRIPTION, tools = true, markdown = MdLevel.FULL)

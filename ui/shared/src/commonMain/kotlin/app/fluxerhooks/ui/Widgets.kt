@@ -144,6 +144,14 @@ fun issueAt(path: String): Issue? {
     return list.firstOrNull { it.severity == Severity.ERROR } ?: list.firstOrNull()
 }
 
+/**
+ * Problème propre à un conteneur (chemin exact : message vide, embed vide, sondage non
+ * modifiable…) : une erreur ne s'affiche que sur l'élément concerné, jamais sur ceux qui le
+ * contiennent ; un champ montre la sienne lui-même.
+ */
+@Composable
+fun ownIssue(path: String): Issue? = issueAt(path)
+
 @Composable
 fun severityUnder(path: String): Severity? {
     val map = LocalIssues.current
@@ -420,6 +428,11 @@ fun DBox(
     dragging: Boolean = false,
     /** Ancienne interface : icône de l'en-tête (nom Ionicons, « mci: » pour Material Community). */
     legacyIcon: String? = null,
+    /**
+     * Le conteneur montre-t-il le problème de [issuePath] ? Non quand ce chemin est celui d'un champ
+     * de la boîte (repère pour y amener), le champ affichant déjà son erreur.
+     */
+    showIssue: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -431,7 +444,9 @@ fun DBox(
     // Keyed by the element's stable key, not by position: survives drag & drop.
     val open = boxOpenStates[stateKey] ?: initiallyOpen
     val setOpen = { v: Boolean -> boxOpenStates[stateKey] = v }
-    val severity = issuePath?.let { severityUnder(it) }
+    // seulement le problème de cet élément, pas ceux des éléments qu'il contient
+    val own = if (showIssue) issuePath?.let { ownIssue(it) } else null
+    val severity = own?.severity
     // Cartes de Fluxer : rayon --radius-lg (8 px), 6 px une fois imbriquées.
     // « Couleurs et styles » : fond, bordure et arrondi des conteneurs
     val css = app.fluxerhooks.ui.theme.LocalStyleRules.current
@@ -461,7 +476,8 @@ fun DBox(
         LegacyBox(
             title, modifier.bringIntoViewRequester(bringBox), subtitle = subtitle, icon = legacyIcon, accent = accent,
             open = open, onToggle = { setOpen(!open) }, badge = badge, level = level, severity = severity,
-            dragHandle = dragHandle, dragging = dragging, actions = actions, content = content,
+            dragHandle = dragHandle, dragging = dragging, actions = actions,
+            content = { own?.let { OwnIssueNote(it) }; content() },
         )
         return
     }
@@ -544,8 +560,10 @@ fun DBox(
                 Column(
                     Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp, top = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = content,
-                )
+                ) {
+                    own?.let { OwnIssueNote(it) }
+                    content()
+                }
             }
         }
     }
@@ -727,6 +745,18 @@ fun ReorderSlot(state: ReorderState, index: Int, k: String, content: @Composable
                 if (desktop) translationX = if (isDragging) state.dragX else if (k == state.settlingKey) state.settleX.value else 0f
             },
     ) { content(handle, isDragging) }
+}
+
+/** Problème propre à un conteneur, écrit en tête de son contenu. */
+@Composable
+fun OwnIssueNote(issue: Issue) {
+    val dc = Dc.c
+    val color = if (issue.severity == Severity.ERROR) dc.danger else dc.warning
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (issue.severity == Severity.ERROR) Ic.Error else Ic.Warning, null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(issue.message, color = color, fontSize = 13.sp)
+    }
 }
 
 @Composable

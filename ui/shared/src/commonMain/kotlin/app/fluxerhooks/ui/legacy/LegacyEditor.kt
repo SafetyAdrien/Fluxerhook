@@ -85,14 +85,18 @@ private fun MemBox(
     defaultOpen: Boolean = false,
     accent: Color? = null,
     issuePath: String? = null,
+    /** Non quand [issuePath] est celui d'un champ de la boîte (il montre déjà son erreur). */
+    showIssue: Boolean = true,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val open = boxOpenStates[key] ?: defaultOpen
+    // seulement le problème de cet élément, pas ceux des éléments qu'il contient
+    val own = if (showIssue) issuePath?.let { app.fluxerhooks.ui.ownIssue(it) } else null
     LegacyBox(
         title, subtitle = subtitle, icon = icon, accent = accent, open = open, onToggle = { boxOpenStates[key] = !open },
-        badge = badge, level = app.fluxerhooks.ui.LocalBoxLevel.current, severity = issuePath?.let { severityUnder(it) },
-        actions = actions, content = content,
+        badge = badge, level = app.fluxerhooks.ui.LocalBoxLevel.current, severity = own?.severity,
+        actions = actions, content = { own?.let { app.fluxerhooks.ui.OwnIssueNote(it) }; content() },
     )
 }
 
@@ -404,7 +408,7 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
                 "${m.id}:content", "Contenu", "chatbox-ellipses-outline",
                 subtitle = m.content.trim().lineSequence().firstOrNull()?.take(60)?.takeIf { it.isNotBlank() },
                 badge = if (m.content.isNotEmpty()) "${m.content.length}/${Limits.CONTENT}" else null,
-                issuePath = "$base/content",
+                issuePath = "$base/content", showIssue = false,
             ) {
                 PathField(
                     model, "$base/content", m.content, null, singleLine = false, minLines = 3, maxLength = Limits.CONTENT,
@@ -485,7 +489,7 @@ private fun ProfileBox(model: EditorModel, profile: ProfileModel, index: Int, m:
     val hookName = model.webhookTargets.firstOrNull()?.value?.let { infoOf(it)?.str("name") }
     MemBox(
         "${m.id}:profile", "Profil", "person-outline", subtitle = m.username.trim().ifBlank { hookName ?: tr("Nom et avatar par défaut") },
-        issuePath = "$base/username",
+        issuePath = "$base/username", showIssue = false,
     ) {
         if (model.state.targets.any { it.enabled && it.url.trim().startsWith("bot:") }) {
             Text(tr("Les salons du bot utilisent toujours le nom et l’avatar du bot ; ces réglages s’appliquent aux webhooks."), color = t.textMuted, fontSize = 12.sp)
@@ -509,7 +513,7 @@ private fun DestinationBox(model: EditorModel, profile: ProfileModel, index: Int
             "forum_post" -> tr("Nouveau post : {0}", "0" to m.threadName.ifBlank { "—" })
             else -> m.newThread?.let { tr("Crée le fil « {0} »", "0" to it.name) } ?: tr("Salon de la destination")
         },
-        issuePath = "$base/thread_id",
+        issuePath = "$base/thread_id", showIssue = false,
     ) {
         LegacySegmented(
             listOf("channel" to "Salon", "thread" to "Thread", "forum_post" to "Forum"), mode,
@@ -648,7 +652,7 @@ private fun EditSentBox(model: EditorModel, index: Int, m: DraftMessage) {
     val base = "/messages/$index"
     val dialogs = LocalDialogs.current
     val isEdit = m.reference.isNotBlank()
-    MemBox("${m.id}:edit", "Modifier un message envoyé", "create-outline", subtitle = tr(if (isEdit) "Mode édition actif" else "Lien ou ID du message"), issuePath = "$base/reference") {
+    MemBox("${m.id}:edit", "Modifier un message envoyé", "create-outline", subtitle = tr(if (isEdit) "Mode édition actif" else "Lien ou ID du message"), issuePath = "$base/reference", showIssue = false) {
         PathField(model, "$base/reference", m.reference, null, placeholder = "https://web.fluxer.app/channels/…/…/… ou ID", keyboardType = KeyboardType.Uri)
         Text(tr("Le message doit avoir été envoyé par ce webhook. Pour un thread, règle aussi la destination."), color = lt.textFaint, fontSize = 12.sp)
         if (!isEdit) LegacyButton("Charger un message envoyé", { dialogs(EditorDialog.Restore(index)) }, iconName = "cloud-download-outline", small = true)
@@ -691,7 +695,7 @@ private fun LegacyEmbedEditor(model: EditorModel, mi: Int, m: DraftMessage, i: I
             PathField(model, "$p/author/url", e.author.url, "Lien", placeholder = "https://", keyboardType = KeyboardType.Uri)
             PathField(model, "$p/author/icon_url", e.author.iconUrl, "Icône (URL)", placeholder = "https://…/icon.png", keyboardType = KeyboardType.Uri)
         }
-        MemBox("${e.id}:body", "Corps", "document-text-outline", issuePath = "$p/title") {
+        MemBox("${e.id}:body", "Corps", "document-text-outline", issuePath = "$p/title", showIssue = false) {
             PathField(model, "$p/title", e.title, "Titre", maxLength = Limits.TITLE, placeholder = "Titre de l'embed (markdown)", tools = true, markdown = MdLevel.TITLE)
             PathField(model, "$p/url", e.url, "Lien du titre", placeholder = "https://", keyboardType = KeyboardType.Uri)
             PathField(

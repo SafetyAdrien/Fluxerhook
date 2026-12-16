@@ -118,6 +118,24 @@ class RenderScreensTest {
         }
     }
 
+    /** Sondage dans la vraie boîte du message (téléphone), réponses vides : erreurs sur les champs seulement. */
+    @Test
+    fun pollInMessage() {
+        val core = newCore()
+        core.docImport(
+            """{"targets":[{"url":"https://fluxer.app/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz"}],"messages":[{"content":"",
+            "poll":{"question":{"text":""},"answers":[{"poll_media":{"text":"Pizza","emoji":{"name":"🍕"}}},{"poll_media":{"text":""}}],"duration":24}}]}""",
+        )
+        val m = app.fluxerhooks.ui.editor.EditorModel(core, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default))
+        val id = m.state.messages[0].id
+        openBoxes(id, "$id-poll")
+        render("poll-in-message", 2200) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(app.fluxerhooks.ui.theme.Dc.c.bgPrimary)) {
+                app.fluxerhooks.ui.editor.EditorPane(m)
+            }
+        }
+    }
+
     /** Les quatre états du design officiel : au repos, réponse choisie, après le vote, terminé. */
     @Test
     fun pollStates() {
