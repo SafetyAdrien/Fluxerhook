@@ -1,5 +1,8 @@
 package app.fluxerhooks.ui
 
+import com.adamglin.phosphoricons.fill.Eye
+import com.adamglin.phosphoricons.fill.EyeSlash
+import com.adamglin.phosphoricons.fill.Trophy
 import com.adamglin.phosphoricons.bold.ChartBarHorizontal
 import com.adamglin.phosphoricons.bold.StopCircle
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -263,6 +266,10 @@ object Ic {
     /** Sondage natif. */
     val Poll: ImageVector get() = PhosphorIcons.Bold.ChartBarHorizontal
     val StopCircle: ImageVector get() = PhosphorIcons.Bold.StopCircle
+    /** Sondage public / anonyme, réponse gagnante (design des sondages de Fluxer). */
+    val EyeFill: ImageVector get() = PhosphorIcons.Fill.Eye
+    val EyeSlashFill: ImageVector get() = PhosphorIcons.Fill.EyeSlash
+    val Trophy: ImageVector get() = PhosphorIcons.Fill.Trophy
     val Wrench: ImageVector get() = PhosphorIcons.Bold.WrenchBold
     val Templates: ImageVector get() = PhosphorIcons.Bold.StackBold
     val Language: ImageVector get() = PhosphorIcons.Bold.TranslateBold

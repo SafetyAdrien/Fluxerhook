@@ -118,6 +118,26 @@ class RenderScreensTest {
         }
     }
 
+    /** Les quatre états du design officiel : au repos, réponse choisie, après le vote, terminé. */
+    @Test
+    fun pollStates() {
+        val poll = Lenient.parseToJsonElement(
+            """{"question":{"text":"Titre du Sondage"},"answers":[{"poll_media":{"text":"Réponse 1"}},{"poll_media":{"text":"Réponse 2","emoji":{"name":"🇫🇷"}}},
+            {"poll_media":{"text":"Réponse 3","emoji":{"name":"🧭"}}},{"poll_media":{"text":"Réponse 4","emoji":{"name":"🐼"}}}],"duration":24}""",
+        ) as kotlinx.serialization.json.JsonObject
+        render("poll-states", 2100) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.background(app.fluxerhooks.ui.theme.Dc.c.bgPrimary).padding(12.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                app.fluxerhooks.ui.editor.PollPreview(poll, 0.8f)
+                app.fluxerhooks.ui.editor.PollPreview(poll, 0.8f, initialPicked = setOf(1))
+                app.fluxerhooks.ui.editor.PollPreview(poll, 0.8f, initialPicked = setOf(1), initialVoted = true)
+                app.fluxerhooks.ui.editor.PollPreview(poll, 0.8f, initialPicked = setOf(1), closed = true)
+            }
+        }
+    }
+
     @Test
     fun emojiPicker() {
         val m = model()

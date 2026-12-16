@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -145,13 +146,17 @@ fun pollDurationLabel(hours: Long): String = pollDurations.firstOrNull { it.firs
     else -> tr("{0} heures", "0" to hours)
 }
 
-/** « Il reste … » d'un sondage (heures restantes). */
+/** Temps restant d'un sondage (heures), comme Fluxer : « 23 heures restantes ». */
 fun pollTimeLeft(hoursLeft: Long): String = when {
     hoursLeft < 1 -> tr("Moins d'une heure restante")
-    hoursLeft < 24 -> tr("{0} h restantes", "0" to hoursLeft)
+    hoursLeft == 1L -> tr("1 heure restante")
+    hoursLeft < 48 -> tr("{0} heures restantes", "0" to hoursLeft)
     hoursLeft % 168 == 0L -> (hoursLeft / 168).let { if (it > 1) tr("{0} semaines restantes", "0" to it) else tr("1 semaine restante") }
-    else -> (hoursLeft / 24).let { if (it > 1) tr("{0} jours restants", "0" to it) else tr("1 jour restant") }
+    else -> tr("{0} jours restants", "0" to hoursLeft / 24)
 }
+
+/** « 0 vote », « 1 vote », « 3 votes ». */
+fun pollVotes(n: Long): String = if (n <= 1) tr("{0} vote", "0" to n) else tr("{0} votes", "0" to n)
 
 private val visibilityOptions = listOf(
     PollVisibility.ALWAYS to "Toujours",
@@ -446,7 +451,7 @@ fun PollResultsSheet(core: CoreApi, row: SentPollRow, onForget: () -> Unit, onDi
                 Text(l.question.ifBlank { row.question }, color = dc.header, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     listOfNotNull(
-                        if (l.total == 1L) tr("1 vote") else tr("{0} votes", "0" to l.total),
+                        pollVotes(l.total),
                         when {
                             l.finalized -> tr("Sondage terminé")
                             l.expiresAt != null -> pollTimeLeft((l.expiresAt - app.fluxerhooks.ui.nowMs()) / 3_600_000)
@@ -464,7 +469,10 @@ fun PollResultsSheet(core: CoreApi, row: SentPollRow, onForget: () -> Unit, onDi
                     key(a.id) {
                         val share = if (l.total > 0 && !l.hidden) a.count.toFloat() / l.total else 0f
                         val canSee = !l.anonymous && !l.hidden && a.count > 0
-                        LiveAnswerRow(a, share, winner = l.finalized && a.count > 0 && a.count == max, hidden = l.hidden, anyEmoji = anyEmoji, onVoters = if (canSee) ({
+                        PollAnswerView(
+                            a.text, a.emoji, anyEmoji, selected = false, multi = l.multi, results = !l.hidden, votes = a.count, share = share,
+                            mine = false, winner = l.finalized && a.count > 0 && a.count == max, scale = 1f, trailingUsers = canSee,
+                            onClick = if (canSee) ({
                             openAnswer = if (openAnswer == a.id) null else a.id
                             if (a.id !in voters) {
                                 voters[a.id] = null
@@ -477,7 +485,8 @@ fun PollResultsSheet(core: CoreApi, row: SentPollRow, onForget: () -> Unit, onDi
                                     }
                                 }
                             }
-                        }) else null)
+                        }) else null,
+                        )
                         if (openAnswer == a.id) VotersList(voters[a.id])
                     }
                 }
@@ -517,35 +526,6 @@ fun PollResultsSheet(core: CoreApi, row: SentPollRow, onForget: () -> Unit, onDi
 }
 
 @Composable
-private fun LiveAnswerRow(a: LiveAnswer, share: Float, winner: Boolean, hidden: Boolean, anyEmoji: Boolean, onVoters: (() -> Unit)?) {
-    val dc = Dc.c
-    val fill by animateFloatAsState(share, label = "pollShare")
-    val shape = ComponentShape
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(dc.bgPrimary)
-            .border(if (winner) 2.dp else BorderWidth, if (winner) dc.brand else dc.border, shape)
-            .then(if (onVoters != null) Modifier.hand().clickable(onClick = onVoters) else Modifier),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(Modifier.matchParentSize().fillMaxWidth(fill).background(dc.brand.copy(alpha = 0.22f)))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (a.emoji != null) AnswerEmoji(a.emoji, 22.dp) else if (anyEmoji) Spacer(Modifier.size(22.dp))
-            if (a.emoji != null || anyEmoji) Spacer(Modifier.width(10.dp))
-            Text(a.text, color = dc.header, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), style = CenteredLine)
-            if (winner) { Icon(Ic.CheckCircle, tr("En tête"), tint = dc.brand, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
-            if (!hidden) {
-                Text(
-                    "${(share * 100).toInt()} %", color = dc.header, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("(${a.count})", color = dc.muted, fontSize = 13.sp)
-            }
-            if (onVoters != null) { Spacer(Modifier.width(4.dp)); Icon(Ic.Users, tr("Votants"), tint = dc.interactive, modifier = Modifier.size(16.dp)) }
-        }
-    }
-}
-
-@Composable
 private fun VotersList(list: List<JsonObject>?) {
     val dc = Dc.c
     Column(
@@ -571,11 +551,21 @@ private fun VotersList(list: List<JsonObject>?) {
 /* ── aperçu ────────────────────────────────────────────────────────────── */
 
 /**
- * Sondage tel qu'affiché dans le salon : question, réponses à cocher (bouton radio, ou cases si
- * plusieurs réponses), « Voter », puis résultats selon leur visibilité. Les votes restent locaux.
+ * Sondage tel que Fluxer l'affiche dans le salon (même mise en page que l'app officielle) :
+ * mention publique / anonyme, question, « Sélectionnez une réponse », réponses en lignes pleines
+ * avec un cercle (une coche pleine une fois choisie), puis « Voir les résultats » et « Voter ».
+ * Après le vote : barres, nombre de votes et pourcentage par réponse, « Retirer le vote ».
+ * Les votes de l'aperçu restent locaux.
  */
 @Composable
-fun PollPreview(poll: JsonObject, scale: Float) {
+fun PollPreview(
+    poll: JsonObject,
+    scale: Float,
+    /** Rendus de vérification : réponses choisies, vote fait, sondage terminé. */
+    initialPicked: Set<Int> = emptySet(),
+    initialVoted: Boolean = false,
+    closed: Boolean = false,
+) {
     val dc = Dc.c
     val multi = poll.bool("allow_multiselect") == true
     val anonymous = poll.bool("anonymous_voting") == true
@@ -584,108 +574,204 @@ fun PollPreview(poll: JsonObject, scale: Float) {
     // une réponse au moins a un émoji : la place est gardée partout, les textes restent en colonne
     val anyEmoji = answers.any { a -> a.child("poll_media")?.child("emoji")?.let { (it.str("name") ?: it.str("id")) != null } == true }
     val hours = poll.long("duration") ?: 24
-    var picked by remember(poll) { mutableStateOf(setOf<Int>()) }
-    var voted by remember(poll) { mutableStateOf(false) }
-    // résultats visibles après ton vote, sauf « à la fin » (aperçu : un seul votant, toi)
-    val showResults = voted && visibility != PollVisibility.AFTER_END
-    val votes = if (voted) 1 else 0
+    var picked by remember(poll) { mutableStateOf(initialPicked) }
+    var voted by remember(poll) { mutableStateOf(initialVoted || closed) }
+    var peek by remember(poll) { mutableStateOf(false) }
+    // résultats : après ton vote (sauf « à la fin »), ou « Voir les résultats » quand ils sont publics
+    val canPeek = visibility == PollVisibility.ALWAYS
+    val results = closed || (voted && visibility != PollVisibility.AFTER_END) || (peek && canPeek)
+    val total = if (voted) 1L else 0L
     Column(
-        Modifier.padding(top = 4.dp).widthIn(max = 440.dp).fillMaxWidth()
-            .clip(ComponentShape).background(dc.embedBg).border(BorderWidth, dc.embedBorder, ComponentShape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.padding(top = 4.dp).widthIn(max = 560.dp).fillMaxWidth()
+            .clip(PollShape).background(dc.bgSecondaryAlt)
+            .padding(start = (18 * scale).dp, end = (18 * scale).dp, top = (16 * scale).dp, bottom = (16 * scale).dp),
     ) {
-        Column(Modifier.padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (anonymous) Ic.EyeSlashFill else Ic.EyeFill, null, tint = dc.muted, modifier = Modifier.size((15 * scale).dp))
+            Spacer(Modifier.width((6 * scale).dp))
             Text(
-                poll.child("question")?.str("text").orEmpty().ifBlank { tr("Ta question") }, color = dc.header,
-                fontSize = (17 * scale).sp, fontWeight = FontWeight.SemiBold, lineHeight = (22 * scale).sp,
+                tr(if (anonymous) "Sondage anonyme. Personne ne peut voir ce que tu votes." else "Sondage public. Tout le monde dans ce salon peut voir ce que tu votes."),
+                color = dc.muted, fontSize = (12.5f * scale).sp, lineHeight = (16 * scale).sp,
             )
-            // la pastille « Anonyme » passe à la ligne entière si la place manque
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    tr(if (multi) "Sélectionnez une ou plusieurs réponses" else "Sélectionnez une réponse"),
-                    color = dc.muted, fontSize = (13 * scale).sp,
+        }
+        Spacer(Modifier.height((6 * scale).dp))
+        Text(
+            poll.child("question")?.str("text").orEmpty().ifBlank { tr("Ta question") }, color = dc.header,
+            fontSize = (17 * scale).sp, fontWeight = FontWeight.Bold, lineHeight = (22 * scale).sp,
+        )
+        // sondage terminé : plus de consigne
+        if (!closed) {
+            Spacer(Modifier.height((4 * scale).dp))
+            Text(
+                tr(if (multi) "Sélectionnez une ou plusieurs réponses" else "Sélectionnez une réponse"),
+                color = dc.muted, fontSize = (15 * scale).sp,
+            )
+        }
+        Spacer(Modifier.height((12 * scale).dp))
+        Column(verticalArrangement = Arrangement.spacedBy((10 * scale).dp)) {
+            answers.forEachIndexed { i, a ->
+                val media = a.child("poll_media")
+                val sel = i in picked
+                PollAnswerView(
+                    media?.str("text").orEmpty().ifBlank { tr("Réponse {0}", "0" to (i + 1)) },
+                    media?.child("emoji")?.takeIf { (it.str("name") ?: it.str("id")) != null }, anyEmoji,
+                    selected = sel, multi = multi, results = results, votes = if (voted && sel) 1 else 0,
+                    share = if (voted && sel) 1f else 0f, mine = voted && sel, winner = closed && sel, scale = scale,
+                    onClick = if (!voted && !results) ({ picked = if (multi) (if (sel) picked - i else picked + i) else setOf(i) }) else null,
                 )
-                if (anonymous) {
-                    Row(
-                        Modifier.clip(CircleShape).background(dc.bgTertiary).padding(horizontal = 7.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Ic.EyeSlash, null, tint = dc.muted, modifier = Modifier.size((12 * scale).dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(tr("Anonyme"), color = dc.muted, fontSize = (11 * scale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                    }
-                }
             }
         }
-        answers.forEachIndexed { i, a ->
-            val media = a.child("poll_media")
-            val sel = i in picked
-            val share = if (showResults && sel) 1f else 0f
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(ComponentShape)
-                    .background(if (sel && !voted) dc.brand.copy(alpha = 0.12f) else dc.bgPrimary)
-                    .border(BorderWidth, if (sel) dc.brand else dc.border, ComponentShape)
-                    .hand(!voted).clickable(enabled = !voted) { picked = if (multi) (if (sel) picked - i else picked + i) else setOf(i) },
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (showResults) Box(Modifier.matchParentSize().fillMaxWidth(share).background(dc.brand.copy(alpha = 0.18f)))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val emoji = media?.child("emoji")?.takeIf { (it.str("name") ?: it.str("id")) != null }
-                    if (emoji != null) AnswerEmoji(emoji, (22 * scale).dp) else if (anyEmoji) Spacer(Modifier.size((22 * scale).dp))
-                    if (emoji != null || anyEmoji) Spacer(Modifier.width(10.dp))
-                    Text(
-                        media?.str("text").orEmpty().ifBlank { tr("Réponse {0}", "0" to (i + 1)) },
-                        color = dc.header, fontSize = (15 * scale).sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f),
-                        style = CenteredLine,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    if (voted) {
-                        if (sel) Icon(Ic.CheckCircle, tr("Ton vote"), tint = dc.brand, modifier = Modifier.size(18.dp))
-                        if (showResults) Text(
-                            "${(share * 100).toInt()} %", color = dc.header, fontSize = (14 * scale).sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                    } else {
-                        // bouton radio (une réponse) ou case à cocher (plusieurs)
-                        val mark = if (multi) androidx.compose.foundation.shape.RoundedCornerShape(5.dp) else CircleShape
-                        Box(
-                            Modifier.size(22.dp).clip(mark).background(if (sel) dc.brand else Color.Transparent)
-                                .border(2.dp, if (sel) dc.brand else dc.interactive, mark),
-                            contentAlignment = Alignment.Center,
-                        ) { if (sel) Icon(Ic.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
-                    }
-                }
-            }
+        if (voted && !results) {
+            Spacer(Modifier.height((10 * scale).dp))
+            Hint(visibilityHint(visibility))
         }
-        if (voted && !showResults) Hint(visibilityHint(visibility))
+        Spacer(Modifier.height((14 * scale).dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${if (votes == 1) tr("1 vote") else tr("{0} votes", "0" to votes)} · ${pollTimeLeft(hours)}",
-                color = dc.muted, fontSize = (13 * scale).sp, modifier = Modifier.weight(1f),
+                "${pollVotes(total)} • ${if (closed) tr("Sondage terminé") else pollTimeLeft(hours - 1)}",
+                color = dc.muted, fontSize = (15 * scale).sp, modifier = Modifier.weight(1f),
             )
-            if (voted) {
-                Text(
-                    tr("Retirer le vote"), color = dc.link, fontSize = (14 * scale).sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(ComponentShape).hand().clickable { voted = false; picked = emptySet() }.padding(horizontal = 6.dp, vertical = 6.dp),
-                )
-            } else {
-                Box(
-                    Modifier.heightIn(min = 32.dp).clip(ComponentShape)
-                        .background(if (picked.isNotEmpty()) dc.brand else dc.brand.copy(alpha = 0.5f))
-                        .hand(picked.isNotEmpty()).clickable(enabled = picked.isNotEmpty()) { voted = true }
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(tr("Voter"), color = Color.White.copy(alpha = if (picked.isNotEmpty()) 1f else 0.6f), fontSize = (14 * scale).sp, fontWeight = FontWeight.Medium)
+            when {
+                closed -> Unit
+                voted -> PollButton(tr("Retirer le vote"), scale, secondary = true) { voted = false; picked = emptySet() }
+                peek -> PollButton(tr("Revenir au vote"), scale, secondary = true) { peek = false }
+                else -> {
+                    if (canPeek) {
+                        PollButton(tr("Voir les résultats"), scale, secondary = true) { peek = true }
+                        Spacer(Modifier.width((8 * scale).dp))
+                    }
+                    PollButton(tr("Voter"), scale, secondary = false, enabled = picked.isNotEmpty()) { voted = true }
                 }
             }
         }
     }
 }
+
+/** Coins des sondages de Fluxer : carte 10 px, réponses et boutons 8 px. */
+private val PollShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+private val AnswerShape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+
+/**
+ * Une réponse, comme dans Fluxer : ligne pleine ; choisie, teinte de la marque avec bordure et
+ * coche pleine ; résultats : barre remplie selon la part des votes, « n votes » et pourcentage
+ * (trophée devant les votes de la réponse gagnante d'un sondage terminé).
+ */
+@Composable
+fun PollAnswerView(
+    text: String,
+    emoji: JsonObject?,
+    anyEmoji: Boolean,
+    selected: Boolean,
+    multi: Boolean,
+    results: Boolean,
+    votes: Long,
+    share: Float,
+    mine: Boolean,
+    winner: Boolean,
+    scale: Float,
+    trailingUsers: Boolean = false,
+    onClick: (() -> Unit)?,
+) {
+    val dc = Dc.c
+    val fill by animateFloatAsState(if (results) share else 0f, label = "pollShare")
+    val tinted = selected || mine
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = (56 * scale).dp).clip(AnswerShape)
+            .background(if (tinted && !results) tint(dc.bgTertiary, dc.brandBorder, 0.12f) else dc.bgTertiary)
+            .then(if (tinted && !results) Modifier.border(BorderWidth, tint(dc.bgTertiary, dc.brandBorder, 0.5f), AnswerShape) else Modifier)
+            .then(if (onClick != null) Modifier.hand().clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // barre des résultats : la part des votes (ta réponse en teinte plus marquée)
+        if (results && fill > 0f) {
+            Box(
+                Modifier.matchParentSize().fillMaxWidth(fill)
+                    .background(if (mine) tint(dc.bgTertiary, dc.brandBorder, 0.38f) else tint(dc.bgTertiary, dc.brandBorder, 0.16f)),
+            )
+            if (mine) Box(Modifier.matchParentSize().border(BorderWidth, tint(dc.bgTertiary, dc.brandBorder, 0.55f), AnswerShape))
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = (18 * scale).dp, vertical = (10 * scale).dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // comme Fluxer : une réponse sans émoji commence au bord
+            if (emoji != null) { AnswerEmoji(emoji, (22 * scale).dp); Spacer(Modifier.width((16 * scale).dp)) }
+            Text(
+                text, color = dc.header, fontSize = (16 * scale).sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f), style = CenteredLine,
+            )
+            Spacer(Modifier.width((10 * scale).dp))
+            if (results) {
+                if (winner) {
+                    Icon(Ic.Trophy, tr("Réponse gagnante"), tint = dc.muted, modifier = Modifier.size((14 * scale).dp))
+                    Spacer(Modifier.width((4 * scale).dp))
+                }
+                Text(pollVotes(votes), color = dc.muted, fontSize = (14 * scale).sp, style = CenteredLine)
+                Spacer(Modifier.width((16 * scale).dp))
+                Text(
+                    "${(share * 100).toInt()}%", color = dc.header, fontSize = (16 * scale).sp, fontWeight = FontWeight.Bold,
+                    style = CenteredLine, modifier = Modifier.widthIn(min = (42 * scale).dp),
+                )
+                if (mine) {
+                    Spacer(Modifier.width((8 * scale).dp))
+                    CheckMark(multi, scale)
+                } else if (trailingUsers) {
+                    Spacer(Modifier.width((8 * scale).dp))
+                    Icon(Ic.Users, tr("Votants"), tint = dc.interactive, modifier = Modifier.size((18 * scale).dp))
+                } else Spacer(Modifier.width((28 * scale).dp))
+            } else if (selected) {
+                CheckMark(multi, scale)
+            } else {
+                // cercle vide (une réponse) ou carré (plusieurs)
+                val mark = if (multi) androidx.compose.foundation.shape.RoundedCornerShape(5.dp) else CircleShape
+                Box(Modifier.size((20 * scale).dp).clip(mark).border(1.5.dp, dc.muted, mark))
+            }
+        }
+    }
+}
+
+/** Coche pleine d'une réponse choisie (lavande de Fluxer, coche sombre). */
+@Composable
+private fun CheckMark(multi: Boolean, scale: Float) {
+    val dc = Dc.c
+    val mark = if (multi) androidx.compose.foundation.shape.RoundedCornerShape(5.dp) else CircleShape
+    Box(Modifier.size((20 * scale).dp).clip(mark).background(dc.brandBorder.copy(alpha = 1f).let { lavender(it) }), contentAlignment = Alignment.Center) {
+        Icon(Ic.Check, null, tint = dc.bgSecondary, modifier = Modifier.size((12 * scale).dp))
+    }
+}
+
+/** Bouton du pied du sondage : secondaire (cadre) ou « Voter » (marque claire), 8 px. */
+@Composable
+private fun PollButton(label: String, scale: Float, secondary: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val dc = Dc.c
+    val bg = when {
+        secondary -> dc.bgTertiary
+        enabled -> lavender(dc.brandBorder)
+        else -> dc.bgTertiary
+    }
+    Box(
+        Modifier.heightIn(min = (40 * scale).dp).clip(AnswerShape).background(bg)
+            .then(if (secondary) Modifier.border(BorderWidth, dc.border, AnswerShape) else Modifier)
+            .hand(enabled).clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = (14 * scale).dp, vertical = (8 * scale).dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, fontSize = (14.5f * scale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            color = when {
+                secondary -> dc.header
+                enabled -> Color(0xFF1B1730)
+                else -> dc.muted
+            },
+        )
+    }
+}
+
+/** Couleur de [base] teintée de [accent] (opaque), pour les réponses choisies et les barres. */
+private fun tint(base: Color, accent: Color, amount: Float): Color = androidx.compose.ui.graphics.lerp(base, accent, amount)
+
+/** Lavande des sondages de Fluxer (coche, « Voter ») : la couleur de la marque, éclaircie. */
+private fun lavender(brand: Color): Color = androidx.compose.ui.graphics.lerp(brand, Color.White, 0.42f)
 
 /** Texte centré sur sa ligne (sans l'espace de la police au-dessus et en dessous) : aligné avec l'émoji et la case. */
 private val CenteredLine: androidx.compose.ui.text.TextStyle
