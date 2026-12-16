@@ -1,6 +1,19 @@
 {
   "versions": [
     {
+      "version": "beta-0.14",
+      "date": "2026-12-16",
+      "title": "Sondages natifs de Fluxer",
+      "authors": ["SafetyAdrien"],
+      "changes": [
+        { "kind": "feature", "text": "Sondages : question, jusqu'à 10 réponses avec émoji (réordonnables), durée de 1 heure à 32 jours, plusieurs réponses, vote anonyme et visibilité des résultats (toujours, après le vote, à la fin), dans la nouvelle interface (téléphone et Linux) et l'ancienne." },
+        { "kind": "visual", "text": "Aperçu des sondages identique à Fluxer : mention publique ou anonyme, réponses à choisir, « Voir les résultats » et « Voter », puis barres, votes et pourcentages, « Retirer le vote »." },
+        { "kind": "feature", "text": "Sondages envoyés : résultats en direct, votants de chaque réponse et « Terminer maintenant », depuis la boîte Sondage du message." },
+        { "kind": "feature", "text": "« Ajouter un message › Sondage » et modèle « Sondage » de la bibliothèque devenu un vrai sondage." },
+        { "kind": "fix", "text": "Dupliquer un message garde les émojis personnalisés des boutons et des sondages." }
+      ]
+    },
+    {
       "version": "beta-0.13",
       "date": "2026-12-09",
       "title": "Avatar et bannière instantanés, profil du bureau comme sur téléphone",
