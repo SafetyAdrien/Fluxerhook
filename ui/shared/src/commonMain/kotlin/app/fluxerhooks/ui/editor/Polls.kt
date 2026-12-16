@@ -279,7 +279,7 @@ private fun PollEmojiButton(model: EditorModel, path: String, emoji: PollEmoji?)
                 .hand(!locked).clickable(enabled = !locked) { picking = true },
             contentAlignment = Alignment.Center,
         ) {
-            if (emoji != null && (emoji.name.isNotEmpty() || emoji.id != null)) ComponentEmoji(emoji.toJson(), 24.dp)
+            if (emoji != null && (emoji.name.isNotEmpty() || emoji.id != null)) AnswerEmoji(emoji.toJson(), 24.dp)
             else Icon(Ic.Emoji, tr("Choisir un émoji"), tint = dc.muted, modifier = Modifier.size(22.dp))
         }
         if (emoji != null && !locked) {
@@ -459,11 +459,12 @@ fun PollResultsSheet(core: CoreApi, row: SentPollRow, onForget: () -> Unit, onDi
                 )
                 if (l.hidden) Hint(visibilityHint(l.visibility))
                 val max = l.answers.maxOfOrNull { it.count } ?: 0
+                val anyEmoji = l.answers.any { it.emoji != null }
                 for (a in l.answers) {
                     key(a.id) {
                         val share = if (l.total > 0 && !l.hidden) a.count.toFloat() / l.total else 0f
                         val canSee = !l.anonymous && !l.hidden && a.count > 0
-                        LiveAnswerRow(a, share, winner = l.finalized && a.count > 0 && a.count == max, hidden = l.hidden, onVoters = if (canSee) ({
+                        LiveAnswerRow(a, share, winner = l.finalized && a.count > 0 && a.count == max, hidden = l.hidden, anyEmoji = anyEmoji, onVoters = if (canSee) ({
                             openAnswer = if (openAnswer == a.id) null else a.id
                             if (a.id !in voters) {
                                 voters[a.id] = null
@@ -516,7 +517,7 @@ fun PollResultsSheet(core: CoreApi, row: SentPollRow, onForget: () -> Unit, onDi
 }
 
 @Composable
-private fun LiveAnswerRow(a: LiveAnswer, share: Float, winner: Boolean, hidden: Boolean, onVoters: (() -> Unit)?) {
+private fun LiveAnswerRow(a: LiveAnswer, share: Float, winner: Boolean, hidden: Boolean, anyEmoji: Boolean, onVoters: (() -> Unit)?) {
     val dc = Dc.c
     val fill by animateFloatAsState(share, label = "pollShare")
     val shape = ComponentShape
@@ -524,11 +525,13 @@ private fun LiveAnswerRow(a: LiveAnswer, share: Float, winner: Boolean, hidden: 
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(dc.bgPrimary)
             .border(if (winner) 2.dp else BorderWidth, if (winner) dc.brand else dc.border, shape)
             .then(if (onVoters != null) Modifier.hand().clickable(onClick = onVoters) else Modifier),
+        contentAlignment = Alignment.CenterStart,
     ) {
         Box(Modifier.matchParentSize().fillMaxWidth(fill).background(dc.brand.copy(alpha = 0.22f)))
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            a.emoji?.let { ComponentEmoji(it, 22.dp); Spacer(Modifier.width(10.dp)) }
-            Text(a.text, color = dc.header, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (a.emoji != null) AnswerEmoji(a.emoji, 22.dp) else if (anyEmoji) Spacer(Modifier.size(22.dp))
+            if (a.emoji != null || anyEmoji) Spacer(Modifier.width(10.dp))
+            Text(a.text, color = dc.header, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), style = CenteredLine)
             if (winner) { Icon(Ic.CheckCircle, tr("En tête"), tint = dc.brand, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
             if (!hidden) {
                 Text(
@@ -578,6 +581,8 @@ fun PollPreview(poll: JsonObject, scale: Float) {
     val anonymous = poll.bool("anonymous_voting") == true
     val visibility = poll.int("results_visibility") ?: if (anonymous) PollVisibility.AFTER_END else PollVisibility.ALWAYS
     val answers = poll.arr("answers")
+    // une réponse au moins a un émoji : la place est gardée partout, les textes restent en colonne
+    val anyEmoji = answers.any { a -> a.child("poll_media")?.child("emoji")?.let { (it.str("name") ?: it.str("id")) != null } == true }
     val hours = poll.long("duration") ?: 24
     var picked by remember(poll) { mutableStateOf(setOf<Int>()) }
     var voted by remember(poll) { mutableStateOf(false) }
@@ -625,13 +630,17 @@ fun PollPreview(poll: JsonObject, scale: Float) {
                     .background(if (sel && !voted) dc.brand.copy(alpha = 0.12f) else dc.bgPrimary)
                     .border(BorderWidth, if (sel) dc.brand else dc.border, ComponentShape)
                     .hand(!voted).clickable(enabled = !voted) { picked = if (multi) (if (sel) picked - i else picked + i) else setOf(i) },
+                contentAlignment = Alignment.CenterStart,
             ) {
                 if (showResults) Box(Modifier.matchParentSize().fillMaxWidth(share).background(dc.brand.copy(alpha = 0.18f)))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    media?.child("emoji")?.takeIf { (it.str("name") ?: it.str("id")) != null }?.let { ComponentEmoji(it, (22 * scale).dp); Spacer(Modifier.width(10.dp)) }
+                    val emoji = media?.child("emoji")?.takeIf { (it.str("name") ?: it.str("id")) != null }
+                    if (emoji != null) AnswerEmoji(emoji, (22 * scale).dp) else if (anyEmoji) Spacer(Modifier.size((22 * scale).dp))
+                    if (emoji != null || anyEmoji) Spacer(Modifier.width(10.dp))
                     Text(
                         media?.str("text").orEmpty().ifBlank { tr("Réponse {0}", "0" to (i + 1)) },
                         color = dc.header, fontSize = (15 * scale).sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f),
+                        style = CenteredLine,
                     )
                     Spacer(Modifier.width(8.dp))
                     if (voted) {
@@ -678,3 +687,25 @@ fun PollPreview(poll: JsonObject, scale: Float) {
     }
 }
 
+/** Texte centré sur sa ligne (sans l'espace de la police au-dessus et en dessous) : aligné avec l'émoji et la case. */
+private val CenteredLine: androidx.compose.ui.text.TextStyle
+    @Composable get() = androidx.compose.material3.LocalTextStyle.current.merge(CenteredLineStyle)
+
+private val CenteredLineStyle = androidx.compose.ui.text.TextStyle(
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+        alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+        trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+    ),
+)
+
+/** Émoji d'une réponse, centré dans un carré de [size] (image du serveur ou émoji standard). */
+@Composable
+private fun AnswerEmoji(e: JsonObject, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (e.str("id") != null) ComponentEmoji(e, size)
+        else Text(
+            e.str("name").orEmpty(), fontSize = (size.value * 0.82f).sp, lineHeight = (size.value * 0.82f).sp,
+            style = CenteredLine, maxLines = 1, softWrap = false,
+        )
+    }
+}

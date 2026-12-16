@@ -24,11 +24,11 @@ import org.jetbrains.skia.EncodedImageFormat
 
 /** Dessine des écrans hors écran dans build/previews/, pour les vérifier à l'œil. */
 class RenderScreensTest {
-    private fun render(name: String, height: Int = 1400, content: @Composable () -> Unit) {
+    private fun render(name: String, height: Int = 1400, zoom: Int = 1, content: @Composable () -> Unit) {
         Native.text = RustText
         Native.colors = RustColors
         val out = File("build/previews").apply { mkdirs() }.resolve("$name.png")
-        ImageComposeScene(width = 600, height = height, density = androidx.compose.ui.unit.Density(1.5f)) {
+        ImageComposeScene(width = 600 * zoom, height = height * zoom, density = androidx.compose.ui.unit.Density(1.5f * zoom)) {
             FluxerTheme(fluxerDark()) { content() }
         }.use { scene ->
             scene.render()
