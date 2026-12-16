@@ -779,6 +779,35 @@ impl FluxerCore {
         Ok(SendResult { message_id: out.message.id, channel_id: out.message.channel_id, edited: out.edited, note: out.note })
     }
 
+    /* ---------- Sondages envoyés ---------- */
+
+    /// Sondages envoyés par l'app (JSON : id, draftId, targetUrl, channelId, messageId, question, anonymous, at).
+    pub fn sent_polls_json(&self) -> String {
+        serde_json::to_string(&self.app.sent_polls()).unwrap_or_else(|_| "[]".into())
+    }
+
+    pub fn forget_sent_poll(&self, id: String) {
+        self.app.forget_sent_poll(&id);
+    }
+
+    /// Sondage tel que Fluxer le montre maintenant (JSON de l'API : question, answers, results, expiry…).
+    pub async fn poll_live(&self, id: String) -> R<String> {
+        let app = self.app.clone();
+        Ok(self.run(async move { app.poll_live(&id).await }).await??.to_string())
+    }
+
+    /// Votants d'une réponse (JSON : id, name, username, avatarUrl).
+    pub async fn poll_voters(&self, id: String, answer_id: u32) -> R<String> {
+        let app = self.app.clone();
+        Ok(self.run(async move { app.poll_voters(&id, answer_id).await }).await??.to_string())
+    }
+
+    /// Termine le sondage tout de suite ; renvoie son nouvel état (JSON).
+    pub async fn poll_end(&self, id: String) -> R<String> {
+        let app = self.app.clone();
+        Ok(self.run(async move { app.poll_end(&id).await }).await??.to_string())
+    }
+
     /// Informations d'un webhook (nom, avatar, salon), en JSON.
     pub async fn webhook_info(&self, url: String) -> R<String> {
         let app = self.app.clone();

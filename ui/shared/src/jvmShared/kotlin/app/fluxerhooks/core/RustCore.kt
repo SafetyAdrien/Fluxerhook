@@ -83,6 +83,12 @@ fun issueMessage(code: String, len: UInt?, max: UInt?): String = when (code) {
     "button_label_or_emoji" -> "Un bouton doit avoir un libellé ou un emoji."
     "select_min_max" -> "Minimum et maximum invalides (0 à 25, min ≤ max, pas plus que d'options)."
     "duplicate_value" -> "Valeur en double."
+    "poll_question_required" -> "Le sondage a besoin d'une question."
+    "poll_answers_required" -> "Ajoute au moins une réponse."
+    "poll_answer_required" -> "Réponse vide."
+    "poll_duration" -> "Durée : de 1 heure à 32 jours."
+    "poll_not_v2" -> "Un sondage n'est pas compatible avec Components V2."
+    "poll_not_editable" -> "Un sondage ne s'ajoute pas à un message existant : Fluxer ne permet pas de le modifier."
     else -> code
 }
 
@@ -251,6 +257,11 @@ open class RustCore(
     override suspend fun profileJson(bot: Boolean): String = core { raw.profileJson(bot) }
     override suspend fun guildsJson(bot: Boolean): String = core { raw.guildsJson(bot) }
     override fun cachedEditorGuild(): String? = safe(null) { raw.cachedEditorGuild() }
+    override fun sentPollsJson(): String = safe("[]") { raw.sentPollsJson() }
+    override fun forgetSentPoll(id: String) = safe(Unit) { raw.forgetSentPoll(id) }
+    override suspend fun pollLive(id: String): String = core { raw.pollLive(id) }
+    override suspend fun pollVoters(id: String, answerId: Int): String = core { raw.pollVoters(id, answerId.toUInt()) }
+    override suspend fun pollEnd(id: String): String = core { raw.pollEnd(id) }
     override fun cachedViewJson(kind: String, bot: Boolean): String? = safe(null) { raw.cachedViewJson(kind, bot) }
     override fun savedAccountsJson(): String = safe("[]") { raw.savedAccountsJson() }
     override suspend fun switchAccount(id: String): Boolean = core { raw.switchAccount(id) }

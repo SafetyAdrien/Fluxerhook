@@ -89,6 +89,8 @@ data class DraftMessage(
     val components: List<JsonElement> = emptyList(),
     /** Message Components V2 : ses composants remplacent le contenu et les embeds. */
     val componentsV2: Boolean = false,
+    /** Sondage natif de Fluxer (JSON de l'API, lu par [pollData]). */
+    val poll: JsonElement? = null,
 )
 
 /** Fil à créer sous le message envoyé : nom, archivage après inactivité (minutes). */

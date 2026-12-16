@@ -80,6 +80,13 @@ interface CoreApi {
     suspend fun guildsJson(bot: Boolean): String
     /** Dernier profil (`kind` = "profile") ou derniers serveurs ("guilds") connus, sans réseau. */
     fun cachedEditorGuild(): String? = null
+
+    /* Sondages envoyés : suivi des résultats, votants, fin anticipée. */
+    fun sentPollsJson(): String = "[]"
+    fun forgetSentPoll(id: String) {}
+    suspend fun pollLive(id: String): String = throw CoreException("invalid", "unknown_poll", "unknown_poll")
+    suspend fun pollVoters(id: String, answerId: Int): String = throw CoreException("invalid", "unknown_poll", "unknown_poll")
+    suspend fun pollEnd(id: String): String = throw CoreException("invalid", "unknown_poll", "unknown_poll")
     fun cachedViewJson(kind: String, bot: Boolean): String? = null
     fun savedAccountsJson(): String
     /** false : il faut se reconnecter à ce compte. */

@@ -85,13 +85,17 @@ pub fn builtin_templates() -> Vec<Template> {
             ];
             m.embeds = vec![e];
         }),
-        tpl("tpl-poll", "Sondage", "stats-chart-outline", "Question et choix à réactions", |m| {
-            let mut e = new_embed();
-            e.title = "📊 Sondage".into();
-            e.description = "**Quelle est ta question ?**\n\n🅰️ Premier choix\n🅱️ Deuxième choix\n🇨 Troisième choix".into();
-            e.color = Some(0x1abc9c);
-            e.footer.text = "Réagis avec l’émoji correspondant pour voter.".into();
-            m.embeds = vec![e];
+        tpl("tpl-poll", "Sondage", "stats-chart-outline", "Sondage natif de Fluxer, votes dans le salon", |m| {
+            use crate::model::{Poll, PollAnswer, PollEmoji, PollMedia, PollQuestion};
+            let answer = |emoji: &str, text: &str| PollAnswer {
+                id: crate::ids::uid(),
+                poll_media: PollMedia { text: text.into(), emoji: Some(PollEmoji { id: None, name: emoji.into(), animated: false }) },
+            };
+            m.poll = Some(Poll {
+                question: PollQuestion { text: "Quelle est ta question ?".into() },
+                answers: vec![answer("🅰️", "Premier choix"), answer("🅱️", "Deuxième choix"), answer("🇨", "Troisième choix")],
+                ..Default::default()
+            });
         }),
         tpl("tpl-maintenance", "Maintenance", "construct-outline", "Statut d’un service", |m| {
             let mut e = new_embed();

@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::error::{CoreError, Result};
 use crate::factory::{new_embed, new_message, new_target};
 use crate::ids::uid;
-use crate::model::{DraftMessage, EditorState, Embed, EmbedField, LocalAttachment, MentionPolicy, ThreadMode};
+use crate::model::{DraftMessage, EditorState, Embed, EmbedField, LocalAttachment, MentionPolicy, Poll, PollAnswer, PollEmoji, PollMedia, PollQuestion, ThreadMode};
 use crate::parse::hex_to_int;
 
 pub const FLAG_SUPPRESS_EMBEDS: u64 = 1 << 2;
@@ -141,6 +141,10 @@ pub fn message_to_payload(m: &DraftMessage, for_edit: bool) -> Map<String, Value
     if for_edit {
         return p;
     }
+    // sondage : nouveaux messages seulement (Fluxer refuse de modifier un sondage), pas en V2
+    if let Some(poll) = m.poll.as_ref().filter(|_| !m.components_v2) {
+        p.insert("poll".into(), poll_to_api(poll));
+    }
     if filled(&m.username) {
         p.insert("username".into(), m.username.trim().into());
     }
@@ -179,6 +183,79 @@ pub fn message_to_payload(m: &DraftMessage, for_edit: bool) -> Map<String, Value
         p.insert("attachments".into(), list.into());
     }
     p
+}
+
+/// Sondage au format « poll create object » de Fluxer (sans les clés d'édition).
+pub fn poll_to_api(poll: &Poll) -> Value {
+    let answers: Vec<Value> = poll
+        .answers
+        .iter()
+        .map(|a| {
+            let mut media = Map::new();
+            media.insert("text".into(), a.poll_media.text.trim().into());
+            if let Some(e) = a.poll_media.emoji.as_ref().filter(|e| !e.name.is_empty() || e.id.is_some()) {
+                let mut o = Map::new();
+                // émoji personnalisé : Fluxer n'a besoin que de son id
+                match e.id.as_deref().filter(|i| !i.is_empty()) {
+                    Some(id) => {
+                        o.insert("id".into(), id.into());
+                        if !e.name.is_empty() {
+                            o.insert("name".into(), e.name.clone().into());
+                        }
+                        if e.animated {
+                            o.insert("animated".into(), true.into());
+                        }
+                    }
+                    None => {
+                        o.insert("name".into(), e.name.clone().into());
+                    }
+                }
+                media.insert("emoji".into(), o.into());
+            }
+            json!({ "poll_media": media })
+        })
+        .collect();
+    let mut o = Map::new();
+    o.insert("question".into(), json!({ "text": poll.question.text.trim() }));
+    o.insert("answers".into(), answers.into());
+    o.insert("duration".into(), poll.duration.clamp(1, crate::model::poll_limits::MAX_HOURS).into());
+    o.insert("allow_multiselect".into(), poll.allow_multiselect.into());
+    o.insert("anonymous_voting".into(), poll.anonymous_voting.into());
+    if let Some(v) = poll.results_visibility {
+        o.insert("results_visibility".into(), v.into());
+    }
+    o.insert("layout_type".into(), 1.into());
+    Value::Object(o)
+}
+
+/// Sondage d'un message de l'API ou d'un export (création ou message reçu) → sondage de l'éditeur.
+pub fn poll_from_api(raw: &Value) -> Option<Poll> {
+    let raw = raw.as_object()?;
+    let answers = raw
+        .get("answers")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .map(|a| {
+                    let media = a.get("poll_media").cloned().unwrap_or(Value::Null);
+                    let emoji = media.get("emoji").filter(|e| e.is_object()).map(|e| PollEmoji {
+                        id: e.get("id").and_then(stringish).filter(|s| !s.is_empty()),
+                        name: text(e, "name"),
+                        animated: e.get("animated").and_then(Value::as_bool).unwrap_or(false),
+                    });
+                    PollAnswer { id: uid(), poll_media: PollMedia { text: text(&media, "text"), emoji } }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(Poll {
+        question: PollQuestion { text: raw.get("question").map(|q| text(q, "text")).unwrap_or_default() },
+        answers,
+        duration: raw.get("duration").and_then(Value::as_u64).map(|d| d as u32).unwrap_or(24),
+        allow_multiselect: raw.get("allow_multiselect").and_then(Value::as_bool).unwrap_or(false),
+        anonymous_voting: raw.get("anonymous_voting").and_then(Value::as_bool).unwrap_or(false),
+        results_visibility: raw.get("results_visibility").and_then(Value::as_u64).map(|v| v.min(2) as u8),
+    })
 }
 
 /* ---------- Import / export JSON ---------- */
@@ -284,6 +361,9 @@ pub fn message_from_api(raw: &Value) -> DraftMessage {
     if v2 {
         m.content.clear();
         m.embeds.clear();
+    }
+    if !v2 {
+        m.poll = raw.get("poll").and_then(poll_from_api);
     }
     // fil à ouvrir sous le message à l'envoi (export FluxerHooks / DiscoAppHooks)
     if let Some(t) = raw.get("_thread").filter(|t| t.is_object()) {
@@ -469,5 +549,43 @@ mod tests {
         let many = import_state(r#"[{"content":"a"},{"content":"b","thread_name":"Post"}]"#, &cur).unwrap();
         assert_eq!(many.messages[1].thread_mode, ThreadMode::ForumPost);
         assert!(matches!(import_state("[]", &cur), Err(CoreError::Invalid("no_messages"))));
+    }
+
+    #[test]
+    fn polls_are_sent_like_fluxer_expects_and_never_on_edits() {
+        let mut m = new_message();
+        m.poll = Some(Poll {
+            question: PollQuestion { text: " Pizza ? ".into() },
+            answers: vec![
+                PollAnswer { id: "k1".into(), poll_media: PollMedia { text: "Oui".into(), emoji: Some(PollEmoji { id: None, name: "🍕".into(), animated: false }) } },
+                PollAnswer { id: "k2".into(), poll_media: PollMedia { text: "Non".into(), emoji: Some(PollEmoji { id: Some("42".into()), name: "nope".into(), animated: true }) } },
+            ],
+            duration: 72,
+            allow_multiselect: true,
+            anonymous_voting: true,
+            results_visibility: Some(1),
+        });
+        let p = message_to_payload(&m, false);
+        assert_eq!(
+            p["poll"],
+            json!({
+                "question": { "text": "Pizza ?" },
+                "answers": [
+                    { "poll_media": { "text": "Oui", "emoji": { "name": "🍕" } } },
+                    { "poll_media": { "text": "Non", "emoji": { "id": "42", "name": "nope", "animated": true } } },
+                ],
+                "duration": 72, "allow_multiselect": true, "anonymous_voting": true, "results_visibility": 1, "layout_type": 1,
+            })
+        );
+        assert!(message_to_payload(&m, true).get("poll").is_none());
+        // aller-retour par l'export
+        let back = message_from_api(&Value::Object(p));
+        let poll = back.poll.unwrap();
+        assert_eq!(poll.answers.len(), 2);
+        assert_eq!(poll.answers[1].poll_media.emoji.as_ref().unwrap().id.as_deref(), Some("42"));
+        assert_eq!((poll.duration, poll.anonymous_voting, poll.results_visibility), (72, true, Some(1)));
+        // visibilité par défaut de Fluxer
+        assert_eq!(Poll { anonymous_voting: true, ..Default::default() }.effective_visibility(), 2);
+        assert_eq!(Poll::default().effective_visibility(), 0);
     }
 }

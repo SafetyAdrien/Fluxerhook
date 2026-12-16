@@ -331,6 +331,9 @@ fun AddMessageDialog(model: EditorModel, onDismiss: () -> Unit) {
         choice("Message standard", "Contenu, jusqu'à 10 embeds et des rangées de boutons.", Ic.Editor, null) {
             model.addMessage(false); onDismiss()
         }
+        choice("Sondage", "Question et jusqu'à 10 réponses : les membres votent dans le salon.", Ic.Poll, null) {
+            model.addPollMessage(); onDismiss()
+        }
         choice("Components V2", "Conteneurs, sections, galeries, séparateurs, fichiers : mise en page libre.", Ic.CompV2, "BIENTÔT") {
             model.addMessage(true); onDismiss()
         }

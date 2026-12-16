@@ -255,6 +255,12 @@ class EditorModel(val core: CoreApi, private val scope: CoroutineScope) : Docume
         }
         refilter()
     }
+    /** Nouveau message classique, sondage déjà prêt (question et deux réponses à remplir). */
+    fun addPollMessage() {
+        addMessage(false)
+        val i = state.messages.lastIndex
+        if (i >= 0) setJson("/messages/$i/poll", newPollJson())
+    }
     fun duplicate(path: String) = apply { core.docDuplicate(path) }
     fun reorder(arrayPath: String, ids: List<String>) = apply { core.docReorder(arrayPath, ids) }
     fun undo() = apply { core.docUndo() }
@@ -656,6 +662,16 @@ private fun describeFr(e: CoreException): String = when (e.code) {
     "too_many_files" -> "10 fichiers au plus par message."
     "no_credential" -> "Connecte un bot ou un compte Fluxer pour lister les rôles, salons et émojis."
     "no_guild" -> "Ajoute un webhook pour savoir de quel serveur charger les rôles et salons."
+    // sondages (docs.fluxer.com/http-api/polls)
+    "unknown_poll" -> "Ce sondage n'est plus suivi par l'app."
+    "not_a_poll", "NOT_A_POLL_MESSAGE" -> "Ce message n'a pas de sondage."
+    "POLLS_UNAVAILABLE" -> "Les sondages ne sont pas encore ouverts pour ce compte ou ce serveur sur Fluxer."
+    "POLL_EXPIRED" -> "Ce sondage est déjà terminé."
+    "CANNOT_END_OTHER_USERS_POLL" -> "Seul l'auteur du sondage peut le terminer (le bot pour ses messages, ton compte pour les tiens)."
+    "MISSING_PERMISSIONS" -> "Permission manquante (envoyer des sondages, voir les votes…)."
+    "ANONYMOUS_POLL_IN_DM_NOT_ALLOWED" -> "Un sondage anonyme n'est pas possible en message privé à deux."
+    "UNKNOWN_MESSAGE" -> "Message introuvable (supprimé ?)."
+    "UNKNOWN_POLL_ANSWER" -> "Cette réponse n'existe pas."
     else -> when (e.kind) {
         "network" -> "Connexion impossible au serveur Fluxer."
         "timeout" -> "Le serveur Fluxer ne répond pas."

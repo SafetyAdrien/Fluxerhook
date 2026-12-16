@@ -98,6 +98,9 @@ pub fn assign_ids(doc: &mut Value) {
                 ensure(f);
             }
         }
+        for a in m.pointer_mut("/poll/answers").and_then(Value::as_array_mut).into_iter().flatten() {
+            ensure(a);
+        }
     }
 }
 
@@ -112,8 +115,11 @@ fn regenerate_ids(v: &mut Value) {
             if map.contains_key("_key") {
                 map.insert("_key".into(), uid().into());
             }
-            for child in map.values_mut() {
-                regenerate_ids(child);
+            // l'`id` d'un émoji personnalisé est celui de Fluxer : il ne doit pas changer
+            for (k, child) in map.iter_mut() {
+                if k != "emoji" {
+                    regenerate_ids(child);
+                }
             }
         }
         Value::Array(items) => items.iter_mut().for_each(regenerate_ids),
@@ -136,6 +142,13 @@ pub fn template(kind: &str) -> Result<Value> {
             "suppressEmbeds": false, "suppressNotifications": false, "mentions": "none", "threadMode": "channel",
             "thread_id": "", "thread_name": "", "applied_tags": [], "reference": "", "reply_to": "",
         }),
+        // sondage neuf : une question, deux réponses, 24 h
+        "poll" => json!({
+            "question": { "text": "" },
+            "answers": [template("poll_answer")?, template("poll_answer")?],
+            "duration": 24, "allow_multiselect": false, "anonymous_voting": false,
+        }),
+        "poll_answer" => json!({ "id": uid(), "poll_media": { "text": "" } }),
         other => return crate::components::template(other).ok_or_else(|| invalid(format!("modèle inconnu : {other}"))),
     })
 }
@@ -624,8 +637,17 @@ pub fn validate(doc: &Value) -> Vec<Issue> {
         if v2 {
             // Components V2 : bientôt sur Fluxer, le message ne peut pas encore partir
             issues.push(Issue { path: p.clone(), code: "components_v2_coming_soon", severity: Severity::Error, len: None, max: None });
-        } else if s(m, "content").trim().is_empty() && embeds.is_empty() && !files {
+        } else if s(m, "content").trim().is_empty() && embeds.is_empty() && !files && !m.get("poll").is_some_and(Value::is_object) {
             issues.push(Issue { path: p.clone(), code: "empty_message", severity: Severity::Error, len: None, max: None });
+        }
+        if let Some(poll) = m.get("poll").filter(|v| v.is_object()) {
+            validate_poll(&format!("{p}/poll"), poll, &mut issues);
+            if v2 {
+                issues.push(Issue { path: format!("{p}/poll"), code: "poll_not_v2", severity: Severity::Error, len: None, max: None });
+            }
+            if !s(m, "reference").trim().is_empty() {
+                issues.push(Issue { path: format!("{p}/poll"), code: "poll_not_editable", severity: Severity::Error, len: None, max: None });
+            }
         }
         if has_components {
             if !v2 {
@@ -688,6 +710,80 @@ pub fn validate(doc: &Value) -> Vec<Issue> {
     }
     out.extend(issues);
     out
+}
+
+/// Sondage : question, 1 à 10 réponses non vides, durée de 1 h à 32 jours (limites de Fluxer).
+fn validate_poll(p: &str, poll: &Value, out: &mut Vec<Issue>) {
+    use crate::model::poll_limits as L;
+    let mut push = |path: String, code: &'static str, len: Option<usize>, max: Option<usize>| {
+        out.push(Issue { path, code, severity: Severity::Error, len: len.map(|v| v as u32), max: max.map(|v| v as u32) });
+    };
+    let question = poll.get("question").map(|q| s(q, "text")).unwrap_or_default();
+    if question.trim().is_empty() {
+        push(format!("{p}/question/text"), "poll_question_required", None, None);
+    }
+    let len = limits::js_len(question);
+    if len > L::QUESTION {
+        push(format!("{p}/question/text"), "too_long", Some(len), Some(L::QUESTION));
+    }
+    let answers = poll.get("answers").and_then(Value::as_array).cloned().unwrap_or_default();
+    if answers.is_empty() {
+        push(format!("{p}/answers"), "poll_answers_required", None, None);
+    }
+    if answers.len() > L::ANSWERS {
+        push(format!("{p}/answers"), "too_many", Some(answers.len()), Some(L::ANSWERS));
+    }
+    for (i, a) in answers.iter().enumerate() {
+        let path = format!("{p}/answers/{i}/poll_media/text");
+        let text = a.get("poll_media").map(|m| s(m, "text")).unwrap_or_default();
+        if text.trim().is_empty() {
+            push(path.clone(), "poll_answer_required", None, None);
+        }
+        let len = limits::js_len(text);
+        if len > L::ANSWER {
+            push(path, "too_long", Some(len), Some(L::ANSWER));
+        }
+    }
+    let hours = poll.get("duration").and_then(Value::as_u64).unwrap_or(24);
+    if hours == 0 || hours > L::MAX_HOURS as u64 {
+        push(format!("{p}/duration"), "poll_duration", None, None);
+    }
+}
+
+#[cfg(test)]
+mod poll_tests {
+    use super::*;
+
+    fn codes(doc: Value) -> Vec<(String, &'static str)> {
+        validate(&doc).into_iter().map(|i| (i.path, i.code)).collect()
+    }
+
+    #[test]
+    fn a_poll_is_content_and_is_checked_like_fluxer() {
+        let ok = codes(json!({ "messages": [{ "poll": { "question": { "text": "Pizza ?" }, "answers": [{ "poll_media": { "text": "Oui" } }], "duration": 24 } }] }));
+        assert!(ok.is_empty(), "{ok:?}");
+        let bad = codes(json!({ "messages": [{ "reference": "123", "poll": { "question": { "text": " " }, "answers": [{ "poll_media": { "text": "" } }], "duration": 999 } }] }));
+        for want in [
+            ("/messages/0/poll/question/text", "poll_question_required"),
+            ("/messages/0/poll/answers/0/poll_media/text", "poll_answer_required"),
+            ("/messages/0/poll/duration", "poll_duration"),
+            ("/messages/0/poll", "poll_not_editable"),
+        ] {
+            assert!(bad.iter().any(|(p, c)| p == want.0 && *c == want.1), "{want:?} dans {bad:?}");
+        }
+        let many: Vec<Value> = (0..11).map(|i| json!({ "poll_media": { "text": format!("R{i}") } })).collect();
+        let too_many = codes(json!({ "messages": [{ "poll": { "question": { "text": "Q" }, "answers": many } }] }));
+        assert!(too_many.iter().any(|(p, c)| p == "/messages/0/poll/answers" && *c == "too_many"));
+    }
+
+    #[test]
+    fn duplicating_keeps_custom_emoji_ids() {
+        let mut v = json!({ "id": "a", "poll": { "answers": [{ "id": "k", "poll_media": { "emoji": { "id": "999", "name": "fx" } } }] } });
+        regenerate_ids(&mut v);
+        assert_ne!(v["id"], "a");
+        assert_ne!(v["poll"]["answers"][0]["id"], "k");
+        assert_eq!(v["poll"]["answers"][0]["poll_media"]["emoji"]["id"], "999");
+    }
 }
 
 #[cfg(test)]

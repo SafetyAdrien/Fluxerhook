@@ -34,6 +34,7 @@ pub mod markdown;
 pub mod model;
 pub mod net;
 pub mod parse;
+pub mod polls;
 pub mod profile_media;
 pub mod payload;
 pub mod season;

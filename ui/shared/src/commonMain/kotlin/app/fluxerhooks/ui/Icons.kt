@@ -1,5 +1,7 @@
 package app.fluxerhooks.ui
 
+import com.adamglin.phosphoricons.bold.ChartBarHorizontal
+import com.adamglin.phosphoricons.bold.StopCircle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
@@ -258,6 +260,9 @@ object Ic {
     val Wave: ImageVector get() = PhosphorIcons.Bold.HandWavingBold
     val Commit: ImageVector get() = PhosphorIcons.Bold.GitCommitBold
     val Chart: ImageVector get() = PhosphorIcons.Bold.ChartBarBold
+    /** Sondage natif. */
+    val Poll: ImageVector get() = PhosphorIcons.Bold.ChartBarHorizontal
+    val StopCircle: ImageVector get() = PhosphorIcons.Bold.StopCircle
     val Wrench: ImageVector get() = PhosphorIcons.Bold.WrenchBold
     val Templates: ImageVector get() = PhosphorIcons.Bold.StackBold
     val Language: ImageVector get() = PhosphorIcons.Bold.TranslateBold

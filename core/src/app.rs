@@ -354,6 +354,10 @@ impl App {
         // appareil lié) ne peut pas faire envoyer un autre fichier de l'appareil
         m.attachments.retain(|a| self.is_app_file(&a.uri));
         let mut out = api.send_to_target(url, &m, bot.as_deref(), channel_kind, Some(&self.images)).await?;
+        // sondage parti : gardé pour suivre ses résultats depuis l'éditeur
+        if !out.edited && m.poll.is_some() && !m.components_v2 {
+            self.remember_sent_poll(url, &m, &out.message.channel_id, &out.message.id);
+        }
         if let Some((name, minutes)) = thread.filter(|_| !out.edited) {
             out.note = Some(match bot.as_deref() {
                 None => "thread_needs_bot".to_string(),

@@ -191,6 +191,7 @@ internal fun boxKeysFor(path: String, s: EditorState): List<String> {
         "username", "avatar_url" -> if (path == "/messages/0/username") return listOf("connections", "targets", "webhook-profile")
         "thread_name", "thread_id", "reference", "threadMode", "applied_tags", "_thread" -> keys += "${m.id}-thread"
         "suppressEmbeds", "suppressNotifications", "mentions" -> keys += "${m.id}-options"
+        "poll" -> keys += "${m.id}-poll"
         "embeds" -> {
             val e = rest.getOrNull(1)?.toIntOrNull()?.let { m.embeds.getOrNull(it) }
             if (e != null) {
@@ -322,6 +323,9 @@ fun describePath(path: String): String {
             "messages" -> { out += tr("Message {0}", "0" to ((next ?: 0) + 1)); i++ }
             "embeds" -> { out += tr("Embed {0}", "0" to ((next ?: 0) + 1)); i++ }
             "fields" -> { out += tr("Champ {0}", "0" to ((next ?: 0) + 1)); i++ }
+            "answers" -> if (next != null) { out += tr("Réponse {0}", "0" to (next + 1)); i++ } else out += tr("Réponses")
+            // chemins internes du sondage, sans libellé
+            "poll_media" -> Unit
             else -> out += tr(when (p) {
                 "content" -> "Contenu"; "title" -> "Titre"; "description" -> "Description"; "url" -> "URL"
                 "name" -> "Nom"; "value" -> "Valeur"; "footer" -> "Pied de page"; "author" -> "Auteur"
@@ -329,6 +333,7 @@ fun describePath(path: String): String {
                 "reference" -> "Lien du message"; "image" -> "Image"; "thumbnail" -> "Miniature"
                 "_thread" -> "Nouveau fil"; "thread_id" -> "ID du fil"; "applied_tags" -> "Tags"
                 "embeds" -> "Embeds"; "fields" -> "Champs"
+                "poll" -> "Sondage"; "question" -> "Question"; "duration" -> "Durée"
                 else -> p
             })
         }
@@ -695,6 +700,7 @@ internal fun messageSubtitle(m: DraftMessage): String {
     m.content.takeIf { it.isNotBlank() }?.let { return it.lineSequence().first() }
     m.embeds.firstOrNull()?.let { e -> (e.title.ifBlank { e.description }).takeIf { it.isNotBlank() }?.let { return tr("Embed : {0}", "0" to (it)) } }
     if (m.components.isNotEmpty()) return tr("{0} composant(s)", "0" to m.components.size)
+    m.pollData?.let { return tr("Sondage : {0}", "0" to it.question.text.ifBlank { tr("sans question") }) }
     return "Vide"
 }
 
@@ -759,6 +765,8 @@ internal fun MessageForm(model: EditorModel, profile: ProfileModel, index: Int, 
     }
     ThreadBox(model, profile, m, index)
     if (!v2) {
+        // sondage natif, au-dessus des embeds comme dans le salon (DiscoAppHooks)
+        PollBox(model, m, base)
         EmbedsSection(model, m, base)
         // boutons et menus déroulants, sous les embeds (DiscoAppHooks)
         ActionRowsSection(model, m, base)

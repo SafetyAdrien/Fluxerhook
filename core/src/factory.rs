@@ -29,6 +29,9 @@ pub fn clone_message(m: &DraftMessage) -> DraftMessage {
     for a in &mut c.attachments {
         a.id = uid();
     }
+    if let Some(p) = &mut c.poll {
+        p.answers.iter_mut().for_each(|a| a.id = uid());
+    }
     c
 }
 

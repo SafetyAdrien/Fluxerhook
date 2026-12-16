@@ -180,6 +180,92 @@ pub struct DraftMessage {
     /// Message Components V2 : ses composants remplacent le contenu et les embeds.
     #[serde(rename = "componentsV2", skip_serializing_if = "std::ops::Not::not")]
     pub components_v2: bool,
+    /// Sondage natif de Fluxer (nouveaux messages seulement : un sondage ne se modifie pas).
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub poll: Option<Poll>,
+}
+
+/* ---------- Sondages (API Fluxer : docs.fluxer.com/http-api/polls) ---------- */
+
+/// Limites par défaut d'une instance Fluxer (`max_poll_*`).
+pub mod poll_limits {
+    pub const QUESTION: usize = 300;
+    pub const ANSWERS: usize = 10;
+    pub const ANSWER: usize = 55;
+    /// Durée en heures (32 jours au plus).
+    pub const MAX_HOURS: u32 = 768;
+}
+
+/// Qui voit les résultats (`results_visibility`).
+pub mod poll_visibility {
+    /// Tout le monde, à tout moment.
+    pub const ALWAYS: u8 = 0;
+    /// Après avoir voté (ou à la fin du sondage).
+    pub const AFTER_VOTING: u8 = 1;
+    /// À la fin du sondage seulement.
+    pub const AFTER_END: u8 = 2;
+}
+
+/// Sondage d'un message, au JSON de l'API (création), plus l'`id` d'édition de chaque réponse.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Poll {
+    pub question: PollQuestion,
+    pub answers: Vec<PollAnswer>,
+    /// Durée en heures (1 à 768).
+    pub duration: u32,
+    pub allow_multiselect: bool,
+    /// Vote anonyme (propre à Fluxer) : les votants ne sont visibles par personne.
+    pub anonymous_voting: bool,
+    /// Visibilité des résultats ; absente : celle de Fluxer (fin du sondage si anonyme, sinon toujours).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub results_visibility: Option<u8>,
+}
+
+impl Default for Poll {
+    fn default() -> Self {
+        Self { question: PollQuestion::default(), answers: Vec::new(), duration: 24, allow_multiselect: false, anonymous_voting: false, results_visibility: None }
+    }
+}
+
+impl Poll {
+    /// Visibilité réellement appliquée par Fluxer.
+    pub fn effective_visibility(&self) -> u8 {
+        self.results_visibility.unwrap_or(if self.anonymous_voting { poll_visibility::AFTER_END } else { poll_visibility::ALWAYS })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollQuestion {
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollAnswer {
+    /// Clé de l'éditeur (jamais envoyée) : Fluxer numérote lui-même les réponses.
+    pub id: String,
+    pub poll_media: PollMedia,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollMedia {
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub emoji: Option<PollEmoji>,
+}
+
+/// Émoji d'une réponse : Unicode (`name`) ou personnalisé (`id`, `name`, `animated`).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollEmoji {
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub id: Option<String>,
+    pub name: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub animated: bool,
 }
 
 impl Default for DraftMessage {
@@ -205,6 +291,7 @@ impl Default for DraftMessage {
             last_sent: None,
             components: Vec::new(),
             components_v2: false,
+            poll: None,
         }
     }
 }

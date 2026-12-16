@@ -206,6 +206,8 @@ fun MessagePreview(
                 if (edited) Text(tr("(modifié)"), color = dc.muted, fontSize = (10 * scale).sp)
                 MessageAttachments(data, resolver, v2)
                 if (!v2) {
+                    // le sondage est au-dessus des embeds
+                    data.child("poll")?.let { app.fluxerhooks.ui.editor.PollPreview(it, scale) }
                     EmbedList(data.arr("embeds"), resolver, scale)
                     // rangées de boutons et menus déroulants, sous les embeds
                     for (row in data.arr("components")) ActionRowPreview(row, scale)

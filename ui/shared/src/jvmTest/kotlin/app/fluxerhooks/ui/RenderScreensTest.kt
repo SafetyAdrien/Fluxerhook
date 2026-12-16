@@ -7,6 +7,7 @@ import app.fluxerhooks.core.RustColors
 import app.fluxerhooks.core.RustText
 import app.fluxerhooks.ui.theme.FluxerTheme
 import app.fluxerhooks.ui.theme.fluxerDark
+import app.fluxerhooks.ui.editor.pollData
 import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -81,6 +82,40 @@ class RenderScreensTest {
         val core = newCore()
         core.docImport("""{"targets":[{"url":"https://fluxer.app/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz"}],"messages":[{"content":"Bonjour <:pepe:111111111111111111>"},{"content":"Deux"}]}""")
         return app.fluxerhooks.ui.editor.EditorModel(core, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default))
+    }
+
+    /** Sondage : import (cœur → éditeur), éditeur du sondage et aperçu dans le salon. */
+    @Test
+    fun pollEditor() {
+        val core = newCore()
+        core.docImport(
+            """{"targets":[{"url":"https://fluxer.app/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz"}],"messages":[{"content":"Vote !",
+            "poll":{"question":{"text":"On mange quoi ce soir ?"},"answers":[{"poll_media":{"text":"Pizza","emoji":{"name":"🍕"}}},{"poll_media":{"text":"Sushis","emoji":{"name":"🍣"}}},{"poll_media":{"text":"Burger"}}],
+            "duration":72,"allow_multiselect":true,"anonymous_voting":true}}]}""",
+        )
+        val m = app.fluxerhooks.ui.editor.EditorModel(core, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default))
+        val poll = m.state.messages[0].pollData
+        kotlin.test.assertNotNull(poll)
+        kotlin.test.assertEquals(listOf("Pizza", "Sushis", "Burger"), poll.answers.map { it.media.text })
+        kotlin.test.assertEquals(72L, poll.duration)
+        kotlin.test.assertTrue(poll.anonymousVoting && poll.allowMultiselect)
+        kotlin.test.assertEquals(app.fluxerhooks.ui.editor.PollVisibility.AFTER_END, poll.visibility)
+        // le message envoyé par l'éditeur garde son sondage (JSON relu par le cœur)
+        val sent = app.fluxerhooks.ui.editor.EditorJson.encodeToString(app.fluxerhooks.ui.editor.DraftMessage.serializer(), m.state.messages[0])
+        kotlin.test.assertTrue("\"anonymous_voting\":true" in sent && "Sushis" in sent, sent)
+        render("poll-editor", 1500) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.background(app.fluxerhooks.ui.theme.Dc.c.bgSecondaryAlt).padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+            ) {
+                app.fluxerhooks.ui.editor.PollEditorContentFor(m, m.state.messages[0], "/messages/0")
+            }
+        }
+        render("poll-preview", 700) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(app.fluxerhooks.ui.theme.Dc.c.bgPrimary)) {
+                app.fluxerhooks.ui.preview.PreviewPane(m.messagesJson)
+            }
+        }
     }
 
     @Test

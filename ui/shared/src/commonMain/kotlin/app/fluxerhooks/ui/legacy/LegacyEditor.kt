@@ -1,5 +1,8 @@
 package app.fluxerhooks.ui.legacy
 
+import app.fluxerhooks.ui.editor.pollData
+import app.fluxerhooks.ui.editor.PollLimits
+import app.fluxerhooks.ui.editor.PollEditorContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -383,7 +386,8 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
         ActiveField(-1000L - index, null, RichTarget(index, "$base/content"), { model.state.messages.getOrNull(index)?.content.orEmpty() }, {}, {})
     }
     val summary = m.content.trim().lineSequence().firstOrNull()?.take(60)?.takeIf { it.isNotBlank() }
-        ?: if (m.embeds.isNotEmpty()) tr("{0} embed(s)", "0" to m.embeds.size) else if (m.components.isNotEmpty()) tr("{0} composant(s)", "0" to m.components.size) else tr("Vide")
+        ?: if (m.embeds.isNotEmpty()) tr("{0} embed(s)", "0" to m.embeds.size) else if (m.components.isNotEmpty()) tr("{0} composant(s)", "0" to m.components.size)
+        else m.pollData?.let { tr("Sondage : {0}", "0" to it.question.text.ifBlank { tr("sans question") }) } ?: tr("Vide")
     MemBox(
         m.id, model.messageLabel(index) + (if (isEdit) tr(" · édition") else ""), if (isEdit) "create" else "chatbubble-ellipses",
         subtitle = if (v2) "V2 · $summary" else summary, defaultOpen = count == 1, issuePath = base,
@@ -411,6 +415,14 @@ private fun MessageEditor(model: EditorModel, profile: ProfileModel, index: Int,
         ProfileBox(model, profile, index, m)
         DestinationBox(model, profile, index, m)
         if (!v2) {
+            // ajout : sondage natif de Fluxer (au-dessus des embeds, comme dans le salon)
+            val poll = m.pollData
+            MemBox(
+                "${m.id}:poll", "Sondage", "stats-chart-outline", issuePath = "$base/poll",
+                subtitle = poll?.question?.text?.takeIf { it.isNotBlank() }, badge = poll?.let { "${it.answers.size}/${PollLimits.ANSWERS}" },
+            ) {
+                PollEditorContent(model, m, base)
+            }
             MemBox("${m.id}:embeds", "Embeds", "albums-outline", badge = "${m.embeds.size}/${Limits.EMBEDS}", issuePath = "$base/embeds") {
                 m.embeds.forEachIndexed { i, e -> key(e.id) { LegacyEmbedEditor(model, index, m, i, e) } }
                 LegacyButton(
