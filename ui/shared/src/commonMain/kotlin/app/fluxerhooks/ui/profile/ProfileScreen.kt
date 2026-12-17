@@ -4,6 +4,7 @@
 
 package app.fluxerhooks.ui.profile
 
+import app.fluxerhooks.ui.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -100,7 +101,7 @@ private fun BannerButton(icon: ImageVector, description: String, onClick: () -> 
     Box(
         Modifier.size(40.dp).clip(Shapes.lg).background(Color.Black.copy(alpha = 0.45f)).hand().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, tint = Color.White, modifier = Modifier.size(22.dp)) }
+    ) { Icon(icon, tr(description), tint = Color.White, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
@@ -183,7 +184,7 @@ internal fun GuildList(guilds: List<GuildRow>?, empty: String, badge: (GuildRow)
                     GuildIcon(g.name, g.iconUrl)
                     Spacer(Modifier.width(12.dp))
                     Text(g.name, color = dc.header, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (g.owner) Icon(Ic.Crown, "Propriétaire", tint = dc.warning, modifier = Modifier.size(18.dp))
+                    if (g.owner) Icon(Ic.Crown, tr("Propriétaire"), tint = dc.warning, modifier = Modifier.size(18.dp))
                     badge(g)?.let { Spacer(Modifier.width(6.dp)); Badge(it) }
                 }
             }
@@ -255,7 +256,7 @@ private fun AccountProfileView(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(account?.name ?: tr("Ton compte Fluxer"), color = dc.header, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (model.hasUser || model.accounts.isNotEmpty()) Icon(Ic.Expand, "Comptes", tint = dc.header, modifier = Modifier.padding(start = 4.dp).size(22.dp))
+                if (model.hasUser || model.accounts.isNotEmpty()) Icon(Ic.Expand, tr("Comptes"), tint = dc.header, modifier = Modifier.padding(start = 4.dp).size(22.dp))
             }
             if (account != null) {
                 Text(listOfNotNull(account.username, account.pronouns).joinToString(" • "), color = dc.text, fontSize = 16.sp)
@@ -412,7 +413,7 @@ private fun BotProfileView(model: ProfileModel, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.clip(Shapes.md).hand(model.hasBot).clickable(enabled = model.hasBot) { stateMenu = true }, verticalAlignment = Alignment.CenterVertically) {
                 Text(user?.name ?: tr("Aucun bot"), color = dc.header, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (model.hasBot) Icon(Ic.Expand, "Présence", tint = dc.header, modifier = Modifier.padding(start = 4.dp).size(22.dp))
+                if (model.hasBot) Icon(Ic.Expand, tr("Présence"), tint = dc.header, modifier = Modifier.padding(start = 4.dp).size(22.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (user != null) "${user.username} • ${tr(stateText)}" else "Connecte ton bot pour le mettre en ligne", color = dc.text, fontSize = 16.sp)
@@ -568,7 +569,7 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
             Row(
                 Modifier.fillMaxWidth().clip(Shapes.md).background(dc.bgSecondary).border(app.fluxerhooks.ui.theme.BorderWidth, dc.divider, Shapes.md)
                     .hand().clickable {
-                        confirm = "Charger « ${b.name} » ? L'éditeur actuel sera remplacé (annulable avec ↶)." to {
+                        confirm = tr("Charger « {0} » ? L'éditeur actuel sera remplacé (annulable avec ↶).", "0" to b.name) to {
                             if (editor.loadBackup(b.id) == null) onLoaded()
                         }
                     }
@@ -589,7 +590,7 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
     menuFor?.let { b ->
         DMenu(true, { menuFor = null }) {
             DMenuItem("Écraser avec l'éditeur actuel", Ic.Save, {
-                menuFor = null; confirm = "Remplacer le contenu de « ${b.name} » par l'éditeur actuel ?" to { model.saveBackup(b.name, b.id) }
+                menuFor = null; confirm = tr("Remplacer le contenu de « {0} » par l'éditeur actuel ?", "0" to b.name) to { model.saveBackup(b.name, b.id) }
             })
             MenuDivider()
             DMenuItem(if (b.pinned) "Désépingler" else "Épingler", Ic.PushPin, { menuFor = null; model.pinBackup(b.id, !b.pinned) })
@@ -602,7 +603,7 @@ fun BackupsContent(model: ProfileModel, editor: EditorModel, onLoaded: () -> Uni
                 menuFor = null; model.exportBackup(b.id)?.let { clip.setText(androidx.compose.ui.text.AnnotatedString(it)); toast("JSON copié") }
             })
             MenuDivider()
-            DMenuItem("Supprimer", Ic.Delete, { menuFor = null; confirm = "Supprimer définitivement « ${b.name} » ?" to { model.deleteBackup(b.id) } }, danger = true)
+            DMenuItem("Supprimer", Ic.Delete, { menuFor = null; confirm = tr("Supprimer définitivement « {0} » ?", "0" to b.name) to { model.deleteBackup(b.id) } }, danger = true)
         }
     }
     moving?.let { b -> MoveToFolderMenu(model, b.folder, true, { moving = null }) { f -> model.moveBackup(b.id, f) } }

@@ -139,10 +139,10 @@ private fun Library(
         .filter { filter == "all" || filter == "backups" || (filter == "pinned" && it.pinned) }
         .let { l -> if (sortByName) l.sortedBy { it.name.lowercase() } else l.sortedWith(compareByDescending<BackupRow> { it.pinned }.thenByDescending { it.updatedMs }) }
     val (mine, builtin) = tplList
-        .filter { q.isEmpty() || it.str("name").orEmpty().lowercase().contains(q) || it.str("description").orEmpty().lowercase().contains(q) }
+        .filter { q.isEmpty() || app.fluxerhooks.ui.templateName(it).lowercase().contains(q) || app.fluxerhooks.ui.templateDescription(it).orEmpty().lowercase().contains(q) }
         .filter { filter == "all" || filter == "templates" || (filter == "pinned" && it.bool("pinned") == true) }
         .filter { it.bool("builtin") != true && inFolder(it.str("folder"), folder, folders) || it.bool("builtin") == true && folder == null }
-        .let { l -> if (sortByName) l.sortedBy { it.str("name").orEmpty().lowercase() } else l.sortedByDescending { it.bool("pinned") == true } }
+        .let { l -> if (sortByName) l.sortedBy { app.fluxerhooks.ui.templateName(it).lowercase() } else l.sortedByDescending { it.bool("pinned") == true } }
         .partition { it.bool("builtin") != true }
     val total = backups.size + mine.size + builtin.size
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(t.gap)) {
@@ -271,8 +271,8 @@ private fun TemplateCard(core: CoreApi, profile: ProfileModel, editor: EditorMod
         if (err != null) editor.notice = app.fluxerhooks.ui.editor.Notice(false, err) else onOpenEditor()
     }
     LibraryCard(
-        tpl.str("icon") ?: "document-text-outline", true, (if (pinned) "📌 " else "") + tpl.str("name").orEmpty(),
-        tr(if (count > 1) "{0} messages" else "{0} message", "0" to count), tpl.str("description"),
+        tpl.str("icon") ?: "document-text-outline", true, (if (pinned) "📌 " else "") + app.fluxerhooks.ui.templateName(tpl),
+        tr(if (count > 1) "{0} messages" else "{0} message", "0" to count), app.fluxerhooks.ui.templateDescription(tpl),
         onClick = { choose = true },
     ) { dismiss ->
         DMenuItem("Remplacer les messages", Ic.Download, { dismiss(); use(false) })
@@ -289,13 +289,13 @@ private fun TemplateCard(core: CoreApi, profile: ProfileModel, editor: EditorMod
     }
     if (moving) MoveToFolderMenu(profile, tpl.str("folder"), true, { moving = false }) { f -> profile.moveTemplate(id, f); onChanged() }
     if (choose) {
-        DDialog(tpl.str("name").orEmpty(), { choose = false }, confirmText = "Remplacer les messages", onConfirm = { choose = false; use(false) }) {
-            tpl.str("description")?.takeIf { it.isNotBlank() }?.let { app.fluxerhooks.ui.Hint(it) }
+        DDialog(app.fluxerhooks.ui.templateName(tpl), { choose = false }, confirmText = "Remplacer les messages", onConfirm = { choose = false; use(false) }) {
+            app.fluxerhooks.ui.templateDescription(tpl)?.takeIf { it.isNotBlank() }?.let { app.fluxerhooks.ui.Hint(it) }
             LegacyButton("Ajouter à la suite", { choose = false; use(true) }, Modifier.fillMaxWidth(), iconName = "add")
         }
     }
     if (confirmDelete) {
-        ConfirmDialog(tr("Supprimer « {0} » ?", "0" to tpl.str("name").orEmpty()), tr("Le modèle sera supprimé."), confirm = "Supprimer", onConfirm = {
+        ConfirmDialog(tr("Supprimer « {0} » ?", "0" to app.fluxerhooks.ui.templateName(tpl)), tr("Le modèle sera supprimé."), confirm = "Supprimer", onConfirm = {
             runCatching { core.deleteTemplate(id) }; onChanged()
         }, onDismiss = { confirmDelete = false })
     }

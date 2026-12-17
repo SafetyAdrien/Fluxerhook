@@ -5,6 +5,7 @@
 
 package app.fluxerhooks.ui.settings
 
+import app.fluxerhooks.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -274,7 +275,7 @@ private fun AccentRow(current: String, onPick: (String) -> Unit) {
                 .background(Brush.linearGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta)))
                 .hand().clickable { custom = true },
             contentAlignment = Alignment.Center,
-        ) { Icon(Ic.Add, "Couleur personnalisée", tint = Color.White, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Ic.Add, tr("Couleur personnalisée"), tint = Color.White, modifier = Modifier.size(20.dp)) }
         for (c in accents) {
             val sel = c.equals(current, ignoreCase = true)
             Box(
@@ -367,7 +368,7 @@ private fun DevicesGroup(core: CoreApi) {
         }
     }
     confirmUnlink?.let { d ->
-        ConfirmDialog("Délier « ${d.name} » ?", "Les deux appareils ne se synchroniseront plus. Leurs données restent en place.", confirm = "Délier",
+        ConfirmDialog(tr("Délier « {0} » ?", "0" to d.name), "Les deux appareils ne se synchroniseront plus. Leurs données restent en place.", confirm = "Délier",
             onConfirm = { runCatching { core.unlink(d.peerId) }; refresh() }, onDismiss = { confirmUnlink = null })
     }
 }

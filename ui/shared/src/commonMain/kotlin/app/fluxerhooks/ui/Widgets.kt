@@ -402,7 +402,7 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
     Box(
         Modifier.size(32.dp).clip(CircleShape).hand(enabled).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { AppIcon(icon, description, tint = if (enabled) tint else tint.copy(alpha = 0.3f), size = 18.dp) }
+    ) { AppIcon(icon, tr(description), tint = if (enabled) tint else tint.copy(alpha = 0.3f), size = 18.dp) }
 }
 
 // ── boxes ──────────────────────────────────────────────────────────────
@@ -442,7 +442,7 @@ fun DBox(
     val level = LocalBoxLevel.current
     val lift by animateFloatAsState(if (dragging) 1f else 0f, label = "lift")
     // Keyed by the element's stable key, not by position: survives drag & drop.
-    val open = boxOpenStates[stateKey] ?: initiallyOpen
+    val open = forceOpenBoxes || (boxOpenStates[stateKey] ?: initiallyOpen)
     val setOpen = { v: Boolean -> boxOpenStates[stateKey] = v }
     // seulement le problème de cet élément, pas ceux des éléments qu'il contient
     val own = if (showIssue) issuePath?.let { ownIssue(it) } else null
@@ -571,6 +571,9 @@ fun DBox(
 
 /** Open/closed state of every box, by key (process lifetime). */
 internal val boxOpenStates = androidx.compose.runtime.snapshots.SnapshotStateMap<String, Boolean>()
+
+/** Tests (audit des traductions) : toutes les boîtes ouvertes, pour voir tout leur contenu. */
+internal var forceOpenBoxes = false
 
 /** Unfolds boxes from outside (e.g. "Connecter un bot" from a sheet). */
 fun openBoxes(vararg keys: String) { for (k in keys) boxOpenStates[k] = true }
@@ -1132,7 +1135,7 @@ private fun InputTool(icon: ImageVector, description: String, onClick: () -> Uni
     Box(
         Modifier.size(34.dp).clip(CircleShape).hand().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, tint = dc.interactive, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, tr(description), tint = dc.interactive, modifier = Modifier.size(20.dp)) }
 }
 
 /** A [DField] bound to a JSON Pointer of the document. */

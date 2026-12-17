@@ -313,7 +313,7 @@ private fun ChangelogList(entries: List<ChangelogEntry>) {
                         Spacer(Modifier.width(8.dp))
                         Text(prettyDate(e.date), color = dc.muted, fontSize = 13.sp)
                     }
-                    if (e.title.isNotBlank()) Text(e.title, color = dc.header, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    if (e.title.isNotBlank()) Text(tr(e.title), color = dc.header, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     // regroupés par type
                     for (kind in ChangeKind.entries) {
                         val items = e.changes.filter { it.kind == kind }
@@ -327,7 +327,7 @@ private fun ChangelogList(entries: List<ChangelogEntry>) {
                         for (c in items) {
                             Row(Modifier.padding(start = 6.dp)) {
                                 Text("•", color = dc.muted, modifier = Modifier.width(14.dp))
-                                Text(c.text, color = dc.text, fontSize = 14.sp, lineHeight = 19.sp)
+                                Text(tr(c.text), color = dc.text, fontSize = 14.sp, lineHeight = 19.sp)
                             }
                         }
                     }

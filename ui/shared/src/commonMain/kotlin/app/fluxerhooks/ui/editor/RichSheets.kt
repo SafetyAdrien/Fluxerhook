@@ -175,7 +175,7 @@ fun MentionSheet(model: EditorModel, field: ActiveField, onDismiss: () -> Unit) 
                                 g.channels.filter { it.kind == CATEGORY }.map { it.id to it.name }
                             for ((cid, cname) in categories) {
                                 val list = byCategory[cid] ?: continue
-                                Text(cname.uppercase(), color = dc.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp))
+                                Text(tr(cname).uppercase(), color = dc.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp))
                                 for (c in list) MentionRow(c.name, null, null, { MentionIcon(channelIcon(c.kind)) }) { pick("<#${c.id}>") }
                             }
                         }
@@ -289,7 +289,7 @@ fun EmojiPickerContent(
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((id, name) in sections) {
                 IconAction(
-                    categoryIcons[id] ?: Ic.EmojiPeople, name, { scope.launch { grid.animateScrollToItem(headerIndex[id] ?: 0) } },
+                    categoryIcons[id] ?: Ic.EmojiPeople, tr(name), { scope.launch { grid.animateScrollToItem(headerIndex[id] ?: 0) } },
                     tint = if (id == "server") app.fluxerhooks.ui.FluxerLogoBlue else dc.interactive, size = 40.dp,
                 )
             }
@@ -335,7 +335,7 @@ fun EmojiPickerContent(
 
 @Composable
 private fun EmojiHeader(name: String) {
-    Text(name.uppercase(), color = Dc.c.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp))
+    Text(tr(name).uppercase(), color = Dc.c.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp))
 }
 
 /** Émoji standard : l'image Twemoji de Fluxer (comme son sélecteur). */

@@ -147,3 +147,8 @@ compose.resources {
 providers.gradleProperty("jfr").orNull?.let { out ->
     tasks.withType<Test>().configureEach { jvmArgs("-XX:StartFlightRecording=filename=$out,settings=profile") }
 }
+
+// Audit des traductions en mode rapport (-Pi18nReport) : relève sans échouer.
+providers.gradleProperty("i18nReport").orNull?.let {
+    tasks.withType<Test>().configureEach { systemProperty("i18n.report", "1") }
+}

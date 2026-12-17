@@ -41,6 +41,12 @@ object I18n {
         lang = resolved
     }
 
+    /** Langue des réglages de l'app (JSON des paramètres) : services lancés sans l'interface. */
+    fun useSettings(settingsJson: String) {
+        val code = runCatching { (Lenient.parseToJsonElement(settingsJson) as JsonObject)["language"] as? JsonPrimitive }.getOrNull()?.content
+        setLanguage(code ?: "en")
+    }
+
     fun translate(s: String): String {
         if (lang == "fr" || s.isEmpty()) return s
         return dict[s] ?: dict[norm(s)] ?: s

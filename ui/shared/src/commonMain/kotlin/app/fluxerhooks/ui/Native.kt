@@ -195,9 +195,9 @@ fun humanSize(bytes: Long): String {
         return r.toString().replace('.', ',')
     }
     return when {
-        bytes >= 1 shl 20 -> "${dec(bytes / 1048576.0, 2)} Mo"
-        bytes >= 1 shl 10 -> "${dec(bytes / 1024.0, 1)} Ko"
-        else -> "$bytes octets"
+        bytes >= 1 shl 20 -> tr("{0} Mo", "0" to dec(bytes / 1048576.0, 2))
+        bytes >= 1 shl 10 -> tr("{0} Ko", "0" to dec(bytes / 1024.0, 1))
+        else -> tr("{0} octets", "0" to bytes)
     }
 }
 
@@ -223,3 +223,9 @@ data class PickedFile(val path: String, val name: String, val mime: String)
  */
 @androidx.compose.runtime.Composable
 expect fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): (mimeFilter: String) -> Unit
+
+/** Nom d'un modèle : traduit pour les modèles intégrés (écrits en français par le cœur), tel quel sinon. */
+fun templateName(t: JsonObject): String = t.str("name").orEmpty().let { if (t.bool("builtin") == true) tr(it) else it }
+
+/** Description d'un modèle (traduite pour les modèles intégrés). */
+fun templateDescription(t: JsonObject): String? = t.str("description")?.let { if (t.bool("builtin") == true) tr(it) else it }

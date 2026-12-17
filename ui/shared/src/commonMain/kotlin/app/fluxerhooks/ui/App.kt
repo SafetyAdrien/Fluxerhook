@@ -2,6 +2,7 @@
 
 package app.fluxerhooks.ui
 
+import app.fluxerhooks.ui.tr
 import app.fluxerhooks.ui.theme.sheetSnow
 
 import androidx.compose.animation.AnimatedVisibility
@@ -429,7 +430,7 @@ private fun FloatingTabBar(current: Tab, errors: Int, modifier: Modifier, onSele
                         .padding(horizontal = if (selected) 18.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(if (selected) tab.selectedIcon else tab.icon, tab.label, tint = fg, modifier = Modifier.size(24.dp))
+                    Icon(if (selected) tab.selectedIcon else tab.icon, tr(tab.label), tint = fg, modifier = Modifier.size(24.dp))
                     if (selected) {
                         Spacer(Modifier.width(10.dp))
                         Text(tr(tab.label), color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -509,7 +510,7 @@ private fun PreviewBubble(onOpen: () -> Unit) {
                     }
                     .hand().clickable(onClick = onOpen),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Ic.Preview, "Aperçu", tint = dc.brandText, modifier = Modifier.size(26.dp)) }
+            ) { Icon(Ic.Preview, tr("Aperçu"), tint = dc.brandText, modifier = Modifier.size(26.dp)) }
         }
         AnimatedVisibility(
             docked,

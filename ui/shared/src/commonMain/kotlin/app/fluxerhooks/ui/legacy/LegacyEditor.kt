@@ -90,7 +90,7 @@ private fun MemBox(
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val open = boxOpenStates[key] ?: defaultOpen
+    val open = app.fluxerhooks.ui.forceOpenBoxes || (boxOpenStates[key] ?: defaultOpen)
     // seulement le problème de cet élément, pas ceux des éléments qu'il contient
     val own = if (showIssue) issuePath?.let { app.fluxerhooks.ui.ownIssue(it) } else null
     LegacyBox(

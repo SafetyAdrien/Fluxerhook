@@ -4,6 +4,7 @@
 
 package app.fluxerhooks.ui.profile
 
+import app.fluxerhooks.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -147,7 +148,7 @@ fun AutomationsContent(core: CoreApi, editor: EditorModel) {
         }
     }
     confirmDelete?.let { a ->
-        ConfirmDialog("Supprimer « ${a.str("name")} » ?", "L'automatisation ne sera plus envoyée.", confirm = "Supprimer",
+        ConfirmDialog(tr("Supprimer « {0} » ?", "0" to a.str("name")), "L'automatisation ne sera plus envoyée.", confirm = "Supprimer",
             onConfirm = { runCatching { core.deleteAutomation(a.str("id").orEmpty()) }; reload() }, onDismiss = { confirmDelete = null })
     }
 }

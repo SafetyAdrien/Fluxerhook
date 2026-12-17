@@ -4,6 +4,7 @@
 
 package app.fluxerhooks.ui.profile
 
+import app.fluxerhooks.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,7 +108,7 @@ fun BotSystemsContent(core: CoreApi, guilds: List<GuildRow>?) {
     }
     confirmDelete?.let { s ->
         ConfirmDialog(
-            "Supprimer « ${s.str("name")} » ?", "Le bot arrête ce système. Un message déjà publié reste dans le salon.", confirm = "Supprimer",
+            tr("Supprimer « {0} » ?", "0" to s.str("name")), "Le bot arrête ce système. Un message déjà publié reste dans le salon.", confirm = "Supprimer",
             onConfirm = { scope.launch { runCatching { core.deleteBotSystem(s.str("id").orEmpty()) }; reload() } }, onDismiss = { confirmDelete = null },
         )
     }
@@ -183,7 +184,7 @@ private fun SystemEditor(core: CoreApi, guilds: List<GuildRow>?, kind: String, i
                     ) {
                         val e = p.emoji
                         when {
-                            e == null -> Icon(Ic.Emoji, "Choisir l'émoji", tint = dc.muted)
+                            e == null -> Icon(Ic.Emoji, tr("Choisir l'émoji"), tint = dc.muted)
                             e.id != null -> AsyncImage("${LocalMediaHost.current}/emojis/${e.id}.webp?size=64", e.name, Modifier.size(28.dp))
                             else -> Markdown(e.name, place = MdPlace.STANDARD)
                         }

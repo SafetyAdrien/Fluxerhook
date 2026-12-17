@@ -210,11 +210,11 @@ fun SendSheetContent(model: EditorModel, modifier: Modifier = Modifier) {
                     Text(
                         when {
                             errors > 0 -> tr("{0} erreur(s) : sera refusé", "0" to (errors))
-                            editing -> "Modification du message existant"
-                            m.threadName.isNotBlank() && (model.forumDestination != null || !model.destinationKnown) -> "Nouveau post de forum"
-                            m.threadName.isNotBlank() || m.newThread != null -> "Nouveau message · nouveau fil"
-                            m.threadId.isNotBlank() -> "Dans un fil existant"
-                            else -> "Nouveau message"
+                            editing -> tr("Modification du message existant")
+                            m.threadName.isNotBlank() && (model.forumDestination != null || !model.destinationKnown) -> tr("Nouveau post de forum")
+                            m.threadName.isNotBlank() || m.newThread != null -> tr("Nouveau message · nouveau fil")
+                            m.threadId.isNotBlank() -> tr("Dans un fil existant")
+                            else -> tr("Nouveau message")
                         },
                         color = if (errors > 0) dc.danger else dc.muted, fontSize = 12.sp,
                     )

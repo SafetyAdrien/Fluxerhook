@@ -156,6 +156,26 @@ class RenderScreensTest {
         }
     }
 
+    /** Sondage en japonais : les traductions s'affichent (polices, mise en page). */
+    @Test
+    fun pollStatesJapanese() {
+        Native.text = RustText
+        I18n.setLanguage("ja")
+        try {
+            val poll = Lenient.parseToJsonElement(
+                """{"question":{"text":"Titre du Sondage"},"answers":[{"poll_media":{"text":"Réponse 1"}},{"poll_media":{"text":"Réponse 2","emoji":{"name":"🇫🇷"}}}],"duration":24,"anonymous_voting":true}""",
+            ) as kotlinx.serialization.json.JsonObject
+            render("poll-states-ja", 900) {
+                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(app.fluxerhooks.ui.theme.Dc.c.bgPrimary).padding(12.dp)) {
+                    app.fluxerhooks.ui.editor.PollPreview(poll, 0.8f, initialPicked = setOf(1))
+                    app.fluxerhooks.ui.editor.PollPreview(poll, 0.8f, initialPicked = setOf(1), closed = true)
+                }
+            }
+        } finally {
+            I18n.setLanguage("fr")
+        }
+    }
+
     @Test
     fun emojiPicker() {
         val m = model()

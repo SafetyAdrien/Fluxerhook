@@ -33,6 +33,27 @@ pub fn dictionary(lang: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    /// Chaque note de version (titre et changements) doit être traduite dans toutes les langues :
+    /// elles s'affichent dans l'app (Nouveautés, À propos).
+    #[test]
+    fn every_changelog_entry_is_translated() {
+        let cl: serde_json::Value = serde_json::from_str(include_str!("../data/changelog.json")).unwrap();
+        let norm = |s: &str| s.replace('’', "'");
+        for (code, ..) in super::LANGUAGES.iter().skip(1) {
+            let d: serde_json::Map<String, serde_json::Value> = serde_json::from_str(super::dictionary(code)).unwrap();
+            let keys: std::collections::HashSet<String> = d.keys().map(|k| norm(k)).collect();
+            for v in cl["versions"].as_array().unwrap() {
+                let mut texts: Vec<&str> = v["changes"].as_array().unwrap().iter().filter_map(|c| c["text"].as_str()).collect();
+                if let Some(t) = v["title"].as_str().filter(|t| !t.is_empty()) {
+                    texts.push(t);
+                }
+                for t in texts {
+                    assert!(keys.contains(&norm(t)), "{code} : note de version {} non traduite : {t}", v["version"]);
+                }
+            }
+        }
+    }
+
     #[test]
     fn dictionaries_are_valid_json_with_same_keys() {
         let en: serde_json::Map<String, serde_json::Value> = serde_json::from_str(super::dictionary("en")).unwrap();

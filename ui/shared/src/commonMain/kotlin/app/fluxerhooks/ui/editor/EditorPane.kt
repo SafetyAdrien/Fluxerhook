@@ -903,7 +903,7 @@ private fun ForumTagPicker(model: EditorModel, base: String, m: DraftMessage, fo
 
 @Composable
 private fun EmbedsSection(model: EditorModel, m: DraftMessage, base: String) {
-    SectionTitle("Embeds · ${m.embeds.size}/${Limits.EMBEDS}")
+    SectionTitle(tr("Embeds · {0}/{1}", "0" to m.embeds.size, "1" to Limits.EMBEDS))
     ReorderBoxes(m.embeds, { it.id }, onMove = { a, b -> model.move("$base/embeds", a, b) }, spacing = 12.dp) { i, e, handle, dragging ->
         EmbedEditor(model, m, base, i, e, handle, dragging)
     }
@@ -936,7 +936,7 @@ private fun EmbedEditor(model: EditorModel, m: DraftMessage, base: String, i: In
             PathField(model, "$p/description", e.description, "Description", singleLine = false, minLines = 3, maxLength = Limits.DESCRIPTION, tools = true, markdown = MdLevel.FULL)
             ColorField("Couleur", e.color) { c -> model.setNumber("$p/color", c) }
         }
-        DBox("${e.id}-fields", "Champs · ${e.fields.size}/${Limits.FIELDS}", issuePath = "$p/fields") {
+        DBox("${e.id}-fields", tr("Champs · {0}/{1}", "0" to e.fields.size, "1" to Limits.FIELDS), issuePath = "$p/fields") {
             e.fields.forEachIndexed { fi, f ->
                 key(f.id) {
                     val fp = "$p/fields/$fi"
@@ -986,11 +986,11 @@ fun ColorField(label: String, color: Long?, onChange: (Long?) -> Unit) {
                     .hand().clickable { picking = true },
                 contentAlignment = Alignment.Center,
             ) {
-                if (color == null) Icon(Ic.Add, "Choisir une couleur", tint = dc.interactive, modifier = Modifier.size(18.dp))
+                if (color == null) Icon(Ic.Add, tr("Choisir une couleur"), tint = dc.interactive, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(10.dp))
             Text(
-                colorToHex(color).ifEmpty { "Aucune" }, color = if (color != null) dc.text else dc.muted,
+                colorToHex(color).ifEmpty { tr("Aucune") }, color = if (color != null) dc.text else dc.muted,
                 modifier = Modifier.weight(1f).hand().clickable { picking = true },
             )
             if (color != null) IconAction(Ic.Close, "Retirer la couleur", { onChange(null) }, size = 32.dp)

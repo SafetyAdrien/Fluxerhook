@@ -388,7 +388,7 @@ internal fun Kbd(keys: String, onBrand: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         for (k in keys.split(' ')) {
             Text(
-                k, color = if (onBrand) Color.White else dc.interactive, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                tr(k), color = if (onBrand) Color.White else dc.interactive, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (onBrand) Color.White.copy(alpha = 0.18f) else dc.bgTertiary)
                     .border(BorderWidth, if (onBrand) Color.White.copy(alpha = 0.25f) else dc.border, RoundedCornerShape(5.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),

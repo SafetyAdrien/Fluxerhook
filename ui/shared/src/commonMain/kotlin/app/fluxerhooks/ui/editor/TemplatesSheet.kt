@@ -2,6 +2,7 @@
 // l'éditeur ; feuille dans la disposition de DiscoAppHooks.
 package app.fluxerhooks.ui.editor
 
+import app.fluxerhooks.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,9 +67,9 @@ fun TemplatesSheet(model: EditorModel, core: CoreApi, onDismiss: () -> Unit) {
                             ThingIcon(templateIcon(t.str("icon")), 40.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(t.str("name").orEmpty(), color = dc.header, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(app.fluxerhooks.ui.templateName(t), color = dc.header, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    listOfNotNull(t.str("description")?.takeIf { it.isNotBlank() }, "${t.long("messageCount") ?: 0} message(s)").joinToString(" · "),
+                                    listOfNotNull(app.fluxerhooks.ui.templateDescription(t)?.takeIf { it.isNotBlank() }, tr("{0} message(s)", "0" to (t.long("messageCount") ?: 0))).joinToString(" · "),
                                     color = dc.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -81,7 +82,7 @@ fun TemplatesSheet(model: EditorModel, core: CoreApi, onDismiss: () -> Unit) {
     }
     chosen?.let { t ->
         val id = t.str("id").orEmpty()
-        DDialog(t.str("name").orEmpty(), { chosen = null }, confirmText = "Remplacer les messages", onConfirm = {
+        DDialog(app.fluxerhooks.ui.templateName(t), { chosen = null }, confirmText = "Remplacer les messages", onConfirm = {
             model.tryApply { core.loadTemplate(id, false) }?.let(toast) ?: run { chosen = null; onDismiss() }
         }) {
             Hint("Les messages de l'éditeur sont remplacés par ceux du modèle (annulable avec ↶). Les destinations sont gardées.")
@@ -103,7 +104,7 @@ fun TemplatesSheet(model: EditorModel, core: CoreApi, onDismiss: () -> Unit) {
         }
     }
     confirmDelete?.let { t ->
-        ConfirmDialog("Supprimer « ${t.str("name")} » ?", "Le modèle sera supprimé.", confirm = "Supprimer",
+        ConfirmDialog(tr("Supprimer « {0} » ?", "0" to t.str("name")), "Le modèle sera supprimé.", confirm = "Supprimer",
             onConfirm = { runCatching { core.deleteTemplate(t.str("id").orEmpty()) }; list = templates(core) }, onDismiss = { confirmDelete = null })
     }
 }

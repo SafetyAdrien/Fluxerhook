@@ -61,18 +61,18 @@ private inline fun <T> safe(fallback: T, block: () -> T): T = try {
     fallback
 }
 
-/** Texte d'un problème du brouillon (la traduction dans les 9 langues viendra avec l'i18n). */
-fun issueMessage(code: String, len: UInt?, max: UInt?): String = when (code) {
-    "too_long" -> "$len caractères pour $max au plus."
+/** Texte français d'un problème du brouillon (clé de traduction ; `{0}` : longueur, `{1}` : maximum). */
+fun issueText(code: String): String = when (code) {
+    "too_long" -> "{0} caractères pour {1} au plus."
     "required" -> "Requis par Fluxer."
     "empty_message" -> "Message vide : ajoute du texte, un embed ou un fichier."
     "empty_embed" -> "Embed vide : il ne s'affichera pas."
     "forum_title_required" -> "Un post de forum a besoin d'un titre."
-    "too_many" -> "$len éléments pour $max au plus."
-    "embeds_total" -> "Embeds trop longs au total ($len caractères pour $max conseillés)."
+    "too_many" -> "{0} éléments pour {1} au plus."
+    "embeds_total" -> "Embeds trop longs au total ({0} caractères pour {1} conseillés)."
     "components_v2_coming_soon" -> "Components V2 : bientôt sur Fluxer, ce message ne peut pas encore être envoyé."
     "components_coming_soon" -> "Boutons et menus : bientôt sur Fluxer, ils ne sont pas envoyés pour l'instant."
-    "components_text_total" -> "Texte total : $len caractères pour $max au plus."
+    "components_text_total" -> "Texte total : {0} caractères pour {1} au plus."
     "component_needs_v2" -> "Ce composant nécessite Components V2."
     "component_unknown" -> "Composant inconnu."
     "component_empty" -> "Composant vide."
@@ -97,7 +97,7 @@ fun DocSnapshot.toState() = DocState(
     revision = revision.toLong(),
     canUndo = canUndo,
     canRedo = canRedo,
-    issues = issues.map { Issue(it.path, issueMessage(it.code, it.len, it.max), if (it.error) Severity.ERROR else Severity.WARNING) },
+    issues = issues.map { Issue(it.path, issueText(it.code), if (it.error) Severity.ERROR else Severity.WARNING, listOf(it.len, it.max)) },
 )
 
 /** Markdown analysé par le cœur Rust (fonctions sans état, utilisables avant le cœur). */

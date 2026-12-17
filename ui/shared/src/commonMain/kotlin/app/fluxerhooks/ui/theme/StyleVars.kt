@@ -1,5 +1,6 @@
 package app.fluxerhooks.ui.theme
 
+import app.fluxerhooks.ui.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -156,14 +157,14 @@ fun parseCss(src: String): Pair<Map<String, Map<String, String>>, List<String>> 
             val d = decl.trim()
             if (d.isEmpty()) continue
             val i = d.indexOf(':')
-            if (i < 0) { errors += "« $d » : il manque « : »"; continue }
+            if (i < 0) { errors += tr("« {0} » : il manque « : »", "0" to d); continue }
             val raw = d.substring(0, i).trim().lowercase()
             val value = d.substring(i + 1).trim().removeSuffix("!important").trim()
             val prop = ALIASES[raw] ?: camel(raw)
             when (prop) {
-                in NUMERIC -> value.removeSuffix("px").trim().toFloatOrNull()?.let { style[prop] = it.toString() } ?: run { errors += "$raw : valeur numérique attendue ($value)" }
+                in NUMERIC -> value.removeSuffix("px").trim().toFloatOrNull()?.let { style[prop] = it.toString() } ?: run { errors += tr("{0} : valeur numérique attendue ({1})", "0" to raw, "1" to value) }
                 in STRINGS -> style[prop] = value
-                else -> errors += "propriété non prise en charge : $raw"
+                else -> errors += tr("propriété non prise en charge : {0}", "0" to raw)
             }
         }
         for (sel in selectors) rules.getOrPut(sel) { mutableMapOf() }.putAll(style)

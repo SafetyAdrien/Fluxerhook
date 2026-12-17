@@ -65,7 +65,7 @@ private enum class Section(val title: String, val kinds: Set<ChangeKind>) {
 
 /** Sujet court, façon commit : première proposition, première lettre en minuscule. */
 private fun subject(text: String): String {
-    val cut = text.indexOfAny(charArrayOf(':', ';', '.', '('))
+    val cut = text.indexOfAny(charArrayOf(':', ';', '.', '(', '：', '；', '。', '（'))
     val s = (if (cut in 12..90) text.substring(0, cut) else text).trim().trimEnd(',', ' ')
     val second = s.getOrNull(1)
     return if (second != null && second.isLowerCase()) s.replaceFirstChar { it.lowercase() } else s
@@ -130,7 +130,7 @@ private fun ReleaseBody(updates: UpdateModel, v: ChangelogEntry) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // ── titre et badge
         FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(v.title.ifBlank { "FluxerHooks ${v.version}" }, style = MaterialTheme.typography.headlineSmall)
+            Text(tr(v.title).ifBlank { "FluxerHooks ${v.version}" }, style = MaterialTheme.typography.headlineSmall)
             val pre = isPrerelease(v.version)
             val badge = if (pre) dc.md.warning else dc.positive
             Box(
@@ -163,7 +163,7 @@ private fun ReleaseBody(updates: UpdateModel, v: ChangelogEntry) {
             for (c in v.changes) Bullet {
                 Text(
                     buildAnnotatedString {
-                        append(c.text.trimEnd('.'))
+                        append(tr(c.text).trimEnd('.'))
                         append(tr(", par "))
                         userLink(by)
                     },
@@ -182,7 +182,7 @@ private fun ReleaseBody(updates: UpdateModel, v: ChangelogEntry) {
                 for (c in items) Bullet {
                     Text(
                         buildAnnotatedString {
-                            append(subject(c.text))
+                            append(subject(tr(c.text)))
                             append(" (")
                             userLink(by)
                             append(")")

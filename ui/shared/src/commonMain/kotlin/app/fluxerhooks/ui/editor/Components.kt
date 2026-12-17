@@ -537,7 +537,7 @@ private fun EmojiField(model: EditorModel, path: String, emoji: JsonObject?) {
                     contentAlignment = Alignment.Center,
                 ) {
                     if (emoji != null) app.fluxerhooks.ui.preview.ComponentEmoji(emoji, 30.dp)
-                    else Icon(Ic.Emoji, "Choisir un emoji", tint = dc.interactive)
+                    else Icon(Ic.Emoji, tr("Choisir un emoji"), tint = dc.interactive)
                 }
                 if (emoji != null) {
                     Box(

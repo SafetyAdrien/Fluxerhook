@@ -116,7 +116,7 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
     }
     val tpls = tplList.filter {
         (if (it.bool("builtin") == true) folder == null else app.fluxerhooks.ui.profile.inFolder(it.str("folder"), folder, folders)) &&
-            (q.isEmpty() || q in it.str("name").orEmpty().lowercase() || q in it.str("description").orEmpty().lowercase())
+            (q.isEmpty() || q in app.fluxerhooks.ui.templateName(it).lowercase() || q in app.fluxerhooks.ui.templateDescription(it).orEmpty().lowercase())
     }
     val filtersPanel: @Composable (Modifier, Boolean) -> Unit = { m, _ ->
             Column(m.island(snowKey = "desk-1").padding(8.dp)) {
@@ -191,9 +191,9 @@ internal fun LibraryScreen(core: CoreApi, model: EditorModel, profile: ProfileMo
                         items(tpls, key = { it.str("id").orEmpty() }) { t ->
                             val id = t.str("id").orEmpty()
                             LibCard(
-                                t.str("name").orEmpty(),
+                                app.fluxerhooks.ui.templateName(t),
                                 listOfNotNull(tr(if (t.bool("builtin") == true) "Modèle intégré" else "Mon modèle"), tr("{0} message(s)", "0" to (t.long("messageCount") ?: 0))).joinToString(" · "),
-                                t.str("description").orEmpty(), selected = id == selectedTemplate, accent = if (t.bool("builtin") == true) dc.link else dc.brand,
+                                app.fluxerhooks.ui.templateDescription(t).orEmpty(), selected = id == selectedTemplate, accent = if (t.bool("builtin") == true) dc.link else dc.brand,
                             ) { selectedTemplate = id }
                         }
                     } else {
@@ -368,7 +368,7 @@ private fun TemplateDetail(core: CoreApi, model: EditorModel, profile: ProfileMo
     var confirmDelete by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     val mine = t.bool("builtin") != true
-    IslandHeader(t.str("name").orEmpty(), t.str("description")?.takeIf { it.isNotBlank() }) {
+    IslandHeader(app.fluxerhooks.ui.templateName(t), app.fluxerhooks.ui.templateDescription(t)?.takeIf { it.isNotBlank() }) {
         if (mine) {
             Box {
                 TopIcon(Ic.Folder, "Déplacer vers un dossier", selected = t.str("folder") != null, size = 32.dp) { moving = true }
@@ -389,7 +389,7 @@ private fun TemplateDetail(core: CoreApi, model: EditorModel, profile: ProfileMo
         if (t.bool("builtin") != true) DButton("Supprimer", { confirmDelete = true }, icon = Ic.Delete, kind = BtnKind.DANGER, modifier = Modifier.fillMaxWidth())
     }
     if (confirmDelete) {
-        ConfirmDialog(tr("Supprimer « {0} » ?", "0" to t.str("name").orEmpty()), "Le modèle sera supprimé.", confirm = "Supprimer",
+        ConfirmDialog(tr("Supprimer « {0} » ?", "0" to app.fluxerhooks.ui.templateName(t)), "Le modèle sera supprimé.", confirm = "Supprimer",
             onConfirm = { runCatching { core.deleteTemplate(id) }; onDeleted() }, onDismiss = { confirmDelete = false })
     }
 }

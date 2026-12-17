@@ -14,7 +14,13 @@ import androidx.compose.ui.layout.ContentScale
 enum class Severity { ERROR, WARNING }
 
 /** Problème signalé sur un élément du document (chemin JSON Pointer). */
-data class Issue(val path: String, val message: String, val severity: Severity)
+/**
+ * Problème du brouillon. [text] est le texte français (clé de traduction, `{0}`, `{1}`… remplacés
+ * par [args]) : [message] le traduit à chaque affichage, il suit donc un changement de langue.
+ */
+data class Issue(val path: String, val text: String, val severity: Severity, val args: List<Any?> = emptyList()) {
+    val message: String get() = tr(text, *args.mapIndexed { i, v -> "$i" to v }.toTypedArray())
+}
 
 /** Modifications du document par chemin (JSON Pointer : `/messages/0/content`). */
 interface DocumentOps {

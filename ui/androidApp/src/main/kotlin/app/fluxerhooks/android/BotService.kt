@@ -1,5 +1,6 @@
 package app.fluxerhooks.android
 
+import app.fluxerhooks.ui.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -34,6 +35,8 @@ class BotService : Service(), BotListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val core = CoreHolder.get(this)
+        // langue des notifications : celle de l'app, même si le bot démarre sans son interface
+        runCatching { app.fluxerhooks.ui.I18n.useSettings(core.settingsJson()) }
         if (intent?.action == ACTION_STOP) {
             scope.launch {
                 core.raw.stopBot()
@@ -87,19 +90,19 @@ class BotService : Service(), BotListener {
     private fun notification(): Notification {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Bot Fluxer en ligne", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Bot Fluxer en ligne"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         }
         val s = state
-        val name = s?.username?.ifEmpty { null } ?: "Bot Fluxer"
+        val name = s?.username?.ifEmpty { null } ?: tr("Bot Fluxer")
         val title = when (s?.status) {
-            "online" -> "$name est en ligne"
-            "reconnecting" -> "$name : reconnexion…"
-            "error" -> "$name : erreur"
-            else -> "$name : connexion…"
+            "online" -> tr("{0} est en ligne", "0" to name)
+            "reconnecting" -> tr("{0} : reconnexion…", "0" to name)
+            "error" -> tr("{0} : erreur", "0" to name)
+            else -> tr("{0} : connexion…", "0" to name)
         }
         val text = when {
             s?.status == "error" -> s.error ?: ""
-            s != null && s.guilds > 0u -> "${s.guilds} serveur(s)"
+            s != null && s.guilds > 0u -> tr("{0} serveur(s)", "0" to s.guilds)
             else -> ""
         }
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -112,7 +115,7 @@ class BotService : Service(), BotListener {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "Arrêter le bot", stop).build())
+            .addAction(Notification.Action.Builder(null, tr("Arrêter le bot"), stop).build())
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build()
     }
