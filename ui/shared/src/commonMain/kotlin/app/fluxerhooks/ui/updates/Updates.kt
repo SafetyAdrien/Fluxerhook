@@ -279,7 +279,7 @@ private fun UpdateCard(updates: UpdateModel) {
             }
             DSwitch(
                 "Vérifier automatiquement", updates.autoCheck, { updates.toggleAutoCheck(it) },
-                subtitle = "Au démarrage, puis toutes les 30 secondes tant que l'app est ouverte",
+                subtitle = "Au démarrage, puis toutes les 10 secondes tant que l'app est ouverte",
             )
         }
     }

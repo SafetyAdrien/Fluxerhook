@@ -165,7 +165,7 @@ echo "Fichiers : $DIST"
 ls -lh "$DIST"
 [ $DRY -eq 1 ] && { echo "(dry run : rien n'a été publié)"; exit 0; }
 
-# 6. Étiquette + release GitHub : brouillon, envoi des fichiers, puis publication
+# 6. Étiquette + release GitHub : publiée dès le premier fichier, les autres suivent
 git -C "$ROOT" tag -a "$VERSION" -m "FluxerHooks $VERSION"
 git -C "$ROOT" push origin "$VERSION"
 # Titre « FluxerHooks Beta 0.1 » pour « beta-0.1 » ; alpha / beta / rc sont des préversions
@@ -173,13 +173,17 @@ git -C "$ROOT" push origin "$VERSION"
 PRETTY=$(python3 -c "import re,sys;v=sys.argv[1];m=re.match(r'(?i)^(alpha|beta|rc)[-_.]?(.*)$',v);print(f'{m.group(1).capitalize()} {m.group(2)}' if m else v)" "$VERSION")
 FLAG=--latest
 echo "$VERSION" | grep -qiE 'alpha|beta|rc|pre' && FLAG=--prerelease
-FILES=("$DIST/FluxerHooks-$VERSION.apk" "$DIST/FluxerHooks-$VERSION-x86_64.AppImage" "$DIST"/SHA256SUMS.txt "$DIST"/SHA256SUMS.txt.sig)
-compgen -G "$DIST/*.deb" >/dev/null && FILES+=("$DIST"/*.deb)
-gh release create "$VERSION" "${FILES[@]}" --repo "$REPO" --verify-tag --draft \
-  --title "FluxerHooks $PRETTY${TITLE:+ — $TITLE}" --notes-file "$NOTES" $FLAG
-# Fichiers Dev envoyés en dernier : jusqu'à beta-0.2 (APK) et beta-0.3 (AppImage), FluxerHooks prend
-# le premier fichier de son type dans la liste.
+# Publication tout de suite, avec le premier fichier : une release FluxerHooks pèse ~300 Mo, et
+# l'attendre en brouillon retardait la mise à jour de toutes les apps. Les empreintes et leur
+# signature d'abord (elles couvrent tous les fichiers, calculées avant), puis le premier fichier ;
+# une app dont le fichier n'est pas encore là réessaie au sondage suivant (UpdateModel.fetchUpdate).
+gh release create "$VERSION" "$DIST"/SHA256SUMS.txt "$DIST"/SHA256SUMS.txt.sig "$DIST/FluxerHooks-$VERSION.apk" \
+  --repo "$REPO" --verify-tag --title "FluxerHooks $PRETTY${TITLE:+ — $TITLE}" --notes-file "$NOTES" $FLAG
+echo "Publié : les apps ouvertes voient la version dans les 10 secondes ; envoi des autres fichiers…"
+# Puis du plus léger au plus lourd ; l'APK FluxerHooks reste avant l'APK Dev (ordre lu par les
+# toutes premières versions).
 gh release upload "$VERSION" "$DIST/FluxerHooks-Dev-$VERSION.apk" --repo "$REPO"
 gh release upload "$VERSION" "$DIST/FluxerHooks-Dev-$VERSION-x86_64.AppImage" --repo "$REPO"
-gh release edit "$VERSION" --repo "$REPO" --draft=false
-echo "Publié : les apps ouvertes proposeront la mise à jour dans les 30 secondes."
+gh release upload "$VERSION" "$DIST/FluxerHooks-$VERSION-x86_64.AppImage" --repo "$REPO"
+if compgen -G "$DIST/*.deb" >/dev/null; then gh release upload "$VERSION" "$DIST"/*.deb --repo "$REPO"; fi
+echo "Tous les fichiers sont en ligne."

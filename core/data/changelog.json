@@ -8,7 +8,8 @@
       "changes": [
         { "kind": "fix", "text": "Changer de langue traduit maintenant toute l'app, dans les 9 langues : sondages, erreurs du brouillon, modèles intégrés, catégories d'émojis, historique, notifications du bot, infobulles et notes de version." },
         { "kind": "change", "text": "Une erreur ne s'affiche plus que sur l'élément concerné : un message, un embed ou un sondage n'est encadré en rouge que pour son propre problème, écrit aussi en tête de son contenu." },
-        { "kind": "visual", "text": "Éditeur : le sondage a sa section comme les embeds, sa boîte porte la question et le résumé, et les réponses (poignée, émoji, texte, croix) restent alignées même avec une erreur." }
+        { "kind": "visual", "text": "Éditeur : le sondage a sa section comme les embeds, sa boîte porte la question et le résumé, et les réponses (poignée, émoji, texte, croix) restent alignées même avec une erreur." },
+        { "kind": "change", "text": "Mises à jour trouvées bien plus vite : l'app regarde toutes les 10 secondes, et chaque version est publiée dès son premier fichier en ligne au lieu d'attendre l'envoi de tous les autres." }
       ]
     },
     {

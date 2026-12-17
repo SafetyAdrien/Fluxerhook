@@ -33,7 +33,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Mises à jour de l'app, reprises de DiscoAppHooks (AppViewModel › « app updates » et « live update
- * checks ») : vérification au démarrage puis toutes les 30 secondes tant que l'app est à l'écran
+ * checks ») : vérification au démarrage puis toutes les 10 secondes tant que l'app est à l'écran
  * (flux Atom de GitHub, sans limite d'appels), popup annoncée une fois par version, téléchargement
  * avec progression, installation, notes de version affichées une fois après chaque mise à jour.
  *
@@ -232,7 +232,8 @@ class UpdateModel(
     private companion object {
         /** Clé de stockage locale (jamais synchronisée). */
         const val STATE_KEY = "fluxerhooks:updates:v1"
-        const val UPDATE_POLL_MS = 30 * 1000L
+        /** Flux des versions de GitHub (Atom) : léger et sans limite d'appels, sondé souvent. */
+        const val UPDATE_POLL_MS = 10 * 1000L
         const val UPDATE_FALLBACK_MS = 10 * 60 * 1000L
     }
 }
